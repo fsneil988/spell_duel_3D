@@ -3,6 +3,7 @@ import {radius} from './arena.js';
 import {spellPower,spells} from './spells.js';
 import {abilityTrail,setupAbilityScene} from './ability-scenes.js';
 import {createSummonModel} from './summon-models.js';
+import {stageFinish} from './spell-finish.js';
 
 const summons={
   turret:{interval:.85,scale:1.18},
@@ -38,15 +39,23 @@ function pushFrom(foe,center,length) {
   clampFloor(pos.addScaledVector(move,length));
 }
 
-export function setupAbilities({scene,player,foes,hurt,heal,guard,teleport,shortenCooldowns=()=>{}}) {
+export function setupAbilities({scene,player,foes,hurt,heal,guard,teleport,shortenCooldowns=()=>{},groundHeight=()=>0}) {
   const active=[],history=[];
   let hasteUntil=0,nextSample=0;
-  function createVisual(id,center,range) {
+  function createVisual(id,center,range,duration) {
     const group=new T.Group();
     group.name=id+'-spell';
-    group.position.set(center.x,.09,center.z);
+    group.position.set(center.x,groundHeight(center.x,center.z)+.09,center.z);
     group.userData.transientSpell=true;
-    const draw=setupAbilityScene(group,id,spells[id].color,range);
+    const color=spells[id].color;
+    const drawShape=setupAbilityScene(group,id,color,range);
+    const persistent=duration>=2;
+    const extent=summons[id]?Math.min(range,2.35):range;
+    const drawFinish=stageFinish(group,id,color,extent,duration,{persistent});
+    function draw(t) {
+      drawShape(t);
+      drawFinish(t);
+    }
     draw(0);
     scene.add(group);
     return {group,draw};
@@ -56,7 +65,7 @@ export function setupAbilities({scene,player,foes,hurt,heal,guard,teleport,short
     const geometries=new Set(),materials=new Set();
     group.traverse(object=>{
       if(object.isInstancedMesh) object.dispose();
-      if(object.geometry) geometries.add(object.geometry);
+      if(object.geometry&&!object.isSprite) geometries.add(object.geometry);
       if(object.material) materials.add(object.material);
     });
     for(const geometry of geometries) geometry.dispose();
@@ -64,7 +73,7 @@ export function setupAbilities({scene,player,foes,hurt,heal,guard,teleport,short
   }
   function field(id,center,time,duration,pulse=null,interval=0,end=null) {
     const spell=spells[id];
-    const visual=createVisual(id,center,spell.range||1.8);
+    const visual=createVisual(id,center,spell.range||1.8,duration);
     const item={...visual,start:time,until:time+duration,next:time,pulse,interval,end};
     active.push(item);
     return item;
@@ -122,6 +131,7 @@ export function setupAbilities({scene,player,foes,hurt,heal,guard,teleport,short
       const kick=Math.max(0,1-(now-lastAttack)*4);
       model.draw(now,kick,moving);
       clampFloor(origin);
+      origin.y=groundHeight(origin.x,origin.z)+.09;
     };
     item.interval=behavior.interval;
     item.next=time+.42;

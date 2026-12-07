@@ -8,7 +8,7 @@ createServer(async (req,res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     const path = url.pathname === '/' ? '/index.html' : url.pathname;
-    if (!/^\/(?:index\.html|style\.css|src\/[\w-]+\.js|assets\/(?:hand_landmarker\.task|flame_04\.png)|node_modules\/(?:three|@mediapipe\/tasks-vision)\/[\w./-]+)$/.test(path)) throw Error();
+    if (!/^\/(?:index\.html|style\.css|src\/[\w-]+\.js|assets\/(?:hand_landmarker\.task|(?:flame_04|flare_01|smoke_04|spark_04|twirl_02|magic_03|slash_02|trace_02)\.png)|node_modules\/(?:three|@mediapipe\/tasks-vision)\/[\w./-]+)$/.test(path)) throw Error();
     if (path.split('/').includes('..')) throw Error();
     const file = fileURLToPath(new URL('.'+path,root));
     if (!(await stat(file)).isFile()) throw Error();

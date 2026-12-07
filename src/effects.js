@@ -1,7 +1,6 @@
+import {chaosImpact} from './chaos-effects.js';
 import {stageSpell} from './spell-scenes.js';
-import {spellVolume} from './spell-volume.js';
-import {worldPaths} from './spell-paths.js';
-import {impactEnergy,projectileEnergy} from './energy.js';
+import {stageFinish,finishProjectile} from './spell-finish.js';
 import * as T from 'three';
 import {spells,spellPower} from './spells.js';
 
@@ -269,12 +268,13 @@ const impacts={
 export function setupEffects(scene,light) {
   const active=[];
   let stormIntensity=0;
-  function impact(id,position,range,{follow,onLand,source,heading}={}) {
+  function impact(id,position,range,{follow,onLand,source,heading,floor=0}={}) {
     const spell=spells[id];
     const group=new T.Group();
     group.userData.transientSpell=true;
     group.position.copy(position);
-    if (['ice','nova','snare','meteor','storm','spark'].includes(id)) group.position.y=.07;
+    if (['ice','nova','snare','meteor','storm','spark'].includes(id)) group.position.y=floor+.07;
+    if (spell.category==='chaos') group.position.y=floor+.09;
     let landed=false;
     function finishLanding() {
       if (landed) return;
@@ -283,18 +283,24 @@ export function setupEffects(scene,light) {
     }
     try {
       const power=spellPower(spell);
-      const {duration,animate}=impacts[id](group,{...spell,...power,range,onLand:finishLanding});
-      const animateEnergy=impactEnergy(group,id,spell,power,range);
-      const animatePaths=worldPaths(group,id,spell.color,power.layers,range,source?.clone().sub(group.position));
-      const animateVolume=spellVolume(group,id,spell.color,range,power.layers);
-      const animateScene=stageSpell(group,id,{...spell,range:range??2.8,heading,source:source?.clone().sub(group.position)});
+      const spec={...spell,...power,range,onLand:finishLanding};
+      const chaos=spell.category==='chaos';
+      const {duration,animate}=chaos?chaosImpact(group,id,spec):impacts[id](group,spec);
+      const animateScene=chaos?null:stageSpell(group,id,{...spell,range:range??2.8,heading,source:source?.clone().sub(group.position)});
       const materials=[];
-      group.traverse(object=>{if(object.material) materials.push([object.material,object.material.opacity]);});
+      let animateFinish;
+      if (!chaos) {
+        group.traverse(object=>{if(object.material) materials.push([object.material,object.material.opacity]);});
+        const finish=new T.Group();
+        finish.position.y=floor+.085-group.position.y;
+        group.add(finish);
+        animateFinish=stageFinish(finish,id,spell.color,range??2.3,duration,{heading});
+      }
       animate(0);
-      animateVolume(0);
-      animateScene(0);
+      animateScene?.(0);
+      animateFinish?.(0);
       scene.add(group);
-      active.push({group,age:0,duration,animate,animateEnergy,animatePaths,animateVolume,animateScene,materials,follow,id,finishLanding});
+      active.push({group,age:0,duration,animate,animateScene,animateFinish,materials,follow,id,finishLanding});
     } catch (error) {
       console.warn('Spell effect creation failed:',id,error);
       remove(group);
@@ -325,7 +331,8 @@ export function setupEffects(scene,light) {
       animate=t=>{boulder.rotation.set(t*6,t*10,0);grain.rotation.copy(boulder.rotation);};
     }
     scene.add(group);
-    const trail=projectileEnergy(group,id,spells[id].color);
+    const trail=finishProjectile(group,id);
+    trail(0);
     return {group,animate(seconds){animate(seconds);trail(seconds);},remove(){remove(group);}};
   }
   function remove(group) {
@@ -348,10 +355,8 @@ export function setupEffects(scene,light) {
       if (effect.id==='storm') stormIntensity=Math.max(stormIntensity,Math.sin(t*Math.PI)**.7);
       try {
         effect.animate(t);
-        effect.animateEnergy(t);
-        effect.animatePaths(t);
-        effect.animateVolume(t);
-        effect.animateScene(t);
+        effect.animateFinish?.(t);
+        effect.animateScene?.(t);
       } catch (error) {
         console.warn('Spell effect interrupted:',effect.id,error);
         remove(effect.group);

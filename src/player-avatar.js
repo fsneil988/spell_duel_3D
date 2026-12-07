@@ -70,7 +70,7 @@ export function setupAvatar(scene,eyeHeight) {
   part(orbit,new T.TorusGeometry(.22,.016,6,24),orbitMaterial,0,0,0);
   part(orbit,new T.TorusGeometry(.29,.011,5,24),orbitMaterial,0,0,0).rotation.y=1.10;
 
-  let gait=0,castAge=2,tracking=false,sequence=0,gesture='other',charge=0,strength=1;
+  let gait=0,castAge=2,dodgeAge=1,tracking=false,sequence=0,gesture='other',charge=0,strength=1;
   const palmOffset=new T.Vector3(0,0,-.12);
   const rightPalm=arms[1].palm;
   return {
@@ -83,7 +83,9 @@ export function setupAvatar(scene,eyeHeight) {
       orbitMaterial.color.setHex(spell.color);
       glow.color.setHex(spell.color);
     },
+    dodge(){dodgeAge=0;},
     reset(){
+      dodgeAge=1;
       gait=0;castAge=2;tracking=false;sequence=0;gesture='other';charge=0;
       orbitMaterial.color.setHex(0xd3a3ff);
       glow.color.setHex(0xd3a3ff);
@@ -93,10 +95,13 @@ export function setupAvatar(scene,eyeHeight) {
       root.position.set(player.x,lift+.045,player.z);
       root.rotation.y=yaw;
       castAge+=dt;
+      dodgeAge+=dt;
+      const lean=Math.sin(Math.PI*Math.min(1,dodgeAge/.30));
+      body.rotation.x=-lean*.56;
       gait+=dt*speed*2.15;
       const walk=Math.min(1,speed/3);
       const beat=Math.sin(gait);
-      body.position.y=Math.abs(beat)*walk*.044;
+      body.position.y=Math.abs(beat)*walk*.044-lean*.18;
       legs[0].rotation.x=beat*walk*.63-lift*.21;
       legs[1].rotation.x=-beat*walk*.63+lift*.14;
       arms[0].shoulder.rotation.x=-beat*walk*.46;
@@ -106,7 +111,7 @@ export function setupAvatar(scene,eyeHeight) {
       const reach=Math.max(casting*1.6,poseLift);
       arms[1].shoulder.rotation.x=.12+beat*walk*.44*(1-Math.min(1,reach))+reach;
       arms[1].shoulder.rotation.z=.14+reach*.24;
-      cape.rotation.x=walk*(.10+beat*.036)+lift*.13;
+      cape.rotation.x=walk*(.10+beat*.036)+lift*.13+lean*.44;
       charge=T.MathUtils.lerp(charge,Math.max(casting,Math.min(.71,sequence*.31+(tracking?.13:0))),Math.min(1,dt*13));
       focus.visible=charge>.025;
       focus.scale.setScalar(.4+charge*strength);

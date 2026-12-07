@@ -43,7 +43,16 @@ test('a brief tracking interruption preserves the active combo',()=>{
 test('all spell gestures resolve without prematurely casting a shorter skill',()=>{
   for (const [id,spell] of Object.entries(spells)) {
     const sequence=new GestureSequence();
-    const results=spell.poses.map((pose,i)=>gesture(sequence,pose,i*250));
+    const results=[];
+    let at=0;
+    for (const [i,pose] of spell.poses.entries()) {
+      if (pose===spell.poses[i-1]) {
+        assert.equal(gesture(sequence,'other',at),undefined);
+        at+=250;
+      }
+      results.push(gesture(sequence,pose,at));
+      at+=250;
+    }
     assert.deepEqual(results,[...Array(spell.poses.length-1).fill(undefined),id]);
   }
 });
@@ -61,4 +70,10 @@ test('loaded equipment removes duplicates and unknown skills and respects the li
   const ids=Object.keys(spells);
   assert.deepEqual(normalizeLoadout(['unknown',ids[0],...ids]),ids.slice(0,6));
   assert.deepEqual(normalizeLoadout([]),[]);
+});
+
+test('chaos has ten spells and each uses two deliberate holds of its first pose',()=>{
+  const chaos=Object.values(spells).filter(spell=>spell.category==='chaos');
+  assert.equal(chaos.length,10);
+  for (const spell of chaos) assert.equal(spell.poses[0],spell.poses[1]);
 });

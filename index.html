@@ -10,19 +10,29 @@
 </head>
 <body>
 <div id="world"></div>
-<header><div class="brand"><b>✦</b> 裂隙術士 <small>ARCANE RIFT</small></div><div class="header-actions"><button id="relock" type="button" hidden>重新鎖定滑鼠</button><button id="sound" type="button" aria-pressed="false">靜音</button><button id="practiceButton" hidden>手勢練習</button></div></header>
+<header><div class="brand"><b>✦</b> 裂隙術士 <small>ARCANE RIFT</small></div><div class="header-actions"><button id="relock" type="button" hidden>重新鎖定滑鼠</button><button id="sound" type="button" aria-pressed="false">靜音</button><button id="trainingEquip" hidden>換技能 <kbd>T</kbd></button><button id="practiceButton" hidden>手勢練習</button></div></header>
 <main id="menu">
   <div class="eyebrow">第三人稱 · 3D 手勢施法</div>
   <h1>裂隙術士</h1>
   <p>裂隙已開啟。用手勢施法，擊退競技場裡的守衛。</p>
-  <button id="start">進入競技場 <span>↗</span></button>
+  <button id="start">選擇關卡 <span>↗</span></button>
+  <button id="trainingStart">進入訓練場</button>
   <button id="enable">開啟攝影機練習</button>
   <button id="equipment">技能裝備</button>
-  <div class="controls"><kbd>W A S D</kbd> 移動　 <kbd>滑鼠</kbd> 視角　 <kbd>空白鍵</kbd> 跳躍　 <kbd>P</kbd> 暫停</div>
+  <div class="controls"><kbd>W A S D</kbd> 移動　 <kbd>滑鼠</kbd> 視角　 <kbd>空白鍵 ×2</kbd> 二段跳　 <kbd>Shift</kbd> 閃避　 <kbd>P</kbd> 暫停</div>
   <div class="hint">依裝備順序用 1～6 備用施法</div>
 </main>
-<section id="overlay" hidden><h2 id="overlayTitle"></h2><p id="overlayText"></p><button id="resume"></button><button id="home">返回首頁</button></section>
-<div id="hud" hidden><div class="health-label">生命 <b id="hp">100</b></div><progress id="health" max="100" value="100"></progress><div id="enemies"></div></div>
+<section id="overlay" hidden><h2 id="overlayTitle"></h2><p id="overlayText"></p><button id="resume"></button><button id="pickStage" hidden>選擇關卡</button><button id="home">返回首頁</button></section>
+<div id="hud" hidden><div id="stage"></div><div class="health-label">生命 <b id="hp">100</b></div><progress id="health" max="100" value="100"></progress><div id="enemies"></div>
+  <div id="dodgeHud"><div>閃避 <kbd>Shift</kbd> <span id="dodgeStatus">就緒</span></div>
+    <progress id="dodgeMeter" max=".88" value=".88" aria-label="閃避冷卻"></progress></div>
+  <section id="dummyStats" hidden aria-label="測試木樁傷害">
+    <strong>訓練木樁</strong>
+    <dl><div><dt>最後一擊</dt><dd id="lastDamage">0</dd></div>
+    <div><dt>累計傷害</dt><dd id="totalDamage">0</dd></div>
+    <div><dt>命中次數</dt><dd id="hitCount">0</dd></div></dl>
+    <button id="resetDamage" type="button">清除統計</button>
+  </section></div>
 <p id="lookMode" hidden>移動滑鼠轉向 · 點擊遊戲畫面可鎖定滑鼠</p>
 <div id="aim" hidden>✛</div>
 <div id="graphicsStatus" role="status"></div>
@@ -34,6 +44,13 @@
   <div id="sequence"></div>
 </aside>
 <footer id="spells" aria-label="已裝備技能"></footer>
+<dialog id="stageSelect" aria-labelledby="stageSelectTitle">
+  <div class="loadout-head">
+    <h2 id="stageSelectTitle">選擇關卡</h2>
+    <form method="dialog"><button>返回</button></form>
+  </div>
+  <div id="stageList"></div>
+</dialog>
 <dialog id="loadout" aria-labelledby="loadoutTitle">
   <div class="loadout-head">
     <div><h2 id="loadoutTitle">技能裝備</h2><p>最多裝備六個技能。數字鍵依裝備順序分配。</p></div>

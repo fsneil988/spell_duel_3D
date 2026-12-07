@@ -1,4 +1,4 @@
-export const categories={element:'元素類',summon:'召喚類',poison:'中毒類',time:'時間類',space:'空間類'};
+export const categories={element:'元素類',summon:'召喚類',poison:'中毒類',time:'時間類',space:'空間類',chaos:'混沌類'};
 const poseByKey={F:'fist',O:'open',V:'peace',P:'pinch',I:'point'};
 
 function expanded(category,color,rows) {
@@ -6,6 +6,19 @@ function expanded(category,color,rows) {
     id,{name,icon,color,category,poses:[...combo].map(key=>poseByKey[key]),description,duration,range,cooldown,type:'ability'}
   ]));
 }
+
+const chaosSpells = [
+  ['fracture','亂序裂晶','◈','FFO',0xff46b3,'strike',2.8,3.6,'落點迸出尖銳裂晶'],
+  ['vortex','逆旋渦','◎','FFP',0xaa68ff,'wave',5.5,5.2,'雙股旋渦從腳下向外捲開'],
+  ['shatter','錯位方陣','▦','FFV',0x36eaff,'strike',3.6,4.8,'落下錯位的方塊陣列，短暫減速'],
+  ['sever','猩紅斷面','╳','FFI',0xff4361,'strike',2.2,3.2,'兩道猩紅切面交錯，集中打擊落點'],
+  ['orbit','碎環震盪','◌','OOF',0xffa941,'wave',4.4,4.1,'數道破碎光環從腳下向外震開'],
+  ['singularity','失衡奇點','●','OOP',0xc694ff,'strike',4.1,6.1,'黑色奇點吞入光屑，並使敵人減速'],
+  ['deluge','倒墜光雨','⋮','OOV',0x67ff9f,'strike',3.3,4.4,'落點的光束從地面逆湧而上'],
+  ['thorns','棘冠崩解','♢','OOI',0xff57ed,'wave',3.8,4.6,'尖刺向四周翻起，震傷並減速近敵'],
+  ['aftershock','亂頻脈衝','≋','PPF',0x73a0ff,'wave',6.3,6.4,'三層波紋接續從腳下擴張'],
+  ['verdict','萬花終局','✺','PPO',0xffea73,'strike',4.8,7.3,'萬花晶瓣在落點綻放']
+];
 
 export const spells = {
   shield:{category:'space',name:'護盾',icon:'◇',color:0xd8a5ff,poses:['peace'],type:'ward',range:2.6,cooldown:5,description:'震開貼身守衛，短暫格擋攻擊'},
@@ -58,6 +71,10 @@ export const spells = {
     ['fasttick','急轉毒刻','»','IPO','加速消耗現有毒素，立刻結算部分毒傷',1.1,4.6,8],
     ['afterimage','餘刻之影','◷','IPV','留下時間錨點，兩秒後若靠近錨點就回血',2,2.1,9]
   ]),
+  ...Object.fromEntries(chaosSpells.map(([id,name,icon,combo,color,type,range,cooldown,description])=>[
+    id,{category:'chaos',name,icon,color,type,range,cooldown,description,
+      poses:[...combo].map(key=>poseByKey[key]),slow:{shatter:1.2,singularity:1.8,thorns:1.4}[id]}
+  ])),
   ...expanded('space',0xc89dff,[
     ['blink','相位閃現','↗','PIF','朝瞄準方向短距離瞬移',0,2.1,5],
     ['gravity','重力井','◉','PIO','在落點拉攏附近守衛並逐步造成傷害',3,5.2,9],

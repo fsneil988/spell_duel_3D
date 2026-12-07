@@ -1,3 +1,4 @@
+import {finishTrail} from './spell-finish.js';
 import * as T from 'three';
 
 const TAU=Math.PI*2;
@@ -457,10 +458,7 @@ export function setupAbilityScene(group,id,color,range) {
   return scenes[id](group,color,range);
 }
 
-export function abilityTrail(group,id,from,to,color) {
-  const fromY={wolf:.53,turret:.78,prism:.91,familiar:1.40,wyrm:1.50,beetle:.39,jelly:1.48,knight:1.16}[id]??-.56;
-  const start=from.clone().add(new T.Vector3(0,fromY,0));
-  const end=to.clone();
+function trailShape(group,id,start,end,color) {
   if (id==='wolf'||id==='knight') {
     const arc=ring(group,id==='knight'?0xffe3a9:0x8dc9ff,id==='knight'?.78:.45,.055,24,PI*1.13);
     arc.position.copy(end);
@@ -505,4 +503,16 @@ export function abilityTrail(group,id,from,to,color) {
     return t=>{tube.material.opacity=fade(t);second.material.opacity=fade(t)*.80;};
   }
   return t=>{tube.material.opacity=fade(t);};
+}
+
+export function abilityTrail(group,id,from,to,color) {
+  const fromY={wolf:.53,turret:.78,prism:.91,familiar:1.40,wyrm:1.50,beetle:.39,jelly:1.48,knight:1.16}[id]??-.56;
+  const start=from.clone().add(new T.Vector3(0,fromY,0));
+  const end=to.clone();
+  const drawShape=trailShape(group,id,start,end,color);
+  const drawFinish=finishTrail(group,id,start,end);
+  return t=>{
+    drawShape(t);
+    drawFinish(t);
+  };
 }

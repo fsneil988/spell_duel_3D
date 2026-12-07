@@ -2,7 +2,8 @@ import {names} from './gestures.js';
 import {categories,maxEquipped,normalizeLoadout,spellPower,spells} from './spells.js';
 
 export const colorHex = color => '#'+color.toString(16).padStart(6,'0');
-const gestureLabel = spell => spell.poses.map(pose=>names[pose]).join(' → ');
+const gestureLabel = spell => spell.poses.map((pose,index)=>
+  (pose===spell.poses[index-1]?'放鬆後再':'')+names[pose]).join(' → ');
 const storageKey = 'arcane-rift.loadout';
 
 export function setupLoadout(onChange) {
@@ -13,6 +14,7 @@ export function setupLoadout(onChange) {
   const bar=document.getElementById('spells');
   const options=new Map();
   let ids=normalizeLoadout();
+  let battleIds=null;
   let category='element';
   for(const [id,label] of Object.entries(categories)) {
     const tab=document.createElement('button');
@@ -57,8 +59,10 @@ export function setupLoadout(onChange) {
       if (ids.includes(id)) ids=ids.filter(value=>value!==id);
       else if (ids.length<maxEquipped) ids=[...ids,id];
       else {status.textContent='已裝備六個技能，請先卸下一個。';return;}
-      try {localStorage.setItem(storageKey,JSON.stringify(ids));}
-      catch {}
+      if (battleIds===null) {
+        try {localStorage.setItem(storageKey,JSON.stringify(ids));}
+        catch {}
+      }
       refresh();
       onChange();
     };
@@ -66,5 +70,24 @@ export function setupLoadout(onChange) {
   document.getElementById('equipment').onclick=()=>{dialog.showModal();onChange();};
   dialog.addEventListener('close',onChange);
   refresh();
-  return {get ids(){return ids;},get open(){return dialog.open;}};
+  return {
+    get ids(){return ids;},
+    get open(){return dialog.open;},
+    startTraining(){
+      battleIds=ids;
+      ids=[...ids];
+      refresh();
+    },
+    endTraining(){
+      if (battleIds===null) return;
+      ids=battleIds;
+      battleIds=null;
+      refresh();
+    },
+    openTraining(onClose){
+      dialog.addEventListener('close',onClose,{once:true});
+      dialog.showModal();
+      onChange();
+    }
+  };
 }

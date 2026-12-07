@@ -29,3 +29,30 @@ body.play #spells .spell kbd{position:absolute;top:6px;right:5px;padding:0 4px;f
 #skillCategories{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
 #skillCategories button{padding:6px 10px;font-size:.84rem}
 #skillCategories button[aria-pressed=true]{background:#493065;border-color:#e5baff;color:#fff}
+
+.header-actions{flex-wrap:wrap;justify-content:flex-end}
+#dummyStats{margin-top:12px;padding:10px;background:#171023ee;border:1px solid var(--line);border-radius:8px}
+#dummyStats dl{margin:6px 0;font-size:.86rem}
+#dummyStats dl div{display:flex;justify-content:space-between}
+#dummyStats dt{color:var(--muted)}
+#dummyStats dd{margin:0;font-variant-numeric:tabular-nums}
+#dummyStats button{padding:3px 9px;font-size:.8rem}
+#menu button{margin-bottom:6px}
+
+#stage{font-weight:800;margin-bottom:9px;color:#f1d0ff}
+#dodgeHud{margin-top:9px;font-size:.86rem}
+#dodgeHud span{float:right;color:#b9e9ff;font-variant-numeric:tabular-nums}
+#dodgeMeter{height:7px;accent-color:#80d6f2}
+
+#stageSelect{width:min(790px,94vw);max-height:87vh;overflow:auto;padding:clamp(14px,3vw,28px);color:var(--white);background:#1a1328;border:1px solid var(--line);border-radius:13px}
+#stageSelect::backdrop{background:#0e091acc;backdrop-filter:blur(5px)}
+#stageSelect h2{margin:0}
+#stageList{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-top:18px}
+.stage-choice{display:flex;min-height:134px;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;
+  border-top:2px solid var(--stage-accent);background:linear-gradient(140deg,color-mix(in srgb,var(--stage-accent) 17%,#261c35),#21182f)}
+.stage-choice:hover,.stage-choice:focus-visible{border-color:var(--stage-accent);background:color-mix(in srgb,var(--stage-accent) 24%,#261c35)}
+.stage-choice strong{font-size:1.12rem}
+.stage-choice span{color:var(--stage-accent)}
+.stage-choice small{color:var(--muted);margin-top:auto}
+.stage-number{font-size:.74rem;font-weight:700}
+#overlay button{margin-top:7px}

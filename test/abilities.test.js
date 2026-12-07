@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {Scene,Vector3} from 'three';
 import {setupAbilities} from '../src/abilities.js';
 import {categories,spells} from '../src/spells.js';
+import {setupPlayerMovement} from '../src/player-movement.js';
+import {setupEnemies} from '../src/enemies.js';
+import {enemyAttacks,enemyTypes,stages} from '../src/encounters.js';
 
 function battle() {
   const scene=new Scene();
@@ -100,4 +103,58 @@ test('a triggered spore mine deals its burst once and leaves a poison effect',()
   assert.ok(enemy.poison);
   abilities.update(.30,.03,80);
   assert.equal(enemy.hp,afterBurst);
+});
+
+test('player mobility caps jumps at two until landing and gates directional dodges',()=>{
+  const player=new Vector3(0,1.65,0);
+  const move=new Vector3();
+  const controller=setupPlayerMovement(player,1.65);
+  assert.equal(controller.jump(),true);
+  controller.update(.02,.02,move,5.8);
+  assert.equal(controller.jump(),true);
+  assert.equal(controller.jump(),false);
+  for(let step=2;step<100;step++) controller.update(step*.02,.02,move,5.8);
+  assert.equal(player.y,1.65);
+  assert.equal(controller.jump(),true);
+  assert.equal(controller.dodge(2,new Vector3(1,0,0),0),true);
+  assert.equal(controller.dodging(2.1),true);
+  controller.update(2.1,.1,move,5.8);
+  assert.ok(player.x>1.8);
+  assert.equal(controller.dodging(2.25),false);
+  assert.equal(controller.dodge(2.5,move,0),false);
+  assert.equal(controller.dodge(3,move,0),true);
+  controller.update(3.1,.1,move,5.8);
+  assert.ok(player.z<0);
+});
+
+test('five encounters add pressure and each enemy has a defined attack',()=>{
+  assert.equal(stages.length,5);
+  let previous=0;
+  for(const stage of stages){
+    const hp=stage.enemies.reduce((sum,[id])=>sum+enemyTypes[id].hp,0);
+    assert.ok(hp>previous,stage.name);
+    previous=hp;
+  }
+  for(const enemy of Object.values(enemyTypes)){
+    for(const attack of enemy.attacks) assert.ok(enemyAttacks[attack]);
+  }
+});
+
+test('enemy attacks telegraph, resolve, and dispose their scene objects',()=>{
+  for(const [id,distance] of [['blade',1.8],['shooter',7],['brute',2.5],['oracle',9],['warden',8]]){
+    const scene=new Scene();
+    const player=new Vector3(0,1.65,distance);
+    const foes=[];
+    let hits=0;
+    const enemies=setupEnemies({scene,player,foes,receiveDamage:()=>hits++,constrain(){}});
+    const foe=enemies.spawn(id,0,0,0,0);
+    enemies.update(.25,.025,foe);
+    assert.ok(foe.marker,id);
+    assert.equal(hits,0,id);
+    for(let time=.275;time<2;time+=.025) enemies.update(time,.025,foe);
+    assert.ok(hits>0,id);
+    enemies.remove(foe);
+    enemies.clear();
+    assert.equal(scene.children.length,0,id);
+  }
 });

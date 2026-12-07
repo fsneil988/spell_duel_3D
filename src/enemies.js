@@ -1,0 +1,375 @@
+import * as T from 'three';
+import {enemyAttacks,enemyTypes} from './encounters.js';
+import {vfxTexture} from './vfx-textures.js';
+import {radius} from './arena.js';
+import {createEnemyModel} from './enemy-models.js';
+
+const TAU=Math.PI*2;
+const up=new T.Vector3(0,1,0);
+const forward=new T.Vector3(0,0,1);
+const flatDistance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+
+function clampPosition(position){
+  const range=Math.hypot(position.x,position.z);
+  if(range>radius-1){
+    position.x*=(radius-1)/range;
+    position.z*=(radius-1)/range;
+  }
+}
+
+function addMesh(group,geometry,material){
+  const mesh=new T.Mesh(geometry,material);
+  group.add(mesh);
+  return mesh;
+}
+
+function glow(group,texture,color){
+  const sprite=new T.Sprite(new T.SpriteMaterial({map:vfxTexture(texture),color,
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+  group.add(sprite);
+  return sprite;
+}
+
+function dispose(group){
+  group.removeFromParent();
+  const geometries=new Set(),materials=new Set();
+  group.traverse(object=>{
+    if (object.geometry&&!object.isSprite) geometries.add(object.geometry);
+    if (object.material) materials.add(object.material);
+  });
+  for(const geometry of geometries) geometry.dispose();
+  for(const material of materials) material.dispose();
+}
+
+function rune(group,color,extent,angle){
+  const material=new T.ShaderMaterial({
+    uniforms:{tint:{value:new T.Color(color)},charge:{value:0},arc:{value:angle},opacityScale:{value:1}},
+    vertexShader:`
+      varying vec2 vUv;
+      void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+    `,
+    fragmentShader:`
+      varying vec2 vUv;
+      uniform vec3 tint;
+      uniform float charge,arc,opacityScale;
+      void main(){
+        vec2 p=vUv*2.-1.;
+        float r=length(p);
+        float a=atan(p.x,-p.y+.0001);
+        float sector=1.-smoothstep(arc-.09,arc,abs(a));
+        float edge=exp(-abs(r-.94)*59.);
+        float blades=pow(.5+.5*cos(a*22.+r*19.),10.);
+        float sweep=exp(-abs(r-charge*.93)*29.);
+        float opacity=(edge*.72+sweep*.52+(.10+blades*.11)*(1.-smoothstep(.87,.94,r)))*sector;
+        vec3 color=mix(tint,vec3(1.,.9,.78),edge*.47+sweep*.32);
+        gl_FragColor=vec4(color,opacity*(.44+charge*.56)*opacityScale);
+        #include <colorspace_fragment>
+      }
+    `,
+    side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false
+  });
+  const mesh=addMesh(group,new T.PlaneGeometry(extent*2,extent*2),material);
+  mesh.rotation.x=-Math.PI/2;
+  return material.uniforms;
+}
+
+function attackArt(kind,group,color,range){
+  if(kind==='slash'){
+    const blade=glow(group,'slash',color);
+    blade.position.set(0,.85,range*.5);
+    blade.scale.set(range*2,range*1.07,1);
+    const arc=Array.from({length:2},(_,i)=>{
+      const material=new T.MeshBasicMaterial({color:i?color:0xffe5d8,transparent:true,depthWrite:false,
+        blending:T.AdditiveBlending,toneMapped:false});
+      const curve=new T.CatmullRomCurve3(Array.from({length:18},(_,n)=>{
+        const angle=(n/17-.5)*2.1;
+        return new T.Vector3(Math.sin(angle)*range*.80,1.0+i*.23+angle*.35,Math.cos(angle)*range*.80);
+      }));
+      return addMesh(group,new T.TubeGeometry(curve,22,.032+i*.045,6,false),material);
+    });
+    return t=>{
+      blade.material.rotation=.80-t*1.85;
+      blade.material.opacity=Math.sin(Math.PI*t);
+      for(const [i,band] of arc.entries()){
+        band.scale.setScalar(.49+t*.59);
+        band.rotation.y=-.31+t*.57;
+        band.material.opacity=Math.sin(Math.PI*t)*(i?.61:.98);
+      }
+    };
+  }
+  if(kind==='storm'){
+    const paths=Array.from({length:3},(_,branch)=>{
+      const points=Array.from({length:9},(_,i)=>{
+        const t=i/8,spread=Math.sin(Math.PI*t)*(.38+branch*.27);
+        return new T.Vector3(Math.sin(i*2.28+branch)*spread,7.7*t,
+          Math.cos(i*2.68+branch)*spread);
+      });
+      const material=new T.MeshBasicMaterial({color:branch===0?0xfff1ff:color,transparent:true,
+        depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
+      return addMesh(group,new T.TubeGeometry(new T.CatmullRomCurve3(points),32,.039+branch*.016,6,false),material);
+    });
+    const flash=glow(group,'flash',color);
+    flash.position.y=.28;
+    return t=>{
+      for(const [i,bolt] of paths.entries()){
+        bolt.material.opacity=(1-t)**2*(.59+.41*Math.sin(t*39+i));
+        bolt.rotation.y=t*1.6+i*.64;
+      }
+      flash.scale.setScalar(.95+t*4.7);
+      flash.material.opacity=(1-t)**2;
+    };
+  }
+  if(kind==='slam'){
+    const outer=rune(group,color,range,Math.PI+.10);
+    const inner=rune(group,0xffa25c,range*.73,Math.PI+.10);
+    group.children[1].position.y=.025;
+    const flash=glow(group,'flash',color);
+    flash.position.y=.36;
+    return t=>{
+      outer.charge.value=t;
+      inner.charge.value=t*.82;
+      outer.opacityScale.value=inner.opacityScale.value=1-t;
+      group.scale.setScalar(.24+t*.82);
+      flash.scale.setScalar(2.4+t*3);
+      flash.material.opacity=(1-t)**2;
+    };
+  }
+  const burst=glow(group,'spark',color);
+  burst.position.y=.18;
+  return t=>{burst.scale.setScalar(.7+t*2.5);burst.material.opacity=1-t;};
+}
+
+function effectGroup(scene,position){
+  const group=new T.Group();
+  group.position.copy(position);
+  group.userData.transientSpell=true;
+  scene.add(group);
+  return group;
+}
+
+export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}){
+  const shots=[],effects=[];
+  const offset=new T.Vector3();
+  const previous=new T.Vector3();
+  const segment=new T.Line3();
+  const nearPoint=new T.Vector3();
+  let now=0;
+
+  function spawn(id,x,z,stage,index){
+    const type=enemyTypes[id];
+    const model=createEnemyModel(id,type);
+    const body=model.root;
+    body.position.set(x,type.height+(terrain?.heightAt(x,z)??0),z);
+    scene.add(body);
+    const foe={id,type,model,body,hp:Math.round(type.hp*(1+stage*.073)),
+      attack:.18+index*.24,windup:0,slow:0,flash:0,sequence:0,plan:null,marker:null,side:index%2?1:-1};
+    foes.push(foe);
+    return foe;
+  }
+
+  function clearMarker(foe){
+    if(foe.marker) dispose(foe.marker.group);
+    foe.marker=null;
+  }
+  function remove(foe){
+    clearMarker(foe);
+    dispose(foe.body);
+  }
+
+  function hitEffect(kind,position,color,range,yaw=0){
+    const group=effectGroup(scene,position);
+    group.rotation.y=yaw;
+    const draw=attackArt(kind,group,color,range);
+    effects.push({group,draw,time:0,duration:kind==='storm'?.62:.37});
+    draw(.02);
+  }
+
+  function launch(foe,plan,spread){
+    const origin=foe.body.position.clone().addScaledVector(plan.direction,.65);
+    const velocity=plan.target.clone().sub(origin);
+    velocity.y+=.06;
+    velocity.normalize().applyAxisAngle(up,spread).multiplyScalar(plan.kind==='barrage'?13.4:10.9);
+    const group=effectGroup(scene,origin);
+    group.name='enemy-projectile-'+plan.kind;
+    group.quaternion.setFromUnitVectors(forward,velocity.clone().normalize());
+    const metal=new T.MeshStandardMaterial({color:plan.kind==='orb'?0x9fb4c5:0xe8a3d3,
+      emissive:foe.type.color,emissiveIntensity:.64,roughness:.30,metalness:.45});
+    const tip=addMesh(group,plan.kind==='orb'?new T.ConeGeometry(.13,.39,6):new T.OctahedronGeometry(.25),metal);
+    tip.rotation.x=Math.PI/2;
+    tip.position.z=.22;
+    if(plan.kind==='orb'){
+      const shaft=addMesh(group,new T.CylinderGeometry(.04,.056,.67,6),metal);
+      shaft.rotation.x=Math.PI/2;
+      shaft.position.z=-.14;
+    }else{
+      addMesh(group,new T.TorusGeometry(.25,.028,6,18),metal).rotation.y=.55;
+    }
+    const core=glow(group,'flash',foe.type.color);
+    core.scale.setScalar(.95);
+    const tail=Array.from({length:4},(_,i)=>{
+      const part=glow(group,i===0?'spark':'trace',foe.type.color);
+      part.scale.set(.47-i*.06,.72-i*.09,1);
+      part.position.z=-.24-i*.32;
+      part.material.opacity=.85-i*.16;
+      return part;
+    });
+    shots.push({group,velocity,life:1.85,damage:plan.attack.damage,label:foe.type.name,color:foe.type.color,core,tail});
+  }
+
+  function aim(foe,kind,direction){
+    const attack=enemyAttacks[kind];
+    const origin=foe.body.position.clone();
+    origin.y=(terrain?.heightAt(origin.x,origin.z)??0)+.105;
+    const target=player.clone();
+    target.y=kind==='storm'?(terrain?.heightAt(target.x,target.z)??0)+.105:player.y-.63;
+    const floor=kind==='storm'?target:origin;
+    const group=effectGroup(scene,floor);
+    group.rotation.y=Math.atan2(direction.x,direction.z);
+    let charge;
+    if(kind==='orb'||kind==='barrage'){
+      const spark=glow(group,'flash',foe.type.color);
+      spark.position.y=foe.type.height;
+      charge=t=>{spark.scale.setScalar(.6+t*1.44);spark.material.opacity=.43+t*.55;};
+    } else {
+      const uniform=rune(group,foe.type.color,attack.range,kind==='slash'?1.03:Math.PI+.11);
+      charge=t=>{uniform.charge.value=t;};
+    }
+    foe.marker={group,charge};
+    foe.plan={kind,attack,origin,target,direction:direction.clone()};
+    foe.windup=now+attack.delay;
+  }
+
+  function fire(foe){
+    const plan=foe.plan;
+    const {kind,attack,origin,target,direction}=plan;
+    if(kind==='orb'||kind==='barrage'){
+      for(const spread of kind==='barrage'?[-.21,0,.21]:[0]) launch(foe,plan,spread);
+      hitEffect('orb',foe.body.position,foe.type.color,1);
+    }else{
+      const center=kind==='storm'?target:origin;
+      hitEffect(kind,center,foe.type.color,attack.range,Math.atan2(direction.x,direction.z));
+      const dist=flatDistance(player,center);
+      offset.subVectors(player,origin).setY(0).normalize();
+      const aimed=kind!=='slash'||offset.dot(direction)>.52||dist<.35;
+      const height=kind==='storm'?4.8:kind==='slam'?.69:.92;
+      const source=center.clone();
+      source.y+=.75;
+      if(dist<=attack.range&&aimed&&player.y-1.65-center.y<=height&&
+        (kind==='storm'||!terrain?.blocks(source,player))) receiveDamage(attack.damage,foe.type.name);
+    }
+    clearMarker(foe);
+    foe.windup=0;
+    foe.plan=null;
+    foe.attack=now+attack.cooldown;
+  }
+
+  function chooseAttack(foe,distance){
+    const id=foe.type.attacks[foe.sequence%foe.type.attacks.length];
+    if((id==='slam'||id==='slash')&&distance>enemyAttacks[id].range) return foe.id==='warden'?'barrage':null;
+    return distance<=foe.type.far?id:null;
+  }
+
+  function updateFoe(foe,dt,selected){
+    const {body,type,model}=foe;
+    const pos=body.position;
+    const direction=offset.set(player.x-pos.x,0,player.z-pos.z);
+    const distance=direction.length();
+    direction.normalize();
+    const base=terrain?.heightAt(pos.x,pos.z)??0;
+    pos.y=base+type.height+Math.sin(now*4+pos.x)*.055;
+    let moving=0;
+    const frozen=(foe.frozenUntil??0)>now;
+    if(frozen){
+      if(foe.windup) foe.windup+=dt;
+      foe.attack+=dt;
+    } else {
+      if(foe.plan&&!foe.windup){
+        clearMarker(foe);
+        foe.plan=null;
+      }
+      if(foe.plan){
+        foe.marker.charge(T.MathUtils.clamp(1-(foe.windup-now)/foe.plan.attack.delay,0,1));
+        if(now>=foe.windup) fire(foe);
+      }else{
+        body.rotation.y=Math.atan2(direction.x,direction.z);
+        const clear=!terrain?.blocks(pos,player);
+        const attack=now>=foe.attack&&chooseAttack(foe,distance);
+        const visible=clear||attack==='storm';
+        if(attack&&visible){
+          foe.sequence++;
+          aim(foe,attack,direction);
+        }else{
+          const ranged=foe.id==='shooter'||foe.id==='oracle';
+          const movement=distance>type.near||!clear?1:ranged&&distance<type.near-.85?-.62:0;
+          moving=Math.abs(movement);
+          const speed=type.speed*(foe.slow>now?.35:1);
+          if(terrain) terrain.steer(pos,direction,dt*movement*speed,base,.42*type.scale,foe.side);
+          else pos.addScaledVector(direction,dt*movement*speed);
+          for(const other of foes){
+            if(other===foe) continue;
+            offset.subVectors(pos,other.body.position).setY(0);
+            const gap=offset.length();
+            if(gap>.001&&gap<1.24){
+              offset.multiplyScalar(dt*(1.24-gap)*2/gap);
+              if(terrain) terrain.move(pos,offset,base,.42*type.scale,.48);
+              else pos.add(offset);
+            }
+          }
+        }
+      }
+    }
+    constrain(foe);
+    clampPosition(pos);
+    foe.flash=Math.max(0,foe.flash-dt);
+    model.shell.emissive.setHex(foe.flash?0xffe1a2:frozen?0xcab5ff:foe.poison?0x7bc743:type.color);
+    model.shell.emissiveIntensity=foe.flash||foe.plan ? 1.1 : foe===selected ? .73 : .27;
+    model.aura.material.opacity=foe.plan ? .36 : foe===selected ? .28 : .16;
+    const windup=foe.plan?T.MathUtils.clamp(1-(foe.windup-now)/foe.plan.attack.delay,0,1):0;
+    model.draw(now,moving,windup);
+  }
+
+  function updateShots(dt){
+    for(let i=shots.length-1;i>=0;i--){
+      const shot=shots[i];
+      const {group,velocity}=shot;
+      shot.life-=dt;
+      previous.copy(group.position);
+      group.position.addScaledVector(velocity,dt);
+      segment.set(previous,group.position);
+      nearPoint.copy(player).y-=.63;
+      const impact=segment.closestPointToPoint(nearPoint,true,offset).distanceToSquared(nearPoint)<.59;
+      const blocked=terrain?.blocks(previous,group.position);
+      if(impact&&!blocked) receiveDamage(shot.damage,shot.label);
+      if(blocked||impact||shot.life<=0||group.position.y<.09||Math.hypot(group.position.x,group.position.z)>radius+2){
+        hitEffect('orb',group.position,shot.color,1);
+        dispose(group);
+        shots.splice(i,1);
+        continue;
+      }
+      shot.core.material.rotation+=dt*5;
+      shot.core.scale.setScalar(.92+.12*Math.sin(shot.life*23));
+      for(const [n,part] of shot.tail.entries()) part.material.rotation=shot.life*3.5+n*.21;
+    }
+  }
+
+  return {
+    spawn,remove,
+    update(time,dt,selected){
+      now=time;
+      for(const foe of foes) if(foe.id) updateFoe(foe,dt,selected);
+      updateShots(dt);
+      for(let i=effects.length-1;i>=0;i--){
+        const effect=effects[i];
+        effect.time+=dt;
+        if(effect.time>=effect.duration){
+          dispose(effect.group);
+          effects.splice(i,1);
+        }else effect.draw(effect.time/effect.duration);
+      }
+    },
+    clear(){
+      for(const {group} of [...shots,...effects]) dispose(group);
+      shots.length=effects.length=0;
+    }
+  };
+}

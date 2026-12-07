@@ -10,11 +10,15 @@ import {groundTarget} from './ground-target.js';
 import {createTerrainMarks} from './terrain-marks.js';
 import {setupSpellAudio} from './spell-audio.js';
 import {setupAbilities} from './abilities.js';
+import {createTrainingDummy} from './training-dummy.js';
+import {setupEnemies} from './enemies.js';
+import {stages} from './encounters.js';
+import {dodgeCooldown,setupPlayerMovement} from './player-movement.js';
 
 const el = id => document.getElementById(id);
 const eyeHeight=1.65;
 const arena = makeArena(el('world'));
-const {scene,camera,renderer} = arena;
+const {scene,camera,renderer,terrain} = arena;
 const spellLight=new T.PointLight(0xffffff,0,15,2);
 scene.add(spellLight);
 const visuals=setupEffects(scene,spellLight);
@@ -30,20 +34,21 @@ const direction = new T.Vector3();
 const player = new T.Vector3();
 const look = new T.Vector3();
 const movement = new T.Vector3();
-const enemyGeometry = new T.IcosahedronGeometry(.63,0);
-const boltGeometry = new T.IcosahedronGeometry(.20,1);
-
-let verticalSpeed=0;
+const mobility=setupPlayerMovement(player,eyeHeight,terrain);
+let stageIndex=0;
 let mode='menu', health=100, shield=0, clock=0, last=performance.now(), noticeUntil=0;
-let target, lastSpellId;
+let target, lastSpellId, dummy=null;
+const damageFormat=new Intl.NumberFormat('zh-TW',{maximumFractionDigits:1});
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let graphicsLost=false, frameSuspended=false, lastDrawnMode;
 let drawing=false, failedDraws=0, reducedEffects=false;
 let lockRequest=0, lockTimeout, lockSince=0, pointerPosition=null;
-const cameraInput = setupCamera({emit:cast,onPose:avatar.setPose,accept:()=>!graphicsLost&&!frameSuspended&&!document.hidden&&(mode==='play'||(mode==='menu'&&!loadout.open))});
+const stageSelect=el('stageSelect');
+const cameraInput = setupCamera({emit:cast,onPose:avatar.setPose,accept:()=>!graphicsLost&&!frameSuspended&&!document.hidden&&
+  (mode==='play'||(mode==='menu'&&!loadout.open&&!stageSelect.open))});
 
 const loadout=setupLoadout(cameraInput.reset);
-const abilities=setupAbilities({scene,player,foes,hurt,
+const abilities=setupAbilities({scene,player,foes,hurt,groundHeight:terrain.heightAt,
   heal:amount=>{health=Math.min(100,health+amount);},
   shortenCooldowns:(source,time,amount)=>{
     for(const id of loadout.ids){
@@ -52,13 +57,31 @@ const abilities=setupAbilities({scene,player,foes,hurt,
   },
   guard:until=>{shield=Math.max(shield,until);},
   teleport:(position,hp)=>{
-    player.copy(position);
-    player.y=Math.max(eyeHeight,player.y);
-    verticalSpeed=0;
+    const feet=Math.max(0,position.y-eyeHeight);
+    if(terrain.canOccupy(position,feet,.30,.24)){
+      player.copy(position);
+      player.y=Math.max(eyeHeight+(terrain.supports(player,feet+.24,.30)),player.y);
+      mobility.onTeleport();
+    }
     if(hp!==undefined) health=hp;
     chase.follow(player);
   }
 });
+
+const enemies=setupEnemies({scene,foes,player,receiveDamage,constrain:abilities.constrain,terrain});
+
+function receiveDamage(damage,attacker) {
+  if (mobility.dodging(clock)) {
+    notify('成功閃避');
+    return;
+  }
+  if (shield>clock) {
+    notify('護盾擋下攻擊');
+    return;
+  }
+  health=Math.max(0,health-damage);
+  notify(attacker+'命中 · −'+damage);
+}
 
 function notify(message) {
   el('notice').textContent=message;
@@ -78,34 +101,32 @@ function setMode(next,pauseText) {
   el('hud').hidden=mode==='menu';
   el('aim').hidden=mode!=='play';
   el('practiceButton').hidden=mode==='menu';
+  el('trainingEquip').hidden=!dummy||mode!=='play';
   el('overlay').hidden=mode==='menu'||mode==='play';
   if (el('overlay').hidden) return;
   const copy={
-    paused:['戰鬥暫停',pauseText??'點擊繼續以返回戰鬥。','繼續戰鬥'],
-    win:['裂隙已封印','你擊退了所有守衛。','再戰一場'],
-    lose:['你被守衛擊倒了','可以先練習手勢，或重新挑戰。','重新挑戰']
+    paused:dummy?['訓練暫停',pauseText??'點擊繼續以返回訓練場。','繼續訓練']:
+      ['戰鬥暫停',pauseText??'點擊繼續以返回戰鬥。','繼續戰鬥'],
+    win:['第 '+(stageIndex+1)+' 關通過',stages[stageIndex].name+' · '+stages[stageIndex].setting,'重玩本關'],
+    lose:['你被守衛擊倒了','第 '+(stageIndex+1)+' 關 · '+stages[stageIndex].name,'重試本關']
   }[mode];
   [el('overlayTitle').textContent,el('overlayText').textContent,el('resume').textContent]=copy;
+  el('pickStage').hidden=Boolean(dummy)||mode==='paused';
 }
 function removeFoe(foe) {
-  scene.remove(foe.body);
-  foe.body.material.dispose();
-  foe.eye.material.dispose();
+  if (foe===dummy) {
+    scene.remove(dummy.body);
+    dummy.dispose();
+  } else enemies.remove(foe);
   foes.splice(foes.indexOf(foe),1);
 }
-function spawn(x,z) {
-  const body=new T.Mesh(enemyGeometry,new T.MeshStandardMaterial({color:0x514058,emissive:0x551030,emissiveIntensity:.3,flatShading:true}));
-  body.scale.set(.9,1.32,.96);
-  body.position.set(x,1,z);
-  const eye=new T.Mesh(boltGeometry,new T.MeshBasicMaterial({color:0xff627e}));
-  eye.scale.set(1.12,.55,.5);
-  eye.position.set(0,.1,.55);
-  body.add(eye);
-  scene.add(body);
-  foes.push({body,eye,hp:85,attack:0,windup:0,slow:0,flash:0});
-}
-function reset() {
+function reset(session='battle') {
   for (const foe of [...foes]) removeFoe(foe);
+  dummy=null;
+  loadout.endTraining();
+  enemies.clear();
+  mobility.reset();
+  arena.selectStage(session==='battle'?stageIndex:null);
   for (const shot of shots) shot.visual.remove();
   visuals.clear();
   terrainMarks.clear();
@@ -116,7 +137,7 @@ function reset() {
   reducedEffects=false;
   failedDraws=0;
   health=100;
-  clock=shield=verticalSpeed=0;
+  clock=shield=0;
   target=null;
   lastSpellId=null;
   for (const key of Object.keys(spells)) cooldowns[key]=0;
@@ -124,9 +145,21 @@ function reset() {
   camera.rotation.set(-.17,0,0);
   chase.follow(player);
   avatar.update(player,0,0,0);
-  spawn(0,1);
-  spawn(-6,-5);
-  spawn(7,-9);
+  if (session==='training') {
+    dummy=createTrainingDummy();
+    scene.add(dummy.body);
+    foes.push(dummy);
+    loadout.startTraining();
+  } else if (session==='battle') {
+    for (const [index,[id,x,z]] of stages[stageIndex].enemies.entries()) {
+      enemies.spawn(id,x,z,stageIndex,index);
+    }
+  }
+  el('enemies').hidden=Boolean(dummy);
+  el('stage').hidden=Boolean(dummy);
+  el('stage').textContent='第 '+(stageIndex+1)+' / '+stages.length+' 關 · '+stages[stageIndex].name;
+  el('dummyStats').hidden=!dummy;
+  updateTrainingStats();
   updateHud();
 }
 function updatePointerStatus() {
@@ -173,10 +206,19 @@ function finish(result) {
   setMode(result);
   if (document.pointerLockElement) document.exitPointerLock();
 }
+function updateTrainingStats() {
+  if (!dummy) return;
+  el('lastDamage').textContent=damageFormat.format(dummy.lastDamage);
+  el('totalDamage').textContent=damageFormat.format(dummy.totalDamage);
+  el('hitCount').textContent=damageFormat.format(dummy.hits);
+}
 function updateHud() {
   el('health').value=health;
   el('hp').textContent=health;
-  el('enemies').textContent='剩餘守衛 '+foes.length;
+  const remaining=mobility.dodgeRemaining(clock);
+  el('dodgeMeter').value=dodgeCooldown-remaining;
+  el('dodgeStatus').textContent=remaining?'冷卻 '+remaining.toFixed(1)+' 秒':'就緒';
+  if (!dummy) el('enemies').textContent='剩餘守衛 '+foes.length;
   for (const id of loadout.ids) {
     el(id+'-cd').style.width=Math.max(0,(cooldowns[id]-clock)/spells[id].cooldown)*100+'%';
   }
@@ -194,7 +236,7 @@ function pulse(position,color,size,duration) {
   const mesh=new T.Mesh(geometry,material);
   mesh.userData.transientSpell=true;
   mesh.position.copy(position);
-  mesh.position.y=.075;
+  mesh.position.y=terrain.heightAt(position.x,position.z)+.075;
   mesh.rotation.x=-Math.PI/2;
   scene.add(mesh);
   effects.push({mesh,size,duration,age:0});
@@ -206,8 +248,14 @@ function disposeEffect(effect) {
 }
 function hurt(foe,damage) {
   if (!foes.includes(foe)) return;
-  foe.hp-=damage*((foe.vulnerableUntil??0)>clock?1.4:1);
+  const dealt=damage*((foe.vulnerableUntil??0)>clock?1.4:1);
   foe.flash=.18;
+  if (foe===dummy) {
+    dummy.record(dealt);
+    updateTrainingStats();
+    return;
+  }
+  foe.hp-=dealt;
   if (foe.hp<=0) {
     const position=foe.body.position;
     removeFoe(foe);
@@ -222,7 +270,7 @@ function findTarget() {
     if (direction.lengthSq()>26*26||direction.dot(look)<.22) continue;
     direction.subVectors(foe.body.position,camera.position);
     const angle=direction.normalize().dot(look);
-    if (angle>best) {best=angle;selected=foe;}
+    if (angle>best&&!terrain.blocks(camera.position,foe.body.position)) {best=angle;selected=foe;}
   }
   return selected;
 }
@@ -230,6 +278,9 @@ function damageArea(position,range,spell,except) {
   for (const foe of [...foes]) {
     const point=foe.body.position;
     if (foe===except || Math.hypot(point.x-position.x,point.z-position.z)>range) continue;
+    const origin=position.clone();
+    origin.y=Math.max(origin.y,terrain.heightAt(origin.x,origin.z)+.45);
+    if(terrain.blocks(origin,point)) continue;
     if (spell.slow) foe.slow=Math.max(foe.slow,clock+spell.slow);
     if (spell.poison) abilities.poison(foe,clock,spell.poison,4);
     hurt(foe,spellPower(spell).damage);
@@ -255,7 +306,7 @@ function release(id) {
   if(spell.type==='ability'){
     const target=findTarget();
     camera.getWorldDirection(look);
-    const center=target?.body.position.clone()??groundTarget(camera.position,look,camera.rotation.y,player);
+    const center=target?.body.position.clone()??groundTarget(camera.position,look,camera.rotation.y,player,terrain);
     abilities.cast(id,center,clock,health);
     return;
   }
@@ -277,96 +328,67 @@ function release(id) {
   if (spell.type==='strike') {
     target=findTarget();
     camera.getWorldDirection(look);
-    center=target ? target.body.position.clone() : groundTarget(camera.position,look,camera.rotation.y,player);
+    center=target ? target.body.position.clone() : groundTarget(camera.position,look,camera.rotation.y,player,terrain);
   }
+  const floor=terrain.heightAt(center.x,center.z);
   if (id==='meteor') {
-    visuals.impact(id,center,spell.range,{onLand:()=>{
+    visuals.impact(id,center,spell.range,{floor,onLand:()=>{
       damageArea(center,spell.range,spell);
-      presentSpell('impact-mark',()=>terrainMarks.add(id,center));
+      presentSpell('impact-mark',()=>terrainMarks.add(id,center,0,floor));
       presentSpell('impact-audio',()=>spellAudio.play(id,true));
     }});
     return;
   }
   if (spell.type==='ward') shield=clock+1.8;
   visuals.impact(id,center,spell.range,{
+    floor,
     follow:spell.type==='ward'?player:null,
     source:spell.type==='strike'?avatar.castOrigin():null,
     heading:spell.type==='wave'?camera.getWorldDirection(new T.Vector3()):null
   });
   damageArea(center,spell.range,spell);
-  presentSpell('impact-mark',()=>terrainMarks.add(id,center));
+  presentSpell('impact-mark',()=>terrainMarks.add(id,center,0,floor));
   presentSpell('impact-audio',()=>spellAudio.play(id,true));
+}
+function readMovement() {
+  const yaw=camera.rotation.y;
+  const forward=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
+  const sideways=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+  return movement.set(Math.cos(yaw)*sideways-Math.sin(yaw)*forward,0,
+    -Math.sin(yaw)*sideways-Math.cos(yaw)*forward).normalize();
 }
 function update(dt) {
   clock+=dt;
   const yaw=camera.rotation.y;
-  const forward=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
-  const sideways=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
-  movement.set(Math.cos(yaw)*sideways-Math.sin(yaw)*forward,0,-Math.sin(yaw)*sideways-Math.cos(yaw)*forward);
-  const speed=5.8*abilities.speed(clock);
-  player.addScaledVector(movement.normalize(),dt*speed);
-  if (verticalSpeed || player.y>eyeHeight) {
-    verticalSpeed-=19*dt;
-    player.y+=verticalSpeed*dt;
-    if (player.y<=eyeHeight) {
-      player.y=eyeHeight;
-      verticalSpeed=0;
-    }
-  }
+  const speed=mobility.update(clock,dt,readMovement(),5.8*abilities.speed(clock));
   const range=Math.hypot(player.x,player.z);
   if (range>radius) {player.x*=radius/range;player.z*=radius/range;}
   chase.follow(player);
-  avatar.update(player,yaw,movement.length()*speed,dt);
+  avatar.update(player,yaw,speed,dt);
   for (let i=releases.length-1;i>=0;i--) {
     if (clock<releases[i].at) continue;
     const [{id}]=releases.splice(i,1);
     release(id);
   }
   abilities.update(clock,dt,health);
+  dummy?.update(dt);
   target=findTarget();
   el('aim').classList.toggle('target',Boolean(target));
-  for (const foe of foes) {
-    const position=foe.body.position;
-    direction.set(player.x-position.x,0,player.z-position.z);
-    const distance=direction.length();
-    foe.body.rotation.y=Math.atan2(direction.x,direction.z);
-    if ((foe.frozenUntil??0)>clock) {
-      if(foe.windup) foe.windup+=dt;
-      foe.attack+=dt;
-      foe.body.material.emissive.setHex(0xe4b74e);
-      foe.body.material.emissiveIntensity=.8;
-      continue;
-    }
-    position.y=1+Math.sin(clock*4+position.x)*.12;
-    if (foe.windup) {
-      if (clock>=foe.windup) {
-        foe.windup=0;
-        foe.attack=clock+.95;
-        if (distance<2.45 && player.y<eyeHeight+.85) {
-          if (shield>clock) notify('護盾擋下攻擊');
-          else {health=Math.max(0,health-18);notify('受到守衛攻擊');}
-        }
-      }
-    } else if (distance>1.75) {
-      position.addScaledVector(direction.normalize(),dt*(foe.slow>clock?.68:2.45));
-      for (const other of foes) if(other!==foe) {
-        direction.set(position.x-other.body.position.x,0,position.z-other.body.position.z);
-        if(direction.lengthSq()<1.25) position.addScaledVector(direction.normalize(),dt*2);
-      }
-    } else if (clock>=foe.attack) {foe.windup=clock+.55;}
-    abilities.constrain(foe);
-    foe.flash=Math.max(0,foe.flash-dt);
-    foe.eye.material.color.setHex(foe.windup?0xffd389:0xff627e);
-    foe.body.material.emissive.setHex(foe.flash?0xff8844:foe.windup?0xff542c:foe.poison?0x69b32e:foe.slow>clock?0x277ac9:target===foe?0xaa632b:0x551030);
-    foe.body.material.emissiveIntensity=foe.flash||foe.windup?1.2:target===foe?1:.42;
-  }
+  enemies.update(clock,dt,target);
   for (let i=shots.length-1;i>=0;i--) {
     const shot=shots[i];
     shot.life-=dt;
     const position=shot.visual.group.position;
-    position.addScaledVector(shot.velocity,dt);
-    const hit=foes.find(foe=>foe.body.position.distanceToSquared(position)<.95);
-    if (!hit&&shot.life>0) {
+    const origin=position.clone();
+    const heading=shot.velocity.clone().normalize();
+    const travel=shot.velocity.length()*dt;
+    const cover=terrain.distanceToCover(origin,heading,travel);
+    const blocked=cover<travel;
+    position.addScaledVector(heading,cover);
+    const trajectory=new T.Line3(origin,position);
+    const hit=blocked?null:foes.find(foe=>trajectory.closestPointToPoint(foe.body.position,true,direction)
+      .distanceToSquared(foe.body.position)<.95);
+    if (!hit&&!blocked&&shot.life>0&&position.y>-.1) {
       if (!shot.visualFailed) {
         shot.visualFailed=presentSpell('projectile-animation',()=>{
           shot.visual.animate(1.5-shot.life);
@@ -384,9 +406,9 @@ function update(dt) {
       if (spell.blast) damageArea(position,spell.blast,spell,hit);
     }
     presentSpell('projectile-cleanup',()=>shot.visual.remove());
-    presentSpell('impact-effect',()=>visuals.impact(id,position,spell.blast,{heading:velocity}));
+    presentSpell('impact-effect',()=>visuals.impact(id,position,spell.blast,{heading:velocity,floor:terrain.heightAt(position.x,position.z)}));
     if (hit) {
-      presentSpell('impact-mark',()=>terrainMarks.add(id,position,-Math.atan2(velocity.z,velocity.x)));
+      presentSpell('impact-mark',()=>terrainMarks.add(id,position,-Math.atan2(velocity.z,velocity.x),terrain.heightAt(position.x,position.z)));
       presentSpell('impact-audio',()=>spellAudio.play(id,true));
     }
   }
@@ -402,11 +424,58 @@ function update(dt) {
   terrainMarks.update(dt);
   updateHud();
   if (health===0) finish('lose');
-  else if (foes.length===0) finish('win');
+  else if (!dummy&&foes.length===0) finish('win');
 }
 
-el('start').onclick=()=>{spellAudio.unlock();reset();enterBattle();};
-el('resume').onclick=()=>{spellAudio.unlock();if(mode!=='paused') reset();enterBattle();};
+const stageList=el('stageList');
+for(const [index,stage] of stages.entries()){
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='stage-choice';
+  button.style.setProperty('--stage-accent',stage.accent);
+  button.innerHTML='<span class="stage-number">第 '+(index+1)+' 關</span><strong>'+stage.name+
+    '</strong><span>'+stage.setting+'</span><small>'+stage.detail+'</small>';
+  button.onclick=()=>{
+    if(graphicsLost) return;
+    spellAudio.unlock();
+    stageSelect.close();
+    stageIndex=index;
+    reset();
+    enterBattle();
+  };
+  stageList.append(button);
+}
+function openStageSelect(){
+  cameraInput.reset();
+  stageSelect.showModal();
+}
+el('start').onclick=openStageSelect;
+el('pickStage').onclick=()=>{
+  reset('menu');
+  setMode('menu');
+  openStageSelect();
+};
+el('trainingStart').onclick=()=>{spellAudio.unlock();reset('training');enterBattle();};
+el('resetDamage').onclick=()=>{
+  if (!dummy) return;
+  dummy.lastDamage=dummy.totalDamage=dummy.hits=0;
+  updateTrainingStats();
+};
+function openTrainingEquipment() {
+  if (!dummy||mode!=='play') return;
+  setMode('paused');
+  if (document.pointerLockElement===surface) document.exitPointerLock();
+  loadout.openTraining(()=>{
+    updateHud();
+    setMode(graphicsLost||document.hidden?'paused':'play');
+  });
+}
+el('trainingEquip').onclick=openTrainingEquipment;
+el('resume').onclick=()=>{
+  spellAudio.unlock();
+  if(mode!=='paused') reset();
+  enterBattle();
+};
 el('relock').onclick=requestMouseLock;
 el('sound').onclick=event=>{
   const button=event.currentTarget;
@@ -419,10 +488,12 @@ el('sound').onclick=event=>{
 el('home').onclick=()=>{
   frameSuspended=false;
   if (!graphicsLost) el('graphicsStatus').textContent='';
+  reset('menu');
   setMode('menu');
 };
 el('practiceButton').onclick=()=>{
   if(document.pointerLockElement) document.exitPointerLock();
+  reset('menu');
   setMode('menu');
   if(!cameraInput.active) cameraInput.start();
 };
@@ -435,7 +506,7 @@ surface.addEventListener('webglcontextlost',event=>{
   pointerPosition=null;
   cancelLockRequest();
   updatePointerStatus();
-  el('start').disabled=el('resume').disabled=true;
+  el('trainingStart').disabled=el('start').disabled=el('resume').disabled=true;
   el('graphicsStatus').textContent='3D 畫面暫時中斷，恢復後會接續戰鬥。';
 });
 surface.addEventListener('webglcontextrestored',()=>{
@@ -443,7 +514,7 @@ surface.addEventListener('webglcontextrestored',()=>{
   failedDraws=0;
   frameSuspended=false;
   lastDrawnMode=undefined;
-  el('start').disabled=el('resume').disabled=false;
+  el('trainingStart').disabled=el('start').disabled=el('resume').disabled=false;
   el('graphicsStatus').textContent='';
   updatePointerStatus();
   notify('3D 畫面已恢復');
@@ -487,9 +558,13 @@ surface.addEventListener('pointerdown',event=>{
 });
 addEventListener('keydown',event=>{
   if(mode!=='play') return;
+  if (event.code==='KeyT'&&dummy) {
+    if (!event.repeat) openTrainingEquipment();
+    return;
+  }
   if (event.code==='KeyP'||event.code==='Escape') {
     if (event.repeat) return;
-    setMode('paused','已手動暫停，點擊繼續返回戰鬥。');
+    setMode('paused');
     if (document.pointerLockElement===surface) document.exitPointerLock();
     return;
   }
@@ -497,7 +572,13 @@ addEventListener('keydown',event=>{
   keys.add(event.code);
   if (event.code==='Space') {
     event.preventDefault();
-    if (!event.repeat && player.y===eyeHeight && verticalSpeed===0) verticalSpeed=7.3;
+    if (!event.repeat) mobility.jump();
+  }
+  if (event.code==='ShiftLeft'||event.code==='ShiftRight') {
+    if (!event.repeat&&mobility.dodge(clock,readMovement(),camera.rotation.y)) {
+      pulse(player,0x88e6ff,2.15,.28);
+      avatar.dodge();
+    }
   }
   const slot=/^Digit([1-6])$/.exec(event.code);
   const spell=slot && loadout.ids[Number(slot[1])-1];

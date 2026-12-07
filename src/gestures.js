@@ -55,7 +55,10 @@ export class GestureSequence {
   }
   get prompt() {
     if (!this.moves.length) return '';
-    const next = new Set(this.matches.map(([,spell])=>names[spell.poses[this.moves.length]]));
+    const next = new Set(this.matches.map(([,spell])=>{
+      const pose=spell.poses[this.moves.length];
+      return pose===this.moves.at(-1)?'放鬆後再'+names[pose]:names[pose];
+    }));
     return this.moves.map(pose=>names[pose]).join(' → ')+' · 接著 '+[...next].join('／');
   }
 }

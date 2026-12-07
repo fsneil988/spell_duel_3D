@@ -1,9 +1,12 @@
 import * as T from 'three';
+import {createArenaTerrain} from './arena-terrain.js';
+import {createStageScenery} from './stage-scenery.js';
 
 export const radius = 21;
 export function makeArena(container) {
   const scene = new T.Scene();
   const cameraObstacles=[];
+  const terrain=createArenaTerrain();
   scene.background = new T.Color(0x261940);
   scene.fog = new T.FogExp2(0x312047,.027);
   const renderer = new T.WebGLRenderer({antialias:true});
@@ -129,7 +132,36 @@ export function makeArena(container) {
   dustGeo.setAttribute('position',new T.BufferAttribute(stars,3));
   const dust=new T.Points(dustGeo,new T.PointsMaterial({color:0xd4a5ff,size:.09,transparent:true,opacity:.65}));
   scene.add(dust);
-  return {scene,camera,renderer,cameraObstacles,reduceRenderLoad() {
+  const training=new T.Group();
+  for(const object of [...scene.children]) if(!object.isLight||object.isPointLight) training.add(object);
+  scene.add(training);
+  const trainingObstacles=[...cameraObstacles];
+  const defaults={sky:sky.clone(),fog:fog.clone(),sun:moon.color.clone()};
+  let scenery=null,activeStage=null;
+  function selectStage(index) {
+    if(index===activeStage) return;
+    activeStage=index;
+    scenery?.dispose();
+    terrain.clear();
+    cameraObstacles.length=0;
+    training.visible=index===null;
+    if(index===null){
+      scenery=null;
+      cameraObstacles.push(...trainingObstacles);
+      sky.copy(defaults.sky);
+      fog.copy(defaults.fog);
+      moon.color.copy(defaults.sun);
+    }else{
+      scenery=createStageScenery(index,terrain,cameraObstacles);
+      scene.add(scenery.root);
+      sky.setHex(scenery.theme.sky);
+      fog.setHex(scenery.theme.fog);
+      moon.color.setHex(scenery.theme.sun);
+    }
+    scene.background.copy(sky);
+    scene.fog.color.copy(fog);
+  }
+  return {scene,camera,renderer,cameraObstacles,terrain,selectStage,reduceRenderLoad() {
     resolution=Math.min(.7,resolution);
     fitBuffer();
   },setStorm(intensity) {
@@ -153,6 +185,7 @@ export function makeArena(container) {
       sampleStart=time;
       frames=0;
     }
+    scenery?.draw(time);
     dust.rotation.y=time*.000012;
     portal.material.color.setHSL(.76,.48,.30+Math.sin(time*.002)*.045);
     renderer.render(scene,camera);

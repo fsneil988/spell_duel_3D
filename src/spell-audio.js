@@ -13,7 +13,8 @@ const categorySounds={
   summon:['triangle',360,630,.32,480,240],
   poison:['triangle',195,118,.29,145,65],
   time:['sine',520,880,.46,700,260],
-  space:['sine',260,130,.36,140,48]
+  space:['sine',260,130,.36,140,48],
+  chaos:['triangle',690,164,.4,280,53]
 };
 
 export function setupSpellAudio() {

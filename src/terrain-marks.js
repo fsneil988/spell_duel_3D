@@ -14,7 +14,8 @@ export function createTerrainMarks(scene) {
     scene.remove(mark.mesh);
     mark.mesh.material.dispose();
   }
-  function add(id,position,angle=0) {
+  function add(id,position,angle=0,floor=0) {
+    if (!style[id]) return;
     const [pattern,radius,duration]=style[id];
     if (Math.hypot(position.x,position.z)>22) return;
     if(marks.length>=8) drop(0);
@@ -90,7 +91,7 @@ export function createTerrainMarks(scene) {
     const mesh=new T.Mesh(geometry,material);
     mesh.userData.transientSpell=true;
     mesh.rotation.x=-Math.PI/2;
-    mesh.position.set(position.x,.101+marks.length*.001,position.z);
+    mesh.position.set(position.x,floor+.101+marks.length*.001,position.z);
     mesh.scale.setScalar(radius);
     mesh.renderOrder=-1;
     scene.add(mesh);
