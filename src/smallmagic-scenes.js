@@ -154,6 +154,30 @@ const directors={
       scatter(sparks,Math.max(0,t-.30),envelope(t,.29,.34,.56,1.12),1.9,2.0);
     };
   },
+  sun(fx){
+    const {group,origin,floor,opacity,radius}=fx;
+    const orb=new T.Group();group.add(orb);
+    const disk=new T.Mesh(new T.CircleGeometry(.59,48),new T.MeshBasicMaterial({color:0x000000,
+      side:T.DoubleSide,toneMapped:false}));
+    const rim=new T.Mesh(new T.TorusGeometry(.62,.065,8,56),new T.MeshBasicMaterial({color:0xffffff,
+      toneMapped:false}));
+    orb.add(disk,rim);
+    const burst=floor(0,0xff6725);
+    const start=origin.clone();start.y=Math.max(start.y,1.08)+1.52;
+    const target=new T.Vector3(0,1.05,0);
+    const flightStart=.82,flightEnd=1.18;
+    orb.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),start.clone().sub(target).normalize());
+    return t=>{
+      const flight=T.MathUtils.clamp((t-flightStart)/(flightEnd-flightStart),0,1);
+      const flying=t>=flightStart&&t<=flightEnd;
+      const point=start.clone().lerp(target,flight);
+      orb.visible=t<flightEnd+.06;
+      orb.position.copy(flying||t<flightStart?point:target);
+      const blast=envelope(t,1.13,1.20,1.57,1.96);
+      burst.scale.setScalar(radius*(.16+blast*.76));
+      opacity(burst,blast*.98);
+    };
+  },
   frost(fx){return cone(fx,true);},
   wind(fx){return cone(fx,false);},
   bloom(fx){
@@ -574,7 +598,7 @@ export function layeredSmallMagic(group,spell,duration,source){
 
 const strongest={
   ember:.16,frost:.12,wind:.24,bloom:.10,well:.35,funnel:.20,clock:.24,blade:.30,rock:.55,
-  dome:.29,weight:.37,spear:.47,giant:.61,ward:.16,stars:.16,earth:.25,dart:.17,dive:.45,bolt:.34,parallax:.72,fractured:.47,silent:.58,crosscut:.39,spring:.32,triplet:.41,cloud:.52,heel:.42
+  dome:.29,weight:.37,spear:.47,giant:.61,ward:.16,stars:.16,earth:.25,dart:.17,dive:.45,bolt:.34,parallax:.72,fractured:.47,silent:.58,crosscut:.39,spring:.32,triplet:.41,cloud:.52,heel:.42,eclipse:.70,sun:.68
 };
 
 export function layeredCue(spell,t){

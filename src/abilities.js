@@ -184,6 +184,70 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
       }
     };
   }
+  function summonEclipse(id,spell,time,power,heading) {
+    const duration=10.8,center=player.clone();
+    const item=field(id,center,time,duration,null,0,null,player);
+    if(heading?.lengthSq()>.001) item.group.rotation.y=Math.atan2(-heading.x,-heading.z);
+    const up=new T.Vector3(0,1,0),yaw=item.group.rotation.y;
+    const guardians=Array.from({length:10},(_,index)=>{
+      const model=createSummonModel('eclipse');
+      model.root.name='eclipse-ally-'+(index+1);
+      const angle=index*Math.PI*2/10,spread=8.2+(index%3)*1.1;
+      const homeX=Math.sin(angle)*spread,homeZ=-Math.cos(angle)*spread;
+      model.root.scale.setScalar(index%4===0?1.02:.88);
+      model.root.position.set(homeX,-1.55,homeZ);
+      item.group.add(model.root);
+      return {model,nextAttack:time+1.0+index*.075,lastAttack:-Infinity,index,homeX,homeZ,riseAt:time+.18+index*.075};
+    });
+    item.move=(now,dt)=>{
+      const base=item.group.position;
+      for(const unit of guardians){
+        const {model,index}=unit;
+        const rise=T.MathUtils.smoothstep(now,unit.riseAt,unit.riseAt+.90);
+        const world=model.root.position.clone().setY(0).applyAxisAngle(up,yaw).add(base);
+        world.y=groundHeight(world.x,world.z)+.09;
+        if(rise<1){
+          model.draw(now,0,false);
+          model.root.position.y=-1.55*(1-rise);
+          continue;
+        }
+        const [foe]=foes.slice().sort((a,b)=>
+          flatDistance(a.body.position,world)-flatDistance(b.body.position,world));
+        let moving=false;
+        if(foe){
+          const heading=foe.body.position.clone().sub(world).setY(0);
+          const distance=heading.length();
+          if(distance>.01) model.aim?.(heading.clone().applyAxisAngle(up,-yaw));
+          if(distance>1.32){
+            const step=Math.min(distance-1.22,dt*2.35);
+            if(step>0){world.addScaledVector(heading.normalize(),step);clampFloor(world);moving=true;}
+          }
+          if(distance<1.9&&now>=unit.nextAttack){
+            unit.nextAttack=now+1.24+index*.09;
+            unit.lastAttack=now;
+            trail(id,world,foe.body.position,now,.32);
+            asSpell(id,()=>hurt(foe,Math.max(1,Math.round(power*.21))));
+          }
+        }else{
+          const restX=unit.homeX,restZ=unit.homeZ;
+          const dx=restX-model.root.position.x,dz=restZ-model.root.position.z;
+          const distance=Math.hypot(dx,dz);
+          if(distance>.10){
+            const step=Math.min(distance,dt*1.7);
+            model.root.position.x+=dx/distance*step;
+            model.root.position.z+=dz/distance*step;
+            world.copy(model.root.position).applyAxisAngle(up,yaw).add(base);
+            moving=distance>.28;
+          }
+        }
+        const local=world.sub(base).applyAxisAngle(up,-yaw);
+        model.root.position.x=local.x;
+        model.root.position.z=local.z;
+        const kick=Math.max(0,1-(now-unit.lastAttack)*4.2);
+        model.draw(now,kick,moving);
+      }
+    };
+  }
   function cast(id,aim,time,health) {
     const spell=spells[id];
     const power=spellPower(spell).damage;
@@ -191,7 +255,8 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
       castSmallMagic(spell,aim,time,player,power,{
         field:(center,start,duration,beat,show)=>field(id,center,start,duration,beat,0,null,player,show),
         trail:(from,to,start,duration)=>trail(id,from,to,start,duration),
-        nearby,hurt,heal,guard,teleport,push:pushFrom,floor:groundHeight,impact:position=>onCeremonyImpact(id,position)
+        nearby,hurt,heal,guard,teleport,push:pushFrom,floor:groundHeight,impact:position=>onCeremonyImpact(id,position),
+        summonEclipse:(aim,heading)=>summonEclipse(id,spell,time,power,heading)
       });
       return;
     }
@@ -468,8 +533,7 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
     let frame=null,score=0;
     for(const item of active){
       if(!item.ceremony||!item.group.visible||time<item.start||time>=item.until) continue;
-      const {form,range}=item.ceremony;
-      if(form==='infinity'&&flatDistance(player,item.group.position)>range) continue;
+      const {form}=item.ceremony;
       const cue=ceremonyForms.has(form)?ceremonyCue(form,time-item.start):layeredCue(item.ceremony,time-item.start);
       if(!cue) continue;
       const intensity=cue.shadow+cue.flash+cue.shake;

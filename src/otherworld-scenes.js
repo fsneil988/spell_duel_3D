@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {beats} from './smallmagic-timing.js';
 
+const TAU=Math.PI*2;
 const ease=T.MathUtils.smoothstep;
 const fade=(t,a,b,c,d)=>ease(t,a,b)*(1-ease(t,c,d));
 const hit=(t,at,tail=.18)=>t<at?0:Math.exp(-(t-at)/tail);
@@ -17,6 +18,107 @@ function trajectory(fx,from,to,color,width,bend=0){
 }
 
 export const otherworldScenes={
+  eclipse(fx){
+    const {group,glow,floor}=fx;
+    const skyMaterial=new T.ShaderMaterial({transparent:false,depthWrite:true,side:T.BackSide,toneMapped:false,
+      uniforms:{clock:{value:0}},
+      vertexShader:`varying vec3 direction;void main(){direction=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`
+        varying vec3 direction;uniform float clock,alpha;
+        void main(){
+          vec3 d=normalize(direction);
+          float cloud=sin(d.x*22.+d.z*11.+d.y*5.+clock*.11)*sin(d.z*19.-d.y*17.-clock*.08);
+          cloud=cloud*.5+.5;
+          float horizon=1.-smoothstep(-.12,.72,d.y);
+          vec3 night=vec3(.045,.004,.018);
+          vec3 blood=vec3(.34,.018,.064);
+          vec3 sky=mix(night,blood,pow(cloud,1.45)*.76*horizon);
+          sky+=vec3(.12,.008,.034)*horizon*(.5+.5*sin(d.x*36.+d.z*23.+clock*.15));
+          gl_FragColor=vec4(sky,1.);
+        }
+      `});
+    const dome=new T.Mesh(new T.SphereGeometry(32,48,28,0,TAU,0,Math.PI/2),skyMaterial);
+    group.add(dome);
+    const earth=new T.Mesh(new T.CircleGeometry(25,96),new T.MeshBasicMaterial({color:0x570617,
+      toneMapped:false}));
+    earth.rotation.x=-Math.PI/2;earth.position.y=.018;group.add(earth);
+
+    const ridgeShape=new T.Shape();
+    ridgeShape.moveTo(-27,-.2);ridgeShape.lineTo(-27,.48);
+    for(const [x,y] of [[-23,1.35],[-19,.62],[-15,1.72],[-11,.72],[-7,1.2],[-3,.53],[1,1.02],[5,.46],[9,1.43],[13,.57],[17,1.50],[21,.50],[27,1.18]]) ridgeShape.lineTo(x,y);
+    ridgeShape.lineTo(27,-.2);ridgeShape.closePath();
+    const ridge=new T.Mesh(new T.ShapeGeometry(ridgeShape),new T.MeshBasicMaterial({color:0x10080d,
+      side:T.DoubleSide,depthWrite:false,toneMapped:false}));
+    ridge.position.set(0,.05,-18.8);group.add(ridge);
+
+    const army=new T.Group();group.add(army);
+    const bodyBatch=new T.InstancedMesh(new T.ConeGeometry(.105,.67,5),new T.MeshBasicMaterial({color:0x10080d}),34);
+    const headBatch=new T.InstancedMesh(new T.SphereGeometry(.085,6,5),new T.MeshBasicMaterial({color:0x0b070b}),34);
+    const dummy=new T.Object3D();
+    for(let i=0;i<34;i++){
+      const x=(i/33-.5)*24,z=-14.7-(i%4)*.72,scale=.72+(i%5)*.09;
+      dummy.position.set(x,.46*scale,z);dummy.scale.set(.70*scale,scale,.70*scale);dummy.rotation.y=(i%3-1)*.12;dummy.updateMatrix();bodyBatch.setMatrixAt(i,dummy.matrix);
+      dummy.position.set(x,.88*scale,z-.012);dummy.scale.setScalar(.78*scale);dummy.updateMatrix();headBatch.setMatrixAt(i,dummy.matrix);
+    }
+    bodyBatch.instanceMatrix.needsUpdate=true;headBatch.instanceMatrix.needsUpdate=true;army.add(bodyBatch,headBatch);
+
+    const sun=new T.Group();group.add(sun);sun.position.set(0,10.2,-16.2);
+    const corona=glow('flash',0xffffff,sun),sunDisk=new T.Mesh(new T.CircleGeometry(3.06,80),
+      new T.MeshBasicMaterial({color:0x000000,side:T.DoubleSide,toneMapped:false}));
+    sunDisk.position.z=.08;sun.add(sunDisk);
+    const rim=new T.Mesh(new T.TorusGeometry(3.16,.12,8,96),new T.MeshBasicMaterial({color:0xffffff,
+      transparent:true,opacity:1,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));sun.add(rim);
+    const rimHot=new T.Mesh(new T.TorusGeometry(3.22,.032,5,96),new T.MeshBasicMaterial({color:0xfff7ed,
+      transparent:true,opacity:1,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));sun.add(rimHot);
+    corona.scale.set(8.8,8.8,1);corona.position.z=-.03;corona.material.opacity=.56;
+
+    const beam=new T.Mesh(new T.PlaneGeometry(1.4,7.2),new T.ShaderMaterial({transparent:true,depthWrite:false,
+      side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false,
+      vertexShader:`varying vec2 uvPoint;void main(){uvPoint=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`varying vec2 uvPoint;void main(){float edge=exp(-pow((uvPoint.x-.5)*5.,2.));float fade=smoothstep(0.,.28,uvPoint.y)*(1.-smoothstep(.74,1.,uvPoint.y));gl_FragColor=vec4(.38,.012,.055,edge*fade*.62);}`}));
+    beam.position.set(0,3.55,-15.9);group.add(beam);
+    const core=new T.Mesh(new T.PlaneGeometry(.16,6.8),new T.MeshBasicMaterial({color:0xc32c49,
+      transparent:true,opacity:.78,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+    core.position.set(0,3.56,-15.82);group.add(core);
+
+    const clouds=Array.from({length:10},(_,i)=>glow('smoke',i%2?0x601022:0x94172f));
+    const embers=fx.embers(38,'flame');
+    const spawnSites=Array.from({length:10},(_,i)=>{
+      const a=i*TAU/10,r=8.2+(i%3)*1.1;
+      return new T.Vector3(Math.sin(a)*r,0,-Math.cos(a)*r);
+    });
+    const emergence=spawnSites.map((site,i)=>{
+      const dirt=glow('smoke',0x801027),crack=floor(4,0x9e1733);
+      dirt.position.copy(site);dirt.position.y=.2;dirt.scale.set(2.6,1.7,1);
+      crack.position.x=site.x;crack.position.z=site.z;
+      const ringMesh=new T.Mesh(new T.TorusGeometry(.65,.045,5,32),new T.MeshBasicMaterial({color:0xa61e3b,
+        transparent:true,opacity:1,depthWrite:false}));
+      ringMesh.rotation.x=Math.PI/2;ringMesh.position.set(site.x,.09,site.z);group.add(ringMesh);
+      return {dirt,crack,ring:ringMesh,start:.18+i*.075};
+    });
+    return (t,length)=>{
+      const fadeIn=ease(t,0,.82),fadeOut=1-ease(t,length-1.25,length);
+      const life=fadeIn*fadeOut;
+      skyMaterial.uniforms.clock.value=t;
+      sun.scale.setScalar(.97+.035*Math.sin(t*2.2));corona.material.opacity=.48;
+      rim.material.opacity=1;rimHot.material.opacity=1;
+      beam.material.opacity=.85;core.material.opacity=.92;
+      for(const [i,cloud] of clouds.entries()){
+        const a=i*2.4+t*(i%2?.018:-.014),rx=4.4+(i%4)*.8,ry=1.05+(i%3)*.28;
+        cloud.position.set(Math.cos(a)*rx,10.1+Math.sin(a)*ry,-16.0+(i%3)*.06);
+        cloud.scale.set(4.2+(i%3)*1.1,1.0+(i%4)*.25,1);
+        cloud.material.rotation=.10*Math.sin(a);cloud.material.opacity=.72;
+      }
+      for(const {dirt,crack,ring,start} of emergence){
+        const rise=ease(t,start,start+.90),p=T.MathUtils.clamp((t-start)/.90,0,1);
+        dirt.material.opacity=(1-rise)*.68;
+        dirt.position.y=.2+rise*.22;dirt.scale.set(1.2+rise*2.0,.9+rise*.8,1);
+        crack.material.uniforms.strength.value=(1-rise)*.8;crack.visible=rise<.98;
+        ring.material.opacity=.78*(1-rise);ring.scale.setScalar(.7+p*1.6);
+      }
+      fx.scatter(embers,t,life*.44,1.1,.95);
+    };
+  },
   parallax(fx){
     const {origin,glow,opacity,floor,radius}=fx;
     const pair=[glow('twirl',0x67bfff),glow('twirl',0xff5e8c)];

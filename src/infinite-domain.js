@@ -114,16 +114,13 @@ export function infiniteDomainCue(t){
 }
 
 export function infiniteDomainArt(group,spell,source,{timing=domainTiming,tint}={}){
-  const {range}=spell;
   const {open,close,end,beats}=timing;
   const sky=surface(group,new T.SphereGeometry(61,38,24),0,T.BackSide,T.NormalBlending);
   sky.renderOrder=-3;
   const ground=surface(group,new T.PlaneGeometry(2,2),1,T.DoubleSide,T.AdditiveBlending);
   ground.rotation.x=-Math.PI/2;
   ground.position.y=.045;
-  const boundary=surface(group,new T.CylinderGeometry(1,1,1,64,1,true),2,T.DoubleSide,T.AdditiveBlending);
-  boundary.position.y=1.85;
-  if(tint) for(const mesh of [sky,ground,boundary]) mesh.material.uniforms.palette.value.setHex(tint);
+  if(tint) for(const mesh of [sky,ground]) mesh.material.uniforms.palette.value.setHex(tint);
   const shardColors=tint?[tint,0xffad9f,0xffe4d0]:[0xecb7ff,0xb79cff,0xc3dfff];
   const shards=Array.from({length:46},(_,i)=>ornament(group,shardColors[i%3]));
   const gentle=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
@@ -137,17 +134,13 @@ export function infiniteDomainArt(group,spell,source,{timing=domainTiming,tint}=
   return t=>{
     const motion=gentle?.matches?t*.12:t;
     const hold=envelope(t,open-.23,open+.24,close-.04,end-.10);
-    const radius=range*(.20+.8*ease(t,.15,open+.04));
-    const inside=!source||Math.hypot(source.x-group.position.x,source.z-group.position.z)<=range+.08;
-    set(sky,motion,inside?hold*.94:0,hold);
+    const radius=42*(.20+.8*ease(t,.15,open+.04));
+    set(sky,motion,hold*.94,hold);
     const turn=gentle?.matches?0:motion*.13;
     ground.scale.setScalar(radius*1.19);
     ground.rotation.z=turn;
     const wake=beats.reduce((latest,at)=>t>=at?at:latest,0);
     set(ground,motion,hold*.94,Math.min(1,(t-wake)*2.2));
-    boundary.scale.set(radius,3.7+hold*.49,radius);
-    boundary.rotation.y=-turn*.79;
-    set(boundary,motion,hold*(inside?.42:.76),hold);
     for(const [i,shard] of shards.entries()){
       const phase=(i*.137+motion*(.62+i%4*.071))%1;
       const a=i*2.399963-motion*.51;

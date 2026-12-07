@@ -33,6 +33,95 @@ function kit() {
   return {root,metal,light,part,box,gem,joint,rod};
 }
 const models={
+  eclipse() {
+    const {root,metal,light,part,box,gem,joint,rod}=kit();
+    const skin=metal(0xc0a393,0x24100c),skinShadow=metal(0x82655d,0x180b0d),
+      hair=metal(0x26382e,0x101c17),hairLight=metal(0x53634a,0x172016),
+      leather=metal(0x171319,0x12080d),leatherEdge=metal(0x49343a,0x210d12),
+      steel=metal(0x88817b,0x30251f),eye=light(0xe63b2e);
+    // A hulking, bare-chested torturer with long hair, leather trousers and a tool harness.
+    const torso=part(root,new T.DodecahedronGeometry(.37,1),skin,0,.99,.01);
+    torso.scale.set(1.08,1.30,.66);
+    const chest=[];
+    for(const side of [-1,1]){
+      const pec=part(root,new T.SphereGeometry(1,8,6),skin,side*.19,1.20,-.17);
+      pec.scale.set(.22,.145,.105);pec.rotation.z=-side*.12;chest.push(pec);
+      for(let row=0;row<3;row++){
+        const ab=part(root,new T.SphereGeometry(1,7,5),skinShadow,side*.105,.99-row*.13,-.174);
+        ab.scale.set(.082,.052,.036);
+      }
+    }
+    const collar=rod(root,skinShadow,[-.31,1.31,.03],[.31,1.31,.03],.07,.055);
+    collar.rotation.z=0;
+    const head=joint(root,0,1.57,-.015);
+    part(head,new T.SphereGeometry(.19,9,7),skin,0,0,-.025).scale.set(.86,1.18,.82);
+    const jaw=part(head,new T.BoxGeometry(.18,.09,.14),skinShadow,0,-.105,-.105);
+    for(const side of [-1,1]){
+      gem(head,eye,side*.078,.018,-.177,.023);
+      // Heavy side locks frame the face and hang well below the shoulders.
+      const lock=part(root,new T.DodecahedronGeometry(.10,1),hair,side*.17,1.25,.075);
+      lock.scale.set(.72,2.65,.80);lock.rotation.z=-side*.12;
+      rod(root,hairLight,[side*.11,1.66,.005],[side*.23,1.12,.035],.035,.012);
+    }
+    const hairCap=part(head,new T.SphereGeometry(.20,8,6),hair,0,.105,.015);
+    hairCap.scale.set(1.05,.65,.95);
+    const belt=box(root,leatherEdge,0,.58,.01,.62,.12,.48);
+    box(root,steel,0,.58,-.245,.11,.095,.025);
+    // Cross-body strap and a small pouch of implements.
+    rod(root,leather,[-.28,1.34,-.015],[.30,.68,-.08],.045,.045);
+    box(root,leatherEdge,-.34,.72,.015,.22,.28,.22);
+    box(root,steel,-.34,.72,-.103,.12,.07,.02);
+    const arms=[];
+    for(const side of [-1,1]){
+      const shoulder=joint(root,side*.35,1.27,.005);
+      part(shoulder,new T.SphereGeometry(.17,8,6),skin,side*.035,-.04,0).scale.set(1,.93,.88);
+      rod(shoulder,skin,[0,0,0],[side*.12,-.34,-.025],.145,.105);
+      const elbow=joint(shoulder,side*.12,-.34,-.025);
+      part(elbow,new T.SphereGeometry(.11,7,5),skin);
+      rod(elbow,skin,[0,0,0],[side*.035,-.30,-.09],.10,.065);
+      const palm=joint(elbow,side*.035,-.30,-.09);
+      part(palm,new T.SphereGeometry(.09,7,5),skin);
+      for(let finger=0;finger<4;finger++){
+        const x=(finger-1.5)*.035;
+        rod(palm,skin,[x,0,-.025],[x,-.09,-.09],.018,.012);
+      }
+      if(side<0){
+        // Iron pincers in one fist.
+        rod(palm,steel,[-.04,-.03,-.05],[-.12,-.22,-.13],.018,.012);
+        rod(palm,steel,[.04,-.03,-.05],[.12,-.22,-.13],.018,.012);
+        gem(palm,leatherEdge,0,-.09,-.08,.035);
+      }else{
+        // A coiled leather lash, extending from the opposite hand.
+        const points=[new T.Vector3(.02,-.03,-.05),new T.Vector3(.22,-.14,-.12),new T.Vector3(.39,-.05,-.22),new T.Vector3(.48,.08,-.34),new T.Vector3(.62,.10,-.49)];
+        part(palm,new T.TubeGeometry(new T.CatmullRomCurve3(points),14,.018,5,false),leather);
+      }
+      arms.push({shoulder,elbow,side});
+    }
+    const legs=[];
+    for(const side of [-1,1]){
+      const thigh=joint(root,side*.17,.55,.015);
+      rod(thigh,leather,[0,0,0],[side*.015,-.30,-.015],.15,.12);
+      const knee=joint(thigh,side*.015,-.30,-.015);
+      part(knee,new T.SphereGeometry(.11,7,5),leatherEdge);
+      rod(knee,leather,[0,0,0],[0,-.23,-.04],.105,.075);
+      box(knee,leatherEdge,0,-.255,-.09,.19,.09,.28);
+      legs.push(thigh);
+    }
+    return {root,aim(dir){root.rotation.y=Math.atan2(-dir.x,-dir.z);},draw(now,kick,moving){
+      const crawl=Math.sin(now*7.2);
+      root.position.y=(moving?.025:0)+Math.max(0,kick)*.045;
+      torso.rotation.x=-.04-Math.max(0,kick)*.16;
+      head.rotation.x=-.04+Math.sin(now*2.8)*.025-kick*.18;
+      jaw.rotation.x=kick*.10;
+      arms.forEach(({shoulder,elbow,side})=>{
+        shoulder.rotation.x=-.08-kick*.36+Math.sin(now*5.2+side)*.035;
+        shoulder.rotation.z=side*(.08+Math.max(0,kick)*.18+Math.sin(now*4.4+side)*.025);
+        elbow.rotation.x=-.10-kick*.28;
+      });
+      legs[0].rotation.x=moving?crawl*.07:0;
+      legs[1].rotation.x=moving?-crawl*.09:0;
+    }};
+  },
   wyrm() {
     const {root,metal,light,part,box,gem,joint,rod}=kit();
     const hide=metal(0x873841,0x41131b), brow=metal(0xc98055,0x48271c), heat=light(0xffb057);

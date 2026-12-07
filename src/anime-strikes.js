@@ -112,10 +112,10 @@ function giantFist(parent){
   const group=new T.Group();
   parent.add(group);
   const geometry=new T.SphereGeometry(1,32,22);
-  const skin=new T.MeshStandardMaterial({color:0x200e20,emissive:0xad1635,
-    emissiveIntensity:.17,roughness:.39,metalness:.23});
-  const edge=new T.MeshStandardMaterial({color:0x741e36,emissive:0x95223b,
-    emissiveIntensity:.32,roughness:.52});
+  const skin=new T.MeshStandardMaterial({color:0x09080c,emissive:0x4e0718,
+    emissiveIntensity:.32,roughness:.3,metalness:.34});
+  const edge=new T.MeshStandardMaterial({color:0x190a10,emissive:0x9e102d,
+    emissiveIntensity:.72,roughness:.39,metalness:.18});
   function knuckle(mat,x,y,z,w,h,d){
     const mesh=new T.Mesh(geometry,mat);
     mesh.position.set(x,y,z);
@@ -131,6 +131,19 @@ function giantFist(parent){
   }
   knuckle(skin,.91,-.24,-.28,.36,.49,.59).rotation.z=-.53;
   knuckle(edge,.76,-.25,-.61,.30,.30,.32).rotation.z=-.31;
+  // Jagged red Haki seams across the black coated knuckles and back of the fist.
+  const haki=new T.MeshStandardMaterial({color:0xff183b,emissive:0xff082a,
+    emissiveIntensity:2.1,roughness:.24,metalness:.12});
+  const seams=[
+    [[-.77,.46,-.72],[-.53,.36,-.88],[-.43,.63,-.78],[-.19,.52,-.88]],
+    [[-.34,.72,-.60],[-.15,.53,-.88],[.04,.73,-.74],[.24,.52,-.86]],
+    [[.18,.75,-.59],[.38,.53,-.84],[.55,.69,-.70],[.78,.45,-.63]],
+    [[-.72,-.13,-.68],[-.43,.02,-.91],[-.18,-.12,-.89],[.05,.02,-.93],[.31,-.12,-.85],[.57,.01,-.75]]
+  ];
+  for(const points of seams){
+    const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+    group.add(new T.Mesh(new T.TubeGeometry(curve,24,.018,5,false),haki));
+  }
   return group;
 }
 
@@ -162,14 +175,17 @@ export function animeStrikeArt(group,spell){
     const impact=smooth(t,land,land+.12);
     const lingering=1-smooth(t,land+.09,end);
     const rise=shuriken?(1-flight)*.92+.7*Math.sin(flight*Math.PI):.13;
-    const start=fist?-.22:-.52;
+    // Hold the oversized fist above and behind the caster, then drive it in a
+    // nearly level straight line. Keep the path free of an arcing throw motion.
+    const start=fist?.34:-.52;
     const z=T.MathUtils.lerp(start,-reach,flight);
-    cast.position.set((1-flight)*(fist?.46:.35),rise,z);
+    cast.position.set(fist?T.MathUtils.lerp(.22,0,flight):(1-flight)*.35,rise,z);
     const visible=(.12+.88*charge)*(1-smooth(t,land+.025,land+.24));
     if(hand){
       hand.visible=visible>.035;
-      hand.scale.setScalar(visible*(.70+.80*flight));
-      hand.rotation.set(.19-.34*flight,-.27*(1-flight),.32*(1-flight));
+      const powerPulse=1+.035*Math.sin(t*31)*charge;
+      hand.scale.setScalar(visible*(.96+.70*flight)*powerPulse);
+      hand.rotation.set(.08-.12*flight,-.10*(1-flight),.09*(1-flight));
       const extension=Math.max(.08,-z-.34);
       forearm.visible=extension>.10&&visible>.18;
       forearm.position.set(cast.position.x,cast.position.y,-extension*.5);

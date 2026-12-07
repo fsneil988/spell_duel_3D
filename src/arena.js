@@ -57,8 +57,6 @@ export function makeArena(container) {
   mesh(new T.CylinderGeometry(22,22.8,.85,64),rock,scene,0,-.46,0);
   ring(21.05,.10,rune);
   ring(20.65,.035,rune);
-  ring(9,.055,rune);
-  ring(8.7,.022,rune);
   ring(3,.04,rune);
   let seed = 13;
   const rand = () => ((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;

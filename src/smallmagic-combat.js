@@ -1,6 +1,6 @@
 import {animeStrikes} from './anime-strikes.js';
 import {kamehameha} from './kamehameha.js';
-import {shrineEnd,shrineHits,shrineWaves} from './shrine-domain.js';
+import {shrineEnd,shrineWaves} from './shrine-domain.js';
 import {domainTiming} from './infinite-domain.js';
 import {voidTiming} from './void-cast.js';
 import {beats as cueTimes} from './smallmagic-timing.js';
@@ -112,14 +112,11 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
     }
     case 'shrine': {
       const yaw=Math.atan2(-direction.x,-direction.z);
-      const axis=new Vector3(0,1,0),local=new Vector3();
       const final=shrineWaves.at(-1);
       const ritual=area(shrineEnd,shrineWaves.map(wave=>({
         at:wave.time,run:now=>{
           if(wave===final) impact(center);
-          for(const foe of nearby(center,range)){
-            local.subVectors(foe.body.position,center).applyAxisAngle(axis,-yaw);
-            if(!shrineHits(local.x,local.z,range,wave)) continue;
+          for(const foe of nearby(center,Infinity)){
             slow(foe,now+(wave===final?.58:.30));
             damage(foe,wave.power);
           }
@@ -132,7 +129,7 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
       const {open,close,end,beats}=domainTiming;
       const domain=schedule(origin,end,stages(beats,(now,index)=>{
         if(index===beats.length-1) impact(origin);
-        hit(origin,range,index===beats.length-1?.62:.17,foe=>{
+        hit(origin,Infinity,index===beats.length-1?.62:.17,foe=>{
           if(index===beats.length-1) slow(foe,now+.55);
         });
       }));
@@ -140,7 +137,7 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
       domain.move=now=>{
         const elapsed=now-time;
         if(elapsed<open||elapsed>=close) return;
-        for(const foe of nearby(origin,range)) freeze(foe,now+.13);
+        for(const foe of nearby(origin,Infinity)) freeze(foe,now+.13);
       };
       break;
     }
@@ -237,6 +234,9 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
       }));
       break;
     }
+    case 'eclipse':
+      api.summonEclipse(center,direction);
+      break;
     case 'ember':
       trail(origin,center,time,.35);
       area(1.75,clocks.map((at,i)=>burst(at,i?.12:.83)));
@@ -310,9 +310,12 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
         burst(clocks.at(-1),1.43)
       ]);
       break;
-    case 'sun':
-      area(2.71,[climax(1.45,1.25),burst(1.92,.35)]);
+    case 'sun': {
+      const [target]=nearest(center,range);
+      if(target) center.copy(target.body.position);
+      area(2.71,[climax(1.20,1.25),burst(1.66,.35)]);
       break;
+    }
     case 'dome':
       area(2.8,stages(clocks,now=>{
         hit(center,range,.23,foe=>slow(foe,now+.49));

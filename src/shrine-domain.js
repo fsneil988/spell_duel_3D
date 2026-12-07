@@ -201,7 +201,7 @@ export function shrineDomainArt(group,spell,source){
     timing:{open:.51,close:3.32,end:shrineEnd,beats:shrineWaves.map(wave=>wave.time)},tint:0xff4e64
   });
   const drawMonument=monument(group,range);
-  const lanes=shrineWaves.flatMap((wave,i)=>patterns.get(wave).map((lane,j)=>streak(group,wave,lane,range,i+j)));
+  const lanes=shrineWaves.flatMap((wave,i)=>patterns.get(wave).map((lane,j)=>streak(group,wave,lane,42,i+j)));
   const sparks=Array.from({length:18},(_,i)=>sprite(group,i%3?'spark':'smoke',i%3?0xff827a:0xb74d60));
   const flare=sprite(group,'flash',0xff805d);
   return t=>{
