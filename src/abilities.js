@@ -38,12 +38,13 @@ function segmentDistance(point,start,end) {
   return Math.hypot(point.x-start.x-t*x,point.z-start.z-t*z);
 }
 function pushFrom(foe,center,length) {
+  if(foe.immovable) return;
   const pos=foe.body.position;
   const move=pos.clone().sub(center).setY(0).normalize();
   clampFloor(pos.addScaledVector(move,length));
 }
 
-export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,teleport,shortenCooldowns=()=>{},groundHeight=()=>0,onCeremonyImpact=()=>{}}) {
+export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,teleport,shortenCooldowns=()=>{},groundHeight=()=>0,distanceToCover=(_origin,_direction,distance)=>distance,onCeremonyImpact=()=>{}}) {
   const active=[],history=[];
   let hasteUntil=0,nextSample=0,sourceId=null;
   function asSpell(id,action){
@@ -191,7 +192,7 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
       castSmallMagic(spell,aim,time,player,power,{
         field:(center,start,duration,beat,show)=>field(id,center,start,duration,beat,0,null,player,show),
         trail:(from,to,start,duration)=>trail(id,from,to,start,duration),
-        nearby,hurt,heal,guard,teleport,push:pushFrom,floor:groundHeight,impact:position=>onCeremonyImpact(id,position)
+        nearby,hurt,heal,guard,teleport,push:pushFrom,floor:groundHeight,cover:distanceToCover,impact:position=>onCeremonyImpact(id,position)
       });
       return;
     }
@@ -470,7 +471,7 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
       if(!item.ceremony||!item.group.visible||time<item.start||time>=item.until) continue;
       const {form,range}=item.ceremony;
       if(form==='infinity'&&flatDistance(player,item.group.position)>range) continue;
-      const cue=ceremonyForms.has(form)?ceremonyCue(form,time-item.start):layeredCue(item.ceremony,time-item.start);
+      const cue=ceremonyForms.has(form)?ceremonyCue(form,time-item.start):layeredCue(item.ceremony,time-item.start,item.group);
       if(!cue) continue;
       const intensity=cue.shadow+cue.flash+cue.shake;
       if(intensity>score){score=intensity;frame=cue;}

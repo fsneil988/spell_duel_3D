@@ -1,3 +1,9 @@
+import {duelCue,eclipseArt,kaguneArt} from './eclipse-kagune.js';
+import {standArrowArt,standArrowCue} from './stand-and-arrow.js';
+import {ritualArt,ritualCue} from './anime-rituals.js';
+import {bleachCue,coffinArt,mugetsuArt} from './bleach-effects.js';
+import {animeSlashArt,animeSlashCue} from './anime-slashes.js';
+import {excaliburArt,excaliburCue} from './excalibur.js';
 import {animeStrikeArt,animeStrikeCue,animeStrikes} from './anime-strikes.js';
 import {kamehamehaArt,kamehamehaCue} from './kamehameha.js';
 import {shrineCue,shrineDomainArt} from './shrine-domain.js';
@@ -541,6 +547,30 @@ function salvo(fx,red){
 }
 
 export function layeredSmallMagic(group,spell,duration,source){
+  if(spell.form==='eclipse'||spell.form==='kagune'){
+    const draw=spell.form==='eclipse'?eclipseArt(group):kaguneArt(group);
+    return t=>draw(t*duration);
+  }
+  if(Object.hasOwn(standArrowArt,spell.form)){
+    const draw=standArrowArt[spell.form](group,spell);
+    return t=>draw(t*duration);
+  }
+  if(Object.hasOwn(ritualArt,spell.form)){
+    const draw=ritualArt[spell.form](group,spell);
+    return t=>draw(t*duration);
+  }
+  if(spell.form==='blackCoffin'||spell.form==='mugetsu'){
+    const draw=spell.form==='blackCoffin'?coffinArt(group,spell.range):mugetsuArt(group,spell.range);
+    return t=>draw(t*duration);
+  }
+  if(Object.hasOwn(animeSlashArt,spell.form)){
+    const draw=animeSlashArt[spell.form](group);
+    return t=>draw(t*duration);
+  }
+  if(spell.form==='excalibur'){
+    const draw=excaliburArt(group,spell.range);
+    return t=>draw(t*duration);
+  }
   if(Object.hasOwn(animeStrikes,spell.form)){
     const draw=animeStrikeArt(group,spell);
     return t=>draw(t*duration);
@@ -577,7 +607,13 @@ const strongest={
   dome:.29,weight:.37,spear:.47,giant:.61,ward:.16,stars:.16,earth:.25,dart:.17,dive:.45,bolt:.34,parallax:.72,fractured:.47,silent:.58,crosscut:.39,spring:.32,triplet:.41,cloud:.52,heel:.42
 };
 
-export function layeredCue(spell,t){
+export function layeredCue(spell,t,group){
+  if(spell.form==='eclipse'||spell.form==='kagune') return duelCue(spell.form,t);
+  if(Object.hasOwn(standArrowArt,spell.form)) return standArrowCue(spell,t,group);
+  if(Object.hasOwn(ritualArt,spell.form)) return ritualCue(spell,t);
+  if(spell.form==='blackCoffin'||spell.form==='mugetsu') return bleachCue(spell.form,t);
+  if(Object.hasOwn(animeSlashArt,spell.form)) return animeSlashCue(spell,t);
+  if(spell.form==='excalibur') return excaliburCue(t);
   if(Object.hasOwn(animeStrikes,spell.form)) return animeStrikeCue(spell,t);
   if(spell.form==='kamehameha') return kamehamehaCue(t);
   if(spell.form==='hollow') return voidCue(t);

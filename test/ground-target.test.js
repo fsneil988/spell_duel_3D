@@ -25,7 +25,9 @@ test('a missed third-person ray falls back from the caster, not the camera',()=>
   const origin=new Vector3(2,3,8);
   const caster=new Vector3(0,1.65,3);
   const point=groundTarget(origin,new Vector3(0,0,-1),0,caster);
-  assert.deepEqual(point.toArray(),[0,.07,-9]);
+  assert.equal(point.x,0);
+  assert.equal(point.y,.07);
+  assert.ok(Math.abs(point.z+10.8)<1e-9);
 });
 
 test('solid cover blocks rays and movement while a raised platform supplies a target height',()=>{

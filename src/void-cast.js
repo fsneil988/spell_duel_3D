@@ -1,7 +1,8 @@
+import {extendSpellRange} from './spell-range.js';
 import * as T from 'three';
 import {vfxTexture} from './vfx-textures.js';
 
-export const voidTiming={launch:1.26,land:1.91,end:3.08,reach:22};
+export const voidTiming={launch:1.26,land:1.91,end:3.08,reach:extendSpellRange(22)};
 
 const ease=T.MathUtils.smoothstep;
 const beat=(t,a,b,c,d)=>ease(t,a,b)*(1-ease(t,c,d));

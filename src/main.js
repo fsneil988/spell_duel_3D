@@ -1,3 +1,4 @@
+import {extendSpellRange,projectileLifetime} from './spell-range.js';
 import {setupCombatFeedback} from './combat-feedback.js';
 import {castWindup} from './cast-motion.js';
 import * as T from 'three';
@@ -52,7 +53,7 @@ const cameraInput = setupCamera({emit:cast,onPose:avatar.setPose,accept:()=>!gra
   (mode==='play'||(mode==='menu'&&!loadout.open&&!stageSelect.open))});
 
 const loadout=setupLoadout(cameraInput.reset);
-const abilities=setupAbilities({scene,player,foes,hurt,groundHeight:terrain.heightAt,
+const abilities=setupAbilities({scene,player,foes,hurt,groundHeight:terrain.heightAt,distanceToCover:terrain.distanceToCover,
   onCeremonyImpact:(id,point)=>{
     presentSpell('ceremony-impact-audio',()=>spellAudio.play(id,true));
     presentSpell('ceremony-impact-mark',()=>terrainMarks.add(id,point,0,terrain.heightAt(point.x,point.z)));
@@ -283,9 +284,10 @@ function hurt(foe,damage,spell) {
 function findTarget() {
   camera.getWorldDirection(look);
   let best=.982, selected=null;
+  const reach=extendSpellRange(26);
   for (const foe of foes) {
     direction.subVectors(foe.body.position,player);
-    if (direction.lengthSq()>26*26||direction.dot(look)<.22) continue;
+    if (direction.lengthSq()>reach*reach||direction.dot(look)<.22) continue;
     direction.subVectors(foe.body.position,camera.position);
     const angle=direction.normalize().dot(look);
     if (angle>best&&!terrain.blocks(camera.position,foe.body.position)) {best=angle;selected=foe;}
@@ -309,8 +311,10 @@ function cast(id) {
   if (mode==='menu') {notify('辨識成功 · '+spell.name);return;}
   if (mode!=='play') return;
   if (!loadout.ids.includes(id)) {notify(spell.name+'未裝備');return;}
-  if (cooldowns[id]>clock) {notify(spell.name+'冷卻中');return;}
-  cooldowns[id]=clock+spell.cooldown;
+  if (!dummy) {
+    if (cooldowns[id]>clock) {notify(spell.name+'冷卻中');return;}
+    cooldowns[id]=clock+spell.cooldown;
+  }
   notify(spell.name);
   lastSpellId=id;
   const buildup=castWindup(spell);
@@ -341,7 +345,7 @@ function release(id) {
       group:new T.Group(),animate(){},remove(){}
     };
     visual.group.position.copy(position);
-    shots.push({id,visual,spell,velocity,life:1.5});
+    shots.push({id,visual,spell,velocity,life:projectileLifetime});
     return;
   }
   let center=player;
@@ -411,7 +415,7 @@ function update(dt) {
     if (!hit&&!blocked&&shot.life>0&&position.y>-.1) {
       if (!shot.visualFailed) {
         shot.visualFailed=presentSpell('projectile-animation',()=>{
-          shot.visual.animate(1.5-shot.life);
+          shot.visual.animate(projectileLifetime-shot.life);
           return true;
         })!==true;
         if (shot.visualFailed) shot.visual.group.visible=false;

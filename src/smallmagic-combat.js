@@ -1,3 +1,10 @@
+import {eclipseTiming,kaguneTiming} from './eclipse-kagune.js';
+import {standArrowTiming} from './stand-and-arrow.js';
+import {ritualTiming} from './anime-rituals.js';
+import {coffinTiming,mugetsuTiming} from './bleach-effects.js';
+import {extendSpellRange} from './spell-range.js';
+import {slashTiming} from './anime-slashes.js';
+import {excalibur} from './excalibur.js';
 import {animeStrikes} from './anime-strikes.js';
 import {kamehameha} from './kamehameha.js';
 import {shrineEnd,shrineHits,shrineWaves} from './shrine-domain.js';
@@ -54,6 +61,266 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
   const stages=(times,create)=>times.map((at,index)=>({at,run:now=>create(now,index)}));
 
   switch(form){
+    case 'eclipse':
+    case 'kagune': {
+      const eclipse=form==='eclipse';
+      const {beats,end,reach}=eclipse?eclipseTiming:kaguneTiming;
+      const distance=Math.max(.9,Math.min(reach,Math.hypot(center.x-origin.x,center.z-origin.z)));
+      center.copy(origin).addScaledVector(direction,distance);
+      const sequence=schedule(origin,end,stages(beats,(now,index)=>{
+        const last=index===beats.length-1;
+        if(last) impact(center);
+        if(eclipse){
+          sweep(origin,direction,distance+.36,range,last?.53:.073,foe=>{
+            if(last) move(foe,origin,2.2);
+            else slow(foe,now+.11);
+          });
+        }else{
+          hit(center,range,last?.73:.32,foe=>{
+            if(last) move(foe,origin,2.55);
+            else slow(foe,now+.26);
+          });
+        }
+      }));
+      sequence.group.userData.duelReach=distance;
+      sequence.group.rotation.y=Math.atan2(-direction.x,-direction.z);
+      break;
+    }
+    case 'platinum': {
+      const {beats,end,reach}=standArrowTiming.platinum;
+      const distance=Math.max(1,Math.min(reach,Math.hypot(center.x-origin.x,center.z-origin.z)));
+      const point=origin.clone().addScaledVector(direction,distance);
+      const rush=schedule(origin,end,stages(beats,(now,index)=>{
+        const last=index===beats.length-1;
+        if(last) impact(point);
+        sweep(origin,direction,distance+.46,range,last?.61:.19,foe=>{
+          if(last) move(foe,origin,2.5);
+          else slow(foe,now+.16);
+        });
+      }));
+      rush.group.userData.standReach=distance;
+      rush.group.rotation.y=Math.atan2(-direction.x,-direction.z);
+      break;
+    }
+    case 'requiem': {
+      const {capture,reset,finish,end,reach}=standArrowTiming.requiem;
+      const distance=Math.min(reach,Math.hypot(center.x-origin.x,center.z-origin.z));
+      center.copy(origin).addScaledVector(direction,distance);
+      const captured=new Map();
+      const rewound=[];
+      const event=area(end,[
+        {at:capture,run:()=>{for(const foe of nearby(center,range)) captured.set(foe,foe.body.position.clone());}},
+        {at:reset,run:now=>{
+          impact(center);
+          for(const foe of nearby(center,range*1.45)){
+            const position=captured.get(foe);
+            if(!position) continue;
+            if(!foe.immovable) foe.body.position.copy(position);
+            if(foe.plan){
+              foe.windup=0;
+              foe.attack=Math.max(foe.attack??0,now+.48);
+            }
+            rewound.push(foe);
+            freeze(foe,now+.29);
+            damage(foe,.49);
+          }
+        }},
+        {at:finish,run:()=>{for(const foe of rewound) damage(foe,.97);}}
+      ]);
+      event.group.rotation.y=Math.atan2(-direction.x,-direction.z);
+      event.move=()=>{
+        event.group.userData.requiemEchoes=Array.from(captured.values(),point=>({
+          x:(point.x-center.x)*-direction.z+(point.z-center.z)*direction.x,
+          z:-(point.x-center.x)*direction.x-(point.z-center.z)*direction.z
+        })).slice(0,9);
+      };
+      break;
+    }
+    case 'sagittarius': {
+      const {launch,flight,end,reach}=standArrowTiming.sagittarius;
+      const muzzle=origin.clone().setY(api.floor(origin.x,origin.z)+1.65);
+      const limit=api.cover(muzzle,direction,reach);
+      const steps=14;
+      const beats=Array.from({length:steps},(_,i)=>launch+flight*(i+1)/steps);
+      const arrow=schedule(origin,end,stages(beats,(now,index)=>{
+        if(arrow.group.userData.arrowImpact) return;
+        const front=reach*(index+1)/steps;
+        let nearestFoe=null,nearestDistance=Math.min(front,limit);
+        for(const foe of nearby(muzzle,front+range)){
+          const offset=foe.body.position.clone().sub(muzzle);
+          const along=offset.dot(direction);
+          if(along<0||along>nearestDistance||offset.addScaledVector(direction,-along).length()>range) continue;
+          nearestFoe=foe;
+          nearestDistance=along;
+        }
+        if(nearestFoe){
+          damage(nearestFoe,1.92);
+          move(nearestFoe,origin,2.43);
+        }
+        if(nearestFoe||front>=limit){
+          arrow.group.userData.arrowStop=nearestDistance;
+          arrow.group.userData.arrowImpact={at:now-time,distance:nearestDistance};
+          impact(muzzle.clone().addScaledVector(direction,nearestDistance));
+        }
+      }));
+      arrow.group.userData.arrowStop=limit;
+      arrow.group.rotation.y=Math.atan2(-direction.x,-direction.z);
+      break;
+    }
+    case 'cruelSun':
+    case 'guanyin': {
+      const timing=ritualTiming[form];
+      const distance=Math.max(1.6,Math.min(timing.reach,Math.hypot(center.x-origin.x,center.z-origin.z)));
+      center.copy(origin).addScaledVector(direction,distance);
+      const sun=form==='cruelSun';
+      const beats=sun?[climax(timing.land,1.32,foe=>move(foe,center,2.0)),
+        burst(1.57,.27),burst(1.95,.19)]:
+        timing.beats.map((at,i)=>i===2?climax(at,.73,foe=>move(foe,origin,2.1)):burst(at,.35));
+      const ritual=schedule(origin,timing.end,beats);
+      ritual.group.userData.ritualReach=distance;
+      ritual.group.rotation.y=Math.atan2(-direction.x,-direction.z);
+      break;
+    }
+    case 'compass': {
+      const {beats,end}=ritualTiming.compass;
+      const countered=new WeakMap(),lastHit=new WeakMap();
+      let practiceBeat=0;
+      const sensor=field(origin,time,end,now=>{
+        const practice=now>=time+(beats[practiceBeat]??Infinity);
+        if(practice) practiceBeat++;
+        for(const foe of nearby(player,range)){
+          if(foe.immovable&&practice){
+            lastHit.set(foe,now-time);
+            damage(foe,.42);
+          }
+          if(!foe.plan||foe.windup<=now||countered.get(foe)===foe.plan) continue;
+          countered.set(foe,foe.plan);
+          lastHit.set(foe,now-time);
+          impact(foe.body.position);
+          move(foe,player,.84);
+          damage(foe,.78);
+        }
+        sensor.next=now+.045;
+      });
+      sensor.next=time+.43;
+      sensor.move=()=>{
+        sensor.group.position.set(player.x,api.floor(player.x,player.z)+.075,player.z);
+        sensor.group.userData.compassTargets=nearby(player,range).map(foe=>({
+          x:foe.body.position.x-player.x,z:foe.body.position.z-player.z,hit:lastHit.get(foe)??-5
+        })).slice(0,8);
+      };
+      break;
+    }
+    case 'blackCoffin': {
+      const {seal,crush,break:collapse,end}=coffinTiming;
+      const inside=()=>nearby(center,range*Math.SQRT2).filter(foe=>
+        Math.abs(foe.body.position.x-center.x)<=range&&Math.abs(foe.body.position.z-center.z)<=range);
+      const prison=area(end,stages([seal,crush,collapse],(_now,index)=>{
+        if(index===2) impact(center);
+        for(const foe of inside()) damage(foe,[.23,.46,1.02][index]);
+      }));
+      prison.move=now=>{
+        if(now<time+seal||now>=time+collapse) return;
+        for(const foe of inside()) freeze(foe,Math.min(time+collapse,now+.10));
+      };
+      break;
+    }
+    case 'mugetsu': {
+      const {launch,travel,end,length}=mugetsuTiming;
+      const struck=new Set();
+      const steps=10;
+      const beats=Array.from({length:steps},(_,i)=>launch+travel*(i+1)/steps);
+      const wave=schedule(origin,end,stages(beats,(_now,index)=>{
+        if(!index) impact(origin);
+        const front=length*(index+1)/steps;
+        for(const foe of nearby(origin,front+range)){
+          const offset=foe.body.position.clone().sub(origin).setY(0);
+          const along=offset.dot(direction);
+          if(struck.has(foe)||along<0||along>front||offset.addScaledVector(direction,-along).length()>range) continue;
+          struck.add(foe);
+          damage(foe,2.18);
+          move(foe,origin,3.12);
+        }
+      }));
+      wave.group.rotation.y=Math.atan2(-direction.x,-direction.z);
+      break;
+    }
+    case 'kagura':
+    case 'cleave': {
+      const timing=slashTiming[form];
+      const fire=form==='kagura';
+      const distance=Math.max(.95,Math.min(timing.reach,Math.hypot(center.x-origin.x,center.z-origin.z)));
+      const point=origin.clone().addScaledVector(direction,distance);
+      const strike=schedule(origin,timing.end,stages(timing.beats,(now,index)=>{
+        const last=index===2;
+        if(last) impact(point);
+        if(fire){
+          sweep(origin,direction,distance+.48,range,last?.71:.31,
+            last?foe=>move(foe,origin,1.85):null);
+        }else{
+          hit(point,range,last?.74:.27,foe=>{
+            if(!strike.group.userData.cleaveContact){
+              const offset=foe.body.position.clone().sub(origin);
+              strike.group.userData.cleaveContact={
+                x:offset.x*-direction.z+offset.z*direction.x,
+                distance:offset.dot(direction)
+              };
+            }
+            if(last) move(foe,origin,1.48);
+            else slow(foe,now+.16);
+          });
+        }
+      }));
+      strike.group.userData.slashReach=distance;
+      strike.group.rotation.y=Math.atan2(-direction.x,-direction.z);
+      break;
+    }
+    case 'dismantle': {
+      const {launch,travel,end,reach}=slashTiming.dismantle;
+      const struck=new Set();
+      const steps=9;
+      const beats=Array.from({length:steps},(_,i)=>launch+travel*(i+1)/steps);
+      const contacts=[];
+      const cut=schedule(origin,end,stages(beats,(now,index)=>{
+        const front=reach*(index+1)/steps;
+        for(const foe of nearby(origin,front+range)){
+          if(struck.has(foe)) continue;
+          const offset=foe.body.position.clone().sub(origin);
+          const along=offset.dot(direction);
+          if(along<0||along>front||offset.addScaledVector(direction,-along).length()>range) continue;
+          struck.add(foe);
+          contacts.push({distance:along,x:offset.x*-direction.z+offset.z*direction.x,time:now-time});
+          impact(foe.body.position);
+          damage(foe,1.26);
+        }
+      }));
+      cut.group.rotation.y=Math.atan2(-direction.x,-direction.z);
+      cut.group.userData.slashContacts=contacts;
+      break;
+    }
+    case 'excalibur': {
+      const {launch,travel,end,length}=excalibur;
+      const struck=new Set(),offset=new Vector3();
+      const steps=8;
+      const beats=Array.from({length:steps},(_,i)=>launch+travel*(i+1)/steps);
+      const slash=schedule(origin,end,stages(beats,(_now,index)=>{
+        if(!index) impact(origin);
+        const front=length*(index+1)/steps;
+        const back=length*index/steps;
+        for(const foe of nearby(origin,front+range)){
+          if(struck.has(foe)) continue;
+          offset.subVectors(foe.body.position,origin);
+          const along=offset.dot(direction);
+          if(along<back-.35||along>front||offset.addScaledVector(direction,-along).length()>range) continue;
+          struck.add(foe);
+          damage(foe,1.85);
+          move(foe,origin,2.65);
+        }
+      }));
+      slash.group.position.y=origin.y-.20;
+      slash.group.rotation.y=Math.atan2(-direction.x,-direction.z);
+      break;
+    }
     case 'kingKong':
     case 'rasenshuriken':
     case 'rasengan': {
@@ -171,7 +438,7 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
       break;
     }
     case 'parallax': {
-      const distance=Math.min(18,Math.hypot(center.x-origin.x,center.z-origin.z));
+      const distance=Math.min(extendSpellRange(18),Math.hypot(center.x-origin.x,center.z-origin.z));
       center.copy(origin).addScaledVector(direction,Math.max(3,distance));
       area(1.46,stages(clocks,()=>{
         sweep(origin,direction,Math.max(3,distance)+.55,range,1.07,foe=>move(foe,origin,.65));
@@ -179,7 +446,7 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
       break;
     }
     case 'fractured': {
-      const point=origin.clone().addScaledVector(direction,Math.min(3.3,Math.hypot(center.x-origin.x,center.z-origin.z)));
+      const point=origin.clone().addScaledVector(direction,Math.min(extendSpellRange(3.3),Math.hypot(center.x-origin.x,center.z-origin.z)));
       schedule(point,1.15,stages(clocks,(_now,index)=>{
         hit(point,index?range:range*.69,index?.75:.46,index?foe=>move(foe,point,1.25):null);
       }));
@@ -197,7 +464,7 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
       area(1.76,stages(clocks,(_now,i)=>hit(center,range,i===3?.42:.26)));
       break;
     case 'spring': {
-      const length=Math.min(8.5,Math.hypot(center.x-origin.x,center.z-origin.z));
+      const length=Math.min(extendSpellRange(8.5),Math.hypot(center.x-origin.x,center.z-origin.z));
       center.copy(origin).addScaledVector(direction,length);
       area(1.52,stages(clocks,(_now,i)=>{
         hit(center,i===4?range:range*.63,i===4?.50:.18,i===4?foe=>move(foe,origin,2.0):null);
@@ -208,7 +475,7 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
       area(1.32,stages(clocks,(_now,i)=>{
         const angle=(i-1)*.22;
         const heading=direction.clone().applyAxisAngle(new Vector3(0,1,0),angle);
-        sweep(origin,heading,i===1?11.2:8.4,range,i===1?.58:.33);
+        sweep(origin,heading,extendSpellRange(i===1?11.2:8.4),range,i===1?.58:.33);
       }));
       break;
     case 'cloud': {
@@ -233,7 +500,7 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
       const finish=origin.clone().addScaledVector(direction,3.8);
       schedule(finish,1.20,stages(clocks,(_now,i)=>{
         if(i===0) hit(origin,range,.42);
-        else sweep(origin,direction,6.1,range*.64,.81,foe=>move(foe,origin,1.55));
+        else sweep(origin,direction,extendSpellRange(6.1),range*.64,.81,foe=>move(foe,origin,1.55));
       }));
       break;
     }

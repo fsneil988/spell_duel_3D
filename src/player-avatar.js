@@ -1,3 +1,4 @@
+import {excalibur,excaliburPose} from './excalibur.js';
 import {kamehameha} from './kamehameha.js';
 import {vfxTexture} from './vfx-textures.js';
 import {castPose} from './cast-motion.js';
@@ -149,6 +150,24 @@ export function setupAvatar(scene,eyeHeight) {
       const reach=Math.max(motion.thrust*(ward?1.38:2.02),motion.follow*.65,poseLift*(1-casting));
       arms[1].shoulder.rotation.x=.12+beat*walk*.44*(1-Math.min(1,reach))+reach-motion.charge*.73-motion.hurt*.31;
       arms[1].shoulder.rotation.z=.14+reach*.19+motion.charge*.72;
+      const overhead=activeSpell==='ow_excalibur'&&releasedAt>=0&&releasedAt<excalibur.end;
+      let raised=0;
+      if(overhead){
+        const {lift,swing}=excaliburPose(releasedAt);
+        raised=lift*(1-swing);
+        const follow=swing*(1-T.MathUtils.smoothstep(releasedAt,1.19,1.61));
+        body.rotation.x*=1-raised;
+        body.rotation.y*=1-raised;
+        for(const [i,{shoulder}] of arms.entries()){
+          shoulder.rotation.x=T.MathUtils.lerp(shoulder.rotation.x,2.91,raised);
+          shoulder.rotation.x=T.MathUtils.lerp(shoulder.rotation.x,1.87,follow);
+          shoulder.rotation.z=T.MathUtils.lerp(shoulder.rotation.z,i===0?.48:-.48,raised);
+        }
+      }
+      for(const {shoulder} of arms){
+        shoulder.position.y=1.34+.31*raised;
+        shoulder.scale.y=1+.21*raised;
+      }
       cape.rotation.x=walk*(.10+beat*.036)+lift*.13+lean*.44+motion.follow*.22;
       charge=T.MathUtils.lerp(charge,Math.max(casting,Math.min(.71,sequence*.31+(tracking?.13:0))),Math.min(1,dt*13));
       focus.visible=charge>.025;

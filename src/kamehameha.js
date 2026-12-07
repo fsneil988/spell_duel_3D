@@ -1,7 +1,8 @@
+import {extendSpellRange} from './spell-range.js';
 import * as T from 'three';
 import {vfxTexture} from './vfx-textures.js';
 
-export const kamehameha={launch:.84,full:1.02,fade:1.88,end:2.32,length:22,
+export const kamehameha={launch:.84,full:1.02,fade:1.88,end:2.32,length:extendSpellRange(22),
   hits:[1.02,1.25,1.48,1.71,1.88]};
 
 const smooth=T.MathUtils.smoothstep;

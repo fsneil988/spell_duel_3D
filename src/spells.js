@@ -1,3 +1,4 @@
+import {extendSpellRange} from './spell-range.js';
 import {spellPoses} from './spell-poses.js';
 import {otherworldSpells} from './otherworld-spells.js';
 import {smallMagicSpells} from './smallmagic-spells.js';
@@ -91,6 +92,12 @@ export const spells = {
     ['prison','晶壁牢籠','⬡','IPIP','在落點建立晶牢，阻止守衛走出邊界',3.4,3.5,10]
   ])
 };
+
+for(const spell of Object.values(spells)){
+  for(const dimension of ['range','blast']){
+    if(spell[dimension]!==undefined) spell[dimension]=extendSpellRange(spell[dimension]);
+  }
+}
 
 export const maxEquipped = 6;
 export const defaultLoadout = ['shield','fire','ice','gust','spark','meteor'];

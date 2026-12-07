@@ -26,7 +26,7 @@ export function createTrainingDummy() {
 
   const flashSurface=setupWhiteFlash([wood,iron,straw]);
   return {
-    body,flash:0,slow:0,windup:0,attack:0,
+    body,immovable:true,flash:0,slow:0,windup:0,attack:0,
     lastDamage:0,totalDamage:0,hits:0,
     record(damage) {
       flashSurface(1);

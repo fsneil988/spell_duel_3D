@@ -25,7 +25,7 @@ function battle() {
 }
 
 test('every category has its declared spell count and every special spell advances and cleans up',()=>{
-  const counts={element:21,summon:13,poison:10,time:11,space:14,chaos:13,otherworld:15};
+  const counts={element:21,summon:13,poison:10,time:11,space:14,chaos:13,otherworld:29};
   assert.deepEqual(Object.keys(categories).sort(),Object.keys(counts).sort());
   for(const [category,count] of Object.entries(counts)){
     assert.equal(Object.values(spells).filter(spell=>spell.category===category).length,count);
@@ -227,12 +227,12 @@ test('delayed ability impacts retain the spell that caused them',()=>{
 });
 
 
-test('the redistributed spells keep their saved IDs, and the new category spans four inspirations',()=>{
+test('the redistributed spells keep their saved IDs, and the new category spans thirteen inspirations',()=>{
   assert.equal(Object.keys(spells).filter(id=>id.startsWith('sm_')).length,22);
   assert.equal(spells.sm_helios.category,'element');
   assert.equal(spells.sm_still.category,'time');
   const otherworld=Object.values(spells).filter(spell=>spell.category==='otherworld');
-  for(const [inspiration,count] of Object.entries({'咒術迴戰':7,'海賊王':5,'七龍珠超':1,'火影忍者':2})){
+  for(const [inspiration,count] of Object.entries({'咒術迴戰':9,'鬼滅之刃':2,'七大罪':1,'獵人':1,'海賊王':5,'七龍珠超':1,'火影忍者':2,'Fate/Zero':1,'BLEACH':2,'JOJO':2,'聖鬥士星矢':1,'刀劍神域':1,'東京喰種':1})){
     assert.equal(otherworld.filter(spell=>spell.inspiration===inspiration).length,count);
   }
 });
@@ -335,11 +335,11 @@ test('伏魔御廚子 damages the signaled blade arcs and leaves gaps between th
 test('龜派氣功 charges, pierces five times, and ends with knockback',()=>{
   const {scene,enemy,foes,abilities}=battle();
   const target=(x,y,z)=>({hp:200,slow:0,body:{position:new Vector3(x,y,z)}});
-  const far=target(.4,1.35,-17);
+  const far=target(.4,1.35,-24);
   const side=target(2,1.35,-5);
   const high=target(0,4,-5);
   const behind=target(0,1.35,2);
-  const outside=target(0,1.35,-24);
+  const outside=target(0,1.35,-27);
   foes.push(far,side,high,behind,outside);
   abilities.cast('ow_kamehameha',enemy.body.position,0,100);
   abilities.update(.96,.016,100);
@@ -379,5 +379,213 @@ test('the three anime strikes use distinct timing, range, and hit patterns',()=>
     if(knockback) assert.ok(target.body.position.z<-distance,id);
     abilities.update(3,.016,100);
     assert.equal(scene.children.length,0,id);
+  }
+});
+
+test('Excalibur travels forward and only hits each target once',()=>{
+  const {scene,enemy,foes,abilities}=battle();
+  function target(x,z){return {hp:500,body:{position:new Vector3(x,1,z)}};}
+  const far=target(.6,-18),side=target(4,-5),behind=target(0,3);
+  foes.push(far,side,behind);
+  abilities.cast('ow_excalibur',enemy.body.position,0,100);
+  abilities.update(.95,.016,100);
+  assert.equal(enemy.hp,200);
+  abilities.update(1.04,.016,100);
+  const damage=Math.round(spellPower(spells.ow_excalibur).damage*1.85);
+  assert.equal(enemy.hp,200-damage);
+  assert.equal(far.hp,500);
+  for(let time=1.06;time<1.8;time+=.02) abilities.update(time,.02,100);
+  assert.equal(far.hp,500-damage);
+  assert.equal(enemy.hp,200-damage);
+  assert.equal(side.hp,500);
+  assert.equal(behind.hp,500);
+  abilities.update(3,.016,100);
+  assert.equal(scene.children.length,0);
+});
+
+test('kagura sweeps three times, dismantle travels, and cleave requires close range',()=>{
+  for(const [id,distance,times,hits] of [
+    ['ow_kagura',4,[.44,.70,.98],3],
+    ['ow_dismantle',10,[.32,.38,.42,.47,.53,.58,.63,.68,.73],1],
+    ['ow_cleave',2,[.40,.51,.64],3],
+    ['ow_cleave',8,[.40,.51,.64],0]
+  ]){
+    const {scene,enemy,foes,abilities}=battle();
+    enemy.body.position.z=-distance;
+    enemy.hp=500;
+    const side={hp:500,body:{position:new Vector3(5,1,-distance)}};
+    foes.push(side);
+    let changed=0,previous=enemy.hp;
+    abilities.cast(id,enemy.body.position,0,100);
+    abilities.update(.25,.01,100);
+    assert.equal(enemy.hp,500);
+    for(const time of times){
+      abilities.update(time,.016,100);
+      if(previous!==enemy.hp) changed++;
+      previous=enemy.hp;
+    }
+    assert.equal(changed,hits,id);
+    assert.equal(side.hp,500,id);
+    abilities.update(3,.016,100);
+    assert.equal(scene.children.length,0,id);
+  }
+});
+
+
+test('black coffin confines its square and Mugetsu travels along its lane',()=>{
+  const {scene,enemy,foes,abilities}=battle();
+  const target=(x,z)=>({hp:500,body:{position:new Vector3(x,1,z)}});
+  const corner=target(3.8,-5.8),outside=target(4.4,-2);
+  foes.push(corner,outside);
+  abilities.cast('ow_black_coffin',enemy.body.position,0,100);
+  const panels=scene.getObjectByName('ow_black_coffin-spell').children
+    .filter(part=>part.name==='coffin-wall-panel');
+  assert.equal(panels.length,32);
+  for(const angle of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+    assert.equal(panels.filter(panel=>panel.rotation.y===angle).length,8);
+  }
+  abilities.update(.33,.02,100);
+  assert.ok(panels.some(panel=>panel.visible));
+  assert.ok(panels.some(panel=>!panel.visible));
+  abilities.update(.69,.02,100);
+  assert.ok(corner.frozenUntil>.69);
+  assert.ok(corner.hp<500);
+  assert.equal(outside.hp,500);
+  abilities.update(1.37,.02,100);
+  const crushed=corner.hp;
+  abilities.update(1.84,.02,100);
+  assert.ok(corner.hp<crushed);
+  assert.ok(corner.frozenUntil<=1.83);
+  abilities.update(3,.02,100);
+  assert.equal(scene.children.length,0);
+
+  const far=target(0,-29);
+  foes.push(far);
+  abilities.cast('ow_mugetsu',far.body.position,3,100);
+  abilities.update(4.10,.02,100);
+  assert.equal(far.hp,500);
+  for(let time=4.12;time<5;time+=.02) abilities.update(time,.02,100);
+  assert.equal(far.hp,500-Math.round(spellPower(spells.ow_mugetsu).damage*2.18));
+  assert.equal(outside.hp,500);
+  abilities.update(6,.02,100);
+  assert.equal(scene.children.length,0);
+});
+
+test('Cruel Sun explodes at range and Guanyin lands three separate palms',()=>{
+  for(const [id,distance,beats] of [
+    ['ow_cruel_sun',16,[1.25,1.58,1.96]],
+    ['ow_guanyin',8,[.86,1.18,1.56]]
+  ]){
+    const {scene,enemy,foes,abilities}=battle();
+    enemy.body.position.z=-distance;
+    enemy.immovable=true;
+    const side={hp:500,body:{position:new Vector3(7,1,-distance)}};
+    foes.push(side);
+    abilities.cast(id,enemy.body.position,0,100);
+    abilities.update(beats[0]-.13,.02,100);
+    assert.equal(enemy.hp,200);
+    for(const time of beats){
+      const hp=enemy.hp;
+      abilities.update(time,.02,100);
+      assert.ok(enemy.hp<hp,id);
+    }
+    assert.equal(side.hp,500);
+    abilities.update(4,.02,100);
+    assert.equal(scene.children.length,0);
+  }
+});
+
+test('Compass Needle follows the caster and counters each new windup only once',()=>{
+  const {scene,player,enemy,abilities}=battle();
+  abilities.cast('ow_compass',enemy.body.position,0,100);
+  abilities.update(.46,.02,100);
+  assert.equal(enemy.hp,200);
+  enemy.plan={};
+  enemy.windup=1.3;
+  abilities.update(.52,.02,100);
+  const hit=enemy.hp;
+  assert.ok(hit<200);
+  abilities.update(.62,.02,100);
+  assert.equal(enemy.hp,hit);
+  player.x=12;
+  enemy.plan={};
+  enemy.windup=2.9;
+  abilities.update(.72,.02,100);
+  assert.equal(enemy.hp,hit);
+  const sensor=scene.getObjectByName('ow_compass-spell');
+  assert.equal(sensor.position.x,12);
+  player.x=0;
+  abilities.update(.83,.02,100);
+  assert.ok(enemy.hp<hit);
+  abilities.update(4,.02,100);
+  assert.equal(scene.children.length,0);
+});
+
+test('Star Platinum rushes seven times and Requiem resets a captured action once',()=>{
+  const {enemy,abilities}=battle();
+  enemy.immovable=true;
+  enemy.hp=900;
+  abilities.cast('ow_star_platinum',enemy.body.position,0,100);
+  const damage=spellPower(spells.ow_star_platinum).damage;
+  for(const at of [.35,.47,.59,.71,.83,.95,1.14]) abilities.update(at,.016,100);
+  assert.equal(enemy.hp,900-6*Math.round(damage*.19)-Math.round(damage*.61));
+  abilities.update(2,.016,100);
+
+  enemy.immovable=false;
+  const before=enemy.body.position.clone();
+  abilities.cast('ow_requiem',before,2,100);
+  abilities.update(2.46,.016,100);
+  enemy.body.position.x+=1.25;
+  enemy.plan={};
+  enemy.windup=3.4;
+  abilities.update(3.10,.016,100);
+  assert.ok(enemy.body.position.equals(before));
+  assert.equal(enemy.windup,0);
+  assert.ok(enemy.attack>3.10);
+  const afterReset=enemy.hp;
+  abilities.update(3.35,.016,100);
+  assert.ok(enemy.hp<afterReset);
+});
+
+test('Sagittarius hits the nearest aligned foe and stops at solid cover',()=>{
+  for(const blocked of [false,true]){
+    const scene=new Scene(),player=new Vector3(0,1.65,0);
+    const near={body:{position:new Vector3(0,1.25,-6)}};
+    const far={body:{position:new Vector3(0,1.25,-14)}};
+    const hits=[];
+    const abilities=setupAbilities({scene,player,foes:[far,near],
+      hurt:foe=>hits.push(foe),heal(){},guard(){},teleport(){},
+      distanceToCover:(_from,_direction,length)=>blocked?4:length});
+    abilities.cast('ow_sagittarius',far.body.position,0,100);
+    abilities.update(.72,.01,100);
+    assert.deepEqual(hits,[]);
+    for(let time=.74;time<1.52;time+=.02) abilities.update(time,.02,100);
+    assert.deepEqual(hits,blocked?[]:[near]);
+    abilities.update(3,.016,100);
+    assert.equal(scene.children.length,0);
+  }
+});
+
+test('Eclipse counts all 27 cuts and Kagune strikes four times at its chosen reach',()=>{
+  const eclipse=[...Array.from({length:26},(_,i)=>.43+i*.054),1.91];
+  for(const [id,distance,beats] of [
+    ['ow_eclipse',5.6,eclipse],['ow_kagune',8,[.58,.84,1.12,1.52]]
+  ]){
+    const {scene,enemy,foes,abilities}=battle();
+    enemy.body.position.z=-distance;
+    enemy.hp=3000;
+    const missed={hp:500,body:{position:new Vector3(5,1,-distance)}};
+    foes.push(missed);
+    abilities.cast(id,enemy.body.position,0,100);
+    abilities.update(beats[0]-.08,.016,100);
+    assert.equal(enemy.hp,3000);
+    for(const at of beats){
+      const hp=enemy.hp;
+      abilities.update(at+.004,.016,100);
+      assert.ok(enemy.hp<hp,id);
+    }
+    assert.equal(missed.hp,500);
+    abilities.update(4,.016,100);
+    assert.equal(scene.children.length,0);
   }
 });
