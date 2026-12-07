@@ -40,15 +40,16 @@ function createFloor(root,theme){
   stoneMesh(new T.CylinderGeometry(22.1,22.7,.78,96),new T.MeshStandardMaterial({color:theme.dark,roughness:.91}),root,0,-.40,0);
   const floor=new T.ShaderMaterial({
     uniforms:{base:{value:new T.Color(theme.ground)},trim:{value:new T.Color(theme.trim)},glow:{value:new T.Color(theme.glow)},
-      style:{value:['ruins','frost','forge','shrine','throne'].indexOf(theme.kind)}},
+      style:{value:['ruins','frost','forge','shrine','throne'].indexOf(theme.kind)},
+      castTint:{value:new T.Color()},castShade:{value:0},castFlash:{value:0}},
     vertexShader:`
       varying vec2 ground;
       void main(){ground=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
     `,
     fragmentShader:`
       varying vec2 ground;
-      uniform vec3 base,trim,glow;
-      uniform float style;
+      uniform vec3 base,trim,glow,castTint;
+      uniform float style,castShade,castFlash;
       float hash(vec2 p){return fract(sin(dot(p,vec2(117.9,311.5)))*43758.5453);}
       void main(){
         vec2 p=ground, cell=floor(p*.69), uv=fract(p*.69);
@@ -70,13 +71,16 @@ function createFloor(root,theme){
         float ticks=step(.94,cos(a*72.))*exp(-abs(r-19.9)*7.);
         float center=exp(-abs(r-3.05)*29.)*(.55+.45*cos(a*8.));
         if(style>3.5) center+=exp(-abs(r-(3.65+.60*cos(a*8.)))*29.)*.62;
-        gl_FragColor=vec4(mix(col,glow,clamp(rings*.76+ticks*.50+center*.63,0.,.94)),1.);
+        col=mix(col,glow,clamp(rings*.76+ticks*.50+center*.63,0.,.94));
+        col=mix(col,col*.27+castTint*.12,castShade*.79)+castTint*castFlash*.36;
+        gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }
     `
   });
   const stage=stoneMesh(new T.CircleGeometry(22,128),floor,root,0,.012,0);
   stage.rotation.x=-Math.PI/2;
+  return floor.uniforms;
 }
 
 function backdrop(root,theme,rand){
@@ -135,10 +139,10 @@ function backdrop(root,theme,rand){
     }
   }
   const mist=new T.Mesh(new T.SphereGeometry(72,32,20),new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,uniforms:{sky:{value:new T.Color(theme.sky)},fog:{value:new T.Color(theme.fog)},sun:{value:new T.Color(theme.sun)},style:{value:style}},
+    side:T.BackSide,depthWrite:false,uniforms:{sky:{value:new T.Color(theme.sky)},fog:{value:new T.Color(theme.fog)},sun:{value:new T.Color(theme.sun)},style:{value:style},castTint:{value:new T.Color()},castShade:{value:0},castFlash:{value:0}},
     vertexShader:`varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`
-      varying vec3 ray;uniform vec3 sky,fog,sun;uniform float style;
+      varying vec3 ray;uniform vec3 sky,fog,sun,castTint;uniform float style,castShade,castFlash;
       float noise(vec2 p){return fract(sin(dot(p,vec2(114.1,317.7)))*43758.5453);}
       void main(){
         vec3 d=normalize(ray);
@@ -166,6 +170,7 @@ function backdrop(root,theme,rand){
           col=mix(col,vec3(.026,.016,.064),shadow*.99)+sun*ring*.65;
           col+=pow(.5+.5*cos(d.y*18.+d.x*10.+d.z*6.),8.)*sun*.09;
         }
+        col=mix(col,col*.22+castTint*(.13+horizon*.36),castShade*.90)+castTint*castFlash*.41;
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }
@@ -180,6 +185,7 @@ function backdrop(root,theme,rand){
       coal.rotation.x=-Math.PI/2;
     }
   }
+  return mist.material.uniforms;
 }
 
 export function createStageScenery(index,terrain,cameraObstacles){
@@ -188,8 +194,7 @@ export function createStageScenery(index,terrain,cameraObstacles){
   root.name='stage-scenery-'+index;
   let seed=(index+1)*1619;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
-  createFloor(root,theme);
-  backdrop(root,theme,random);
+  const surfaces=[createFloor(root,theme),backdrop(root,theme,random)];
 
   const primary=new T.MeshStandardMaterial({color:theme.stone,roughness:.67,metalness:.24,flatShading:true});
   const dark=new T.MeshStandardMaterial({color:theme.dark,roughness:.80,metalness:.19});
@@ -342,6 +347,13 @@ export function createStageScenery(index,terrain,cameraObstacles){
 
   return {
     root,theme,
+    setCeremony(tint,shadow,flash){
+      for(const surface of surfaces){
+        surface.castTint.value.copy(tint);
+        surface.castShade.value=shadow;
+        surface.castFlash.value=flash;
+      }
+    },
     draw(time){
       for(const {object,base,phase} of floating){
         object.position.y=base+Math.sin(time*.0017+phase)*.13;

@@ -56,3 +56,6 @@ body.play #spells .spell kbd{position:absolute;top:6px;right:5px;padding:0 4px;f
 .stage-choice small{color:var(--muted);margin-top:auto}
 .stage-number{font-size:.74rem;font-weight:700}
 #overlay button{margin-top:7px}
+
+#ceremonyOverlay{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;
+  background:radial-gradient(ellipse at 50% 45%,transparent 17%,color-mix(in srgb,var(--ceremony-tint,#442044) 15%,transparent) 46%,#08030ce6 100%)}

@@ -1,3 +1,7 @@
+import {ceremonyCue,ceremonyForms,createCeremony} from './ceremony-effects.js';
+import {castSmallMagic} from './smallmagic-combat.js';
+import {layeredCue,layeredSmallMagic} from './smallmagic-scenes.js';
+import {finishTrail} from './spell-finish.js';
 import * as T from 'three';
 import {radius} from './arena.js';
 import {spellPower,spells} from './spells.js';
@@ -39,26 +43,43 @@ function pushFrom(foe,center,length) {
   clampFloor(pos.addScaledVector(move,length));
 }
 
-export function setupAbilities({scene,player,foes,hurt,heal,guard,teleport,shortenCooldowns=()=>{},groundHeight=()=>0}) {
+export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,teleport,shortenCooldowns=()=>{},groundHeight=()=>0,onCeremonyImpact=()=>{}}) {
   const active=[],history=[];
-  let hasteUntil=0,nextSample=0;
-  function createVisual(id,center,range,duration) {
+  let hasteUntil=0,nextSample=0,sourceId=null;
+  function asSpell(id,action){
+    const previous=sourceId;
+    sourceId=id;
+    try {return action();}
+    finally {sourceId=previous;}
+  }
+  function hurt(foe,damage){
+    onHurt(foe,damage,spells[sourceId]);
+  }
+  function createVisual(id,center,range,duration,source,show) {
     const group=new T.Group();
     group.name=id+'-spell';
     group.position.set(center.x,groundHeight(center.x,center.z)+.09,center.z);
     group.userData.transientSpell=true;
-    const color=spells[id].color;
-    const drawShape=setupAbilityScene(group,id,color,range);
+    const spell=spells[id];
+    if(!show){
+      group.visible=false;
+      return {group,draw(){}};
+    }
+    const color=spell.color;
+    const isLayered=Boolean(spell.form);
+    const ceremony=isLayered&&ceremonyForms.has(spell.form);
+    const drawShape=ceremony?createCeremony(group,spell,duration,source):
+      isLayered?layeredSmallMagic(group,spell,duration,source):setupAbilityScene(group,id,color,range);
     const persistent=duration>=2;
     const extent=summons[id]?Math.min(range,2.35):range;
-    const drawFinish=stageFinish(group,id,color,extent,duration,{persistent});
+    const drawFinish=isLayered?null:stageFinish(group,id,color,extent,duration,{persistent});
     function draw(t) {
       drawShape(t);
-      drawFinish(t);
+      drawFinish?.(t);
     }
     draw(0);
     scene.add(group);
-    return {group,draw};
+    return {group,draw,ceremony:isLayered?spell:null};
   }
   function dispose(group) {
     scene.remove(group);
@@ -71,31 +92,33 @@ export function setupAbilities({scene,player,foes,hurt,heal,guard,teleport,short
     for(const geometry of geometries) geometry.dispose();
     for(const material of materials) material.dispose();
   }
-  function field(id,center,time,duration,pulse=null,interval=0,end=null) {
+  function field(id,center,time,duration,pulse=null,interval=0,end=null,source=null,show=true) {
     const spell=spells[id];
-    const visual=createVisual(id,center,spell.range||1.8,duration);
-    const item={...visual,start:time,until:time+duration,next:time,pulse,interval,end};
+    const visual=createVisual(id,center,spell.range||1.8,duration,source,show);
+    const item={...visual,id,start:time,until:time+duration,next:time,pulse,interval,end};
     active.push(item);
     return item;
   }
   function nearby(center,range) {
     return foes.filter(foe=>flatDistance(foe.body.position,center)<=range);
   }
-  function poison(foe,time,duration,strength,drain=false) {
+  function poison(foe,time,duration,strength,drain=false,source=sourceId) {
     if (!foes.includes(foe)) return;
     const previous=foe.poison;
     if (previous&&previous.until>time) {
       previous.until=Math.max(previous.until,time+duration);
+      if(strength>=previous.strength&&source) previous.source=source;
       previous.strength=Math.max(previous.strength,strength);
     } else {
-      foe.poison={until:time+duration,next:time+.55,strength,drainUntil:0};
+      foe.poison={until:time+duration,next:time+.55,strength,source,drainUntil:0};
     }
     if(drain) foe.poison.drainUntil=time+duration;
   }
   function trail(id,from,to,now,duration=.25) {
     const group=new T.Group();
     group.userData.transientSpell=true;
-    const draw=abilityTrail(group,id,from,to,spells[id].color);
+    const spell=spells[id];
+    const draw=spell.form?finishTrail(group,id,from,to):abilityTrail(group,id,from,to,spell.color);
     draw(0);
     scene.add(group);
     active.push({group,start:now,until:now+duration,draw});
@@ -164,6 +187,14 @@ export function setupAbilities({scene,player,foes,hurt,heal,guard,teleport,short
   function cast(id,aim,time,health) {
     const spell=spells[id];
     const power=spellPower(spell).damage;
+    if(spell.form){
+      castSmallMagic(spell,aim,time,player,power,{
+        field:(center,start,duration,beat,show)=>field(id,center,start,duration,beat,0,null,player,show),
+        trail:(from,to,start,duration)=>trail(id,from,to,start,duration),
+        nearby,hurt,heal,guard,teleport,push:pushFrom,floor:groundHeight,impact:position=>onCeremonyImpact(id,position)
+      });
+      return;
+    }
     if(summons[id]) {summon(id,spell,aim,time);return;}
     const centered=['stasis','rewind','haste','echo','repulse','borrow','afterimage','tidal'].includes(id);
     const center=(centered?player:aim).clone();
@@ -412,7 +443,7 @@ export function setupAbilities({scene,player,foes,hurt,heal,guard,teleport,short
       if(time>status.until){foe.poison=null;continue;}
       if(time>=status.next){
         status.next=time+.55;
-        hurt(foe,status.strength);
+        asSpell(status.source,()=>hurt(foe,status.strength));
         if(status.drainUntil>time) heal(2);
       }
     }
@@ -421,18 +452,37 @@ export function setupAbilities({scene,player,foes,hurt,heal,guard,teleport,short
       if(time>=item.until){
         active.splice(i,1);
         dispose(item.group);
-        item.end?.();
+        if(item.end) asSpell(item.id,item.end);
         continue;
       }
+      if(time<item.start) continue;
       item.move?.(time,dt);
       if(item.pulse&&time>=item.next){
         item.next=time+item.interval;
-        item.pulse(time);
+        asSpell(item.id,()=>item.pulse(time));
       }
       item.draw((time-item.start)/(item.until-item.start));
     }
   }
-  return {cast,update,poison,constrain(foe){
+  return {cast:(id,aim,time,health)=>asSpell(id,()=>cast(id,aim,time,health)),update,poison,ceremony(time){
+    let frame=null,score=0;
+    for(const item of active){
+      if(!item.ceremony||!item.group.visible||time<item.start||time>=item.until) continue;
+      const {form,range}=item.ceremony;
+      if(form==='infinity'&&flatDistance(player,item.group.position)>range) continue;
+      const cue=ceremonyForms.has(form)?ceremonyCue(form,time-item.start):layeredCue(item.ceremony,time-item.start);
+      if(!cue) continue;
+      const intensity=cue.shadow+cue.flash+cue.shake;
+      if(intensity>score){score=intensity;frame=cue;}
+    }
+    return frame;
+  },clearCeremonies(){
+    for(let i=active.length-1;i>=0;i--){
+      if(!active[i].ceremony) continue;
+      dispose(active[i].group);
+      active.splice(i,1);
+    }
+  },constrain(foe){
     for(const item of active){
       if(!item.bound?.has(foe)) continue;
       const position=foe.body.position;

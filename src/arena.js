@@ -34,6 +34,8 @@ export function makeArena(container) {
   const stormSky=new T.Color(0x100d27);
   const fog=scene.fog.color.clone();
   const stormFog=new T.Color(0x1b1537);
+  const castTint=new T.Color();
+  const savedRotation=new T.Euler();
   const moon = new T.DirectionalLight(0xdec6ff,3.2);
   moon.position.set(-8,15,-18);
   scene.add(moon);
@@ -164,13 +166,24 @@ export function makeArena(container) {
   return {scene,camera,renderer,cameraObstacles,terrain,selectStage,reduceRenderLoad() {
     resolution=Math.min(.7,resolution);
     fitBuffer();
-  },setStorm(intensity) {
+  },setStorm(intensity,cue) {
     ambient.intensity=2.8-intensity*1.06;
     moon.intensity=3.2-intensity*2.1;
     scene.background.copy(sky).lerp(stormSky,intensity);
     scene.fog.color.copy(fog).lerp(stormFog,intensity);
-    scene.fog.density=.027+intensity*.011;
-  },draw(time) {
+    const shadow=cue?.shadow??0;
+    const flash=cue?.flash??0;
+    castTint.setHex(cue?.color??0xffffff);
+    scene.background.lerp(castTint,shadow*.43+flash*.25).multiplyScalar(1-shadow*.56);
+    scene.fog.color.lerp(castTint,shadow*.55+flash*.28).multiplyScalar(1-shadow*.28);
+    scene.fog.density=.027+intensity*.011+shadow*.008;
+    if(scenery) moon.color.setHex(scenery.theme.sun);
+    else moon.color.copy(defaults.sun);
+    moon.color.lerp(castTint,shadow*.65+flash*.31);
+    moon.intensity+=flash*2.6-shadow*1.65;
+    ambient.intensity+=flash*.66-shadow*1.15;
+    scenery?.setCeremony(castTint,shadow,flash);
+  },draw(time,cue) {
     if (!sampleStart || time-sampleStart>2300) {
       sampleStart=time;
       frames=0;
@@ -188,6 +201,21 @@ export function makeArena(container) {
     scenery?.draw(time);
     dust.rotation.y=time*.000012;
     portal.material.color.setHSL(.76,.48,.30+Math.sin(time*.002)*.045);
-    renderer.render(scene,camera);
+    if(!cue?.shake&&!cue?.fov) {
+      renderer.render(scene,camera);
+      return;
+    }
+    savedRotation.copy(camera.rotation);
+    const fov=camera.fov;
+    camera.rotation.x+=Math.sin(time*.047)*cue.shake*.013;
+    camera.rotation.z+=Math.cos(time*.041)*cue.shake*.009;
+    camera.fov+=cue.fov;
+    camera.updateProjectionMatrix();
+    try{renderer.render(scene,camera);}
+    finally{
+      camera.rotation.copy(savedRotation);
+      camera.fov=fov;
+      camera.updateProjectionMatrix();
+    }
   }};
 }

@@ -2,8 +2,7 @@ import {names} from './gestures.js';
 import {categories,maxEquipped,normalizeLoadout,spellPower,spells} from './spells.js';
 
 export const colorHex = color => '#'+color.toString(16).padStart(6,'0');
-const gestureLabel = spell => spell.poses.map((pose,index)=>
-  (pose===spell.poses[index-1]?'放鬆後再':'')+names[pose]).join(' → ');
+const gestureLabel = spell => spell.poses.map(pose=>names[pose]).join(' → ');
 const storageKey = 'arcane-rift.loadout';
 
 export function setupLoadout(onChange) {
@@ -52,7 +51,8 @@ export function setupLoadout(onChange) {
     button.style.setProperty('--accent',colorHex(spell.color));
     button.innerHTML='<strong><b>'+spell.icon+'</b>'+spell.name+'</strong><small></small>'+
       '<span class="skill-detail">'+gestureLabel(spell)+'</span>'+
-      '<span class="skill-detail">'+(spell.type==='ability'?'':('傷害 '+spellPower(spell).damage+' · '))+spell.description+'</span>';
+      '<span class="skill-detail">'+(spell.type==='ability'?'':('傷害 '+spellPower(spell).damage+' · '))+spell.description+'</span>'+
+      (spell.inspiration?'<span class="skill-detail">靈感 · '+spell.inspiration+'</span>':'');
     options.set(id,button);
     grid.append(button);
     button.onclick=()=>{

@@ -10,6 +10,7 @@
 </head>
 <body>
 <div id="world"></div>
+<div id="ceremonyOverlay" aria-hidden="true"></div>
 <header><div class="brand"><b>✦</b> 裂隙術士 <small>ARCANE RIFT</small></div><div class="header-actions"><button id="relock" type="button" hidden>重新鎖定滑鼠</button><button id="sound" type="button" aria-pressed="false">靜音</button><button id="trainingEquip" hidden>換技能 <kbd>T</kbd></button><button id="practiceButton" hidden>手勢練習</button></div></header>
 <main id="menu">
   <div class="eyebrow">第三人稱 · 3D 手勢施法</div>
@@ -53,7 +54,7 @@
 </dialog>
 <dialog id="loadout" aria-labelledby="loadoutTitle">
   <div class="loadout-head">
-    <div><h2 id="loadoutTitle">技能裝備</h2><p>最多裝備六個技能。數字鍵依裝備順序分配。</p></div>
+    <div><h2 id="loadoutTitle">技能裝備</h2><p>最多裝備六個技能。數字鍵依裝備順序分配。<br>比讚時握起四指並伸拇指。伸三指時伸出食指、中指、無名指。</p></div>
     <form method="dialog"><button>完成</button></form>
   </div>
   <p id="loadoutStatus" role="status"></p>

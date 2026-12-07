@@ -1,3 +1,6 @@
+import {otherworldSpells} from './otherworld-spells.js';
+import {smallMagicStyle} from './smallmagic-art.js';
+import {smallMagicSpells} from './smallmagic-spells.js';
 import * as T from 'three';
 import {vfxTexture} from './vfx-textures.js';
 
@@ -58,6 +61,8 @@ const profiles={
   tunnel:     ['portal',0x9778ff,9,-1.6,5.3,.89,'trace'],
   prison:     ['lattice',0xc084ff,6,-.13,.87,1.12,'magic']
 };
+
+const getProfile=id=>profiles[id]??smallMagicStyle((smallMagicSpells[id]??otherworldSpells[id]).form);
 
 const forms=['flame','fracture','blade','bolt','seal','petals','lattice','mist','portal','clock','echo'];
 const vertexShader=`
@@ -189,7 +194,7 @@ function sprite(group,name,color) {
 }
 
 export function stageFinish(group,id,color,range,duration,{persistent=false,heading}={}) {
-  const [form,accent,arms,twist,speed,height,map]=profiles[id];
+  const [form,accent,arms,twist,speed,height,map]=getProfile(id);
   const primary=new T.Color(color);
   const tint=new T.Color(accent);
   const motion=new T.Vector3(arms,twist,speed);
@@ -261,7 +266,7 @@ const trailFragment=`
 `;
 
 function ribbon(group,path,id,width) {
-  const [,accent,,twist]=profiles[id];
+  const [,accent,,twist]=getProfile(id);
   const material=new T.ShaderMaterial({vertexShader,fragmentShader:trailFragment,
     uniforms:{color:{value:new T.Color(accent)},head:{value:0},opacity:{value:0},twist:{value:twist}},
     blending:T.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false});
@@ -271,7 +276,7 @@ function ribbon(group,path,id,width) {
 }
 
 export function finishTrail(group,id,from,to) {
-  const [form,accent,,twist,,,map]=profiles[id];
+  const [form,accent,,twist,,,map]=getProfile(id);
   const midpoint=from.clone().lerp(to,.52);
   const direction=to.clone().sub(from);
   midpoint.y+=Math.min(.92,.23+direction.length()*.13);
@@ -291,7 +296,7 @@ export function finishTrail(group,id,from,to) {
 }
 
 export function finishProjectile(group,id) {
-  const [,accent,,twist,,,map]=profiles[id];
+  const [,accent,,twist,,,map]=getProfile(id);
   const path=new T.CatmullRomCurve3([new T.Vector3(0,0,-2.45),
     new T.Vector3(.16*twist,.11,-1.08),new T.Vector3(0,0,.12)]);
   const uniforms=ribbon(group,path,id,id==='gust'?.17:.14);

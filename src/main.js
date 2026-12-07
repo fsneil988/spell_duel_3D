@@ -1,3 +1,5 @@
+import {setupCombatFeedback} from './combat-feedback.js';
+import {castWindup} from './cast-motion.js';
 import * as T from 'three';
 import {makeArena,radius} from './arena.js';
 import {setupCamera} from './camera.js';
@@ -24,6 +26,7 @@ scene.add(spellLight);
 const visuals=setupEffects(scene,spellLight);
 const terrainMarks=createTerrainMarks(scene);
 const spellAudio=setupSpellAudio();
+const feedback=setupCombatFeedback(scene,camera);
 const avatar=setupAvatar(scene,eyeHeight);
 avatar.setVisible(false);
 const chase=setupChaseCamera(camera,arena.cameraObstacles);
@@ -39,6 +42,7 @@ let stageIndex=0;
 let mode='menu', health=100, shield=0, clock=0, last=performance.now(), noticeUntil=0;
 let target, lastSpellId, dummy=null;
 const damageFormat=new Intl.NumberFormat('zh-TW',{maximumFractionDigits:1});
+const ceremonyOverlay=el('ceremonyOverlay');
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let graphicsLost=false, frameSuspended=false, lastDrawnMode;
 let drawing=false, failedDraws=0, reducedEffects=false;
@@ -49,6 +53,10 @@ const cameraInput = setupCamera({emit:cast,onPose:avatar.setPose,accept:()=>!gra
 
 const loadout=setupLoadout(cameraInput.reset);
 const abilities=setupAbilities({scene,player,foes,hurt,groundHeight:terrain.heightAt,
+  onCeremonyImpact:(id,point)=>{
+    presentSpell('ceremony-impact-audio',()=>spellAudio.play(id,true));
+    presentSpell('ceremony-impact-mark',()=>terrainMarks.add(id,point,0,terrain.heightAt(point.x,point.z)));
+  },
   heal:amount=>{health=Math.min(100,health+amount);},
   shortenCooldowns:(source,time,amount)=>{
     for(const id of loadout.ids){
@@ -76,9 +84,14 @@ function receiveDamage(damage,attacker) {
     return;
   }
   if (shield>clock) {
+    feedback.hit(player.clone().add(new T.Vector3(0,-.33,0)),11,spells.shield,false);
+    presentSpell('guard-contact',()=>spellAudio.contact(11));
     notify('護盾擋下攻擊');
     return;
   }
+  feedback.hit(player.clone().add(new T.Vector3(0,-.46,0)),damage,{color:0xff6584});
+  avatar.struck();
+  presentSpell('enemy-contact',()=>spellAudio.contact(damage));
   health=Math.max(0,health-damage);
   notify(attacker+'命中 · −'+damage);
 }
@@ -113,11 +126,11 @@ function setMode(next,pauseText) {
   [el('overlayTitle').textContent,el('overlayText').textContent,el('resume').textContent]=copy;
   el('pickStage').hidden=Boolean(dummy)||mode==='paused';
 }
-function removeFoe(foe) {
+function removeFoe(foe,defeated=false) {
   if (foe===dummy) {
     scene.remove(dummy.body);
     dummy.dispose();
-  } else enemies.remove(foe);
+  } else enemies.remove(foe,defeated);
   foes.splice(foes.indexOf(foe),1);
 }
 function reset(session='battle') {
@@ -126,6 +139,7 @@ function reset(session='battle') {
   loadout.endTraining();
   enemies.clear();
   mobility.reset();
+  feedback.clear();
   arena.selectStage(session==='battle'?stageIndex:null);
   for (const shot of shots) shot.visual.remove();
   visuals.clear();
@@ -203,6 +217,7 @@ function enterBattle() {
   requestMouseLock();
 }
 function finish(result) {
+  abilities.clearCeremonies();
   setMode(result);
   if (document.pointerLockElement) document.exitPointerLock();
 }
@@ -246,10 +261,13 @@ function disposeEffect(effect) {
   effect.mesh.material.dispose();
   effect.mesh.geometry.dispose();
 }
-function hurt(foe,damage) {
-  if (!foes.includes(foe)) return;
+function hurt(foe,damage,spell) {
+  if (!(damage>0)||!foes.includes(foe)) return;
   const dealt=damage*((foe.vulnerableUntil??0)>clock?1.4:1);
   foe.flash=.18;
+  feedback.hit(foe.body.position,dealt,spell);
+  presentSpell('spell-contact',()=>spellAudio.contact(dealt));
+  foe.model?.impact(1);
   if (foe===dummy) {
     dummy.record(dealt);
     updateTrainingStats();
@@ -258,7 +276,7 @@ function hurt(foe,damage) {
   foe.hp-=dealt;
   if (foe.hp<=0) {
     const position=foe.body.position;
-    removeFoe(foe);
+    removeFoe(foe,true);
     presentSpell('guard-defeat',()=>pulse(position,0xff7797,2,.35));
   }
 }
@@ -282,8 +300,8 @@ function damageArea(position,range,spell,except) {
     origin.y=Math.max(origin.y,terrain.heightAt(origin.x,origin.z)+.45);
     if(terrain.blocks(origin,point)) continue;
     if (spell.slow) foe.slow=Math.max(foe.slow,clock+spell.slow);
-    if (spell.poison) abilities.poison(foe,clock,spell.poison,4);
-    hurt(foe,spellPower(spell).damage);
+    if (spell.poison) abilities.poison(foe,clock,spell.poison,4,false,'snare');
+    hurt(foe,spellPower(spell).damage,spell);
   }
 }
 function cast(id) {
@@ -295,14 +313,16 @@ function cast(id) {
   cooldowns[id]=clock+spell.cooldown;
   notify(spell.name);
   lastSpellId=id;
-  presentSpell('cast-pose',()=>avatar.cast(id));
+  const buildup=castWindup(spell);
+  presentSpell('cast-pose',()=>avatar.cast(id,buildup));
   presentSpell('cast-audio',()=>spellAudio.play(id));
-  const buildup=(spell.poses.length-1)*.095;
-  if (buildup) releases.push({id,at:clock+buildup});
-  else release(id);
+  releases.push({id,at:clock+buildup});
 }
 function release(id) {
   const spell=spells[id];
+  avatar.release(id);
+  avatar.update(player,camera.rotation.y,0,0);
+  feedback.release(spellPower(spell).damage);
   if(spell.type==='ability'){
     const target=findTarget();
     camera.getWorldDirection(look);
@@ -402,11 +422,12 @@ function update(dt) {
     shots.splice(i,1);
     const {id,spell,velocity}=shot;
     if (hit) {
-      hurt(hit,spellPower(spell).damage);
+      hurt(hit,spellPower(spell).damage,spell);
       if (spell.blast) damageArea(position,spell.blast,spell,hit);
     }
     presentSpell('projectile-cleanup',()=>shot.visual.remove());
     presentSpell('impact-effect',()=>visuals.impact(id,position,spell.blast,{heading:velocity,floor:terrain.heightAt(position.x,position.z)}));
+    if(blocked) feedback.hit(position,6,spell,false);
     if (hit) {
       presentSpell('impact-mark',()=>terrainMarks.add(id,position,-Math.atan2(velocity.z,velocity.x),terrain.heightAt(position.x,position.z)));
       presentSpell('impact-audio',()=>spellAudio.play(id,true));
@@ -603,17 +624,28 @@ function animate(now) {
     camera.position.set(9+Math.sin(now*.00025)*2,6.0,17.5);
     camera.lookAt(-2,1,-6);
   }
-  const steps=Math.ceil(dt/.035);
-  for(let step=0;step<steps && mode==='play';step++) update(dt/steps);
-  if (mode==='win') {visuals.update(dt);terrainMarks.update(dt);}
+  const gentle=reducedMotion.matches||reducedEffects;
+  const active=mode==='play'||mode==='win'||mode==='lose';
+  const motionDt=active?feedback.step(dt,gentle):dt;
+  const steps=Math.ceil(motionDt/.035);
+  for(let step=0;step<steps && mode==='play';step++) update(motionDt/steps);
+  if (mode==='win') {visuals.update(dt);terrainMarks.update(dt);enemies.updateEffects(dt);}
   if (noticeUntil && now>=noticeUntil) {el('notice').textContent='';noticeUntil=0;}
   if (!graphicsLost && (mode!=='paused' || lastDrawnMode!==mode)) {
     drawing=true;
+    if(!reducedEffects) feedback.draw();
     if (reducedEffects) {
       scene.traverse(object=>{if (object.userData.transientSpell) object.visible=false;});
     }
-    arena.setStorm(mode==='menu'||reducedEffects?0:visuals.stormIntensity*(reducedMotion.matches?.35:1));
-    arena.draw(now);
+    const cue=mode==='menu'||reducedEffects?null:abilities.ceremony(clock);
+    const castLight=cue&&gentle?{...cue,flash:cue.flash*.31,shake:0,fov:0}:cue;
+    const impact=feedback.cue(gentle);
+    const renderCue={shake:Math.min(1.95,impact.shake+(castLight?.shake??0)),
+      fov:Math.min(8,impact.fov+(castLight?.fov??0))};
+    ceremonyOverlay.style.opacity=String(castLight?Math.min(.84,castLight.shadow*.68+castLight.flash*.23):0);
+    if(castLight) ceremonyOverlay.style.setProperty('--ceremony-tint','#'+castLight.color.toString(16).padStart(6,'0'));
+    arena.setStorm(mode==='menu'||reducedEffects?0:visuals.stormIntensity*(gentle?.35:1),castLight);
+    arena.draw(now,renderCue);
     drawing=false;
     if (failedDraws) {
       failedDraws=0;

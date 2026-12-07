@@ -171,9 +171,31 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
     if(foe.marker) dispose(foe.marker.group);
     foe.marker=null;
   }
-  function remove(foe){
+  function remove(foe,defeated=false){
     clearMarker(foe);
-    dispose(foe.body);
+    if(!defeated){
+      dispose(foe.body);
+      return;
+    }
+    const group=foe.body;
+    group.name='defeated-'+foe.id;
+    group.userData.transientSpell=true;
+    const material=new T.MeshBasicMaterial({color:0xfff7f0,transparent:true,depthWrite:false,toneMapped:false});
+    const oldMaterials=new Set();
+    group.traverse(object=>{
+      if(!object.material) return;
+      oldMaterials.add(object.material);
+      object.material=material;
+      if(object.isSprite) object.visible=false;
+    });
+    for(const old of oldMaterials) old.dispose();
+    const base=group.scale.x;
+    const height=group.position.y;
+    effects.push({group,time:0,duration:.21,draw(t){
+      material.opacity=(1-t)**2;
+      group.position.y=height-.10*t;
+      group.scale.set(base*(1-.12*t),base*(1+.15*t),base*(1-.12*t));
+    }});
   }
 
   function hitEffect(kind,position,color,range,yaw=0){
@@ -321,8 +343,10 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
     constrain(foe);
     clampPosition(pos);
     foe.flash=Math.max(0,foe.flash-dt);
-    model.shell.emissive.setHex(foe.flash?0xffe1a2:frozen?0xcab5ff:foe.poison?0x7bc743:type.color);
-    model.shell.emissiveIntensity=foe.flash||foe.plan ? 1.1 : foe===selected ? .73 : .27;
+    const hit=Math.pow(foe.flash/.18,1.28);
+    model.impact(hit);
+    model.shell.emissive.setHex(foe.flash?0xffffff:frozen?0xcab5ff:foe.poison?0x7bc743:type.color);
+    model.shell.emissiveIntensity=hit>0 ? .28+hit*2.6 : foe.plan ? 1.1 : foe===selected ? .73 : .27;
     model.aura.material.opacity=foe.plan ? .36 : foe===selected ? .28 : .16;
     const windup=foe.plan?T.MathUtils.clamp(1-(foe.windup-now)/foe.plan.attack.delay,0,1):0;
     model.draw(now,moving,windup);
@@ -352,20 +376,24 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
     }
   }
 
+  function updateEffects(dt){
+    for(let i=effects.length-1;i>=0;i--){
+      const effect=effects[i];
+      effect.time+=dt;
+      if(effect.time>=effect.duration){
+        dispose(effect.group);
+        effects.splice(i,1);
+      }else effect.draw(effect.time/effect.duration);
+    }
+  }
+
   return {
-    spawn,remove,
+    spawn,remove,updateEffects,
     update(time,dt,selected){
       now=time;
       for(const foe of foes) if(foe.id) updateFoe(foe,dt,selected);
       updateShots(dt);
-      for(let i=effects.length-1;i>=0;i--){
-        const effect=effects[i];
-        effect.time+=dt;
-        if(effect.time>=effect.duration){
-          dispose(effect.group);
-          effects.splice(i,1);
-        }else effect.draw(effect.time/effect.duration);
-      }
+      updateEffects(dt);
     },
     clear(){
       for(const {group} of [...shots,...effects]) dispose(group);

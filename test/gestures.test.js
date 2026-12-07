@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {GestureSequence} from '../src/gestures.js';
+import {classify,GestureSequence,names} from '../src/gestures.js';
 import {normalizeLoadout,spellPower,spells} from '../src/spells.js';
 
 function gesture(sequence, pose, at) {
@@ -43,16 +43,8 @@ test('a brief tracking interruption preserves the active combo',()=>{
 test('all spell gestures resolve without prematurely casting a shorter skill',()=>{
   for (const [id,spell] of Object.entries(spells)) {
     const sequence=new GestureSequence();
-    const results=[];
-    let at=0;
-    for (const [i,pose] of spell.poses.entries()) {
-      if (pose===spell.poses[i-1]) {
-        assert.equal(gesture(sequence,'other',at),undefined);
-        at+=250;
-      }
-      results.push(gesture(sequence,pose,at));
-      at+=250;
-    }
+    assert.ok(spell.poses.every((pose,index)=>Object.hasOwn(names,pose)&&pose!=='other'&&pose!==spell.poses[index-1]),id);
+    const results=spell.poses.map((pose,index)=>gesture(sequence,pose,index*250));
     assert.deepEqual(results,[...Array(spell.poses.length-1).fill(undefined),id]);
   }
 });
@@ -72,8 +64,45 @@ test('loaded equipment removes duplicates and unknown skills and respects the li
   assert.deepEqual(normalizeLoadout([]),[]);
 });
 
-test('chaos has ten spells and each uses two deliberate holds of its first pose',()=>{
-  const chaos=Object.values(spells).filter(spell=>spell.category==='chaos');
-  assert.equal(chaos.length,10);
-  for (const spell of chaos) assert.equal(spell.poses[0],spell.poses[1]);
+function hand({extended=0,thumb=false}={}){
+  const points=Array.from({length:21},()=>({x:0,y:0,z:0}));
+  const at=(i,x,y,z=0)=>{points[i]={x,y,z};};
+  at(0,0,0);
+  at(1,-.30,.27);
+  at(2,-.53,.54);
+  if(thumb){
+    at(3,-.52,.88);
+    at(4,-.51,1.22);
+  }else{
+    at(3,-.36,.68);
+    at(4,-.20,.78);
+  }
+  for(const [n,i] of [5,9,13,17].entries()){
+    const x=(n-1)*.24;
+    at(i,x,1);
+    at(i+1,x,1.25);
+    if(n<extended){
+      at(i+2,x,1.46);
+      at(i+3,x,1.69);
+    }else{
+      at(i+2,x,1.17,.22);
+      at(i+3,x,.93,.26);
+    }
+  }
+  return points;
+}
+
+test('the new hand signs distinguish a raised thumb and three extended fingers from existing signs',()=>{
+  assert.equal(classify(hand({thumb:true})),'thumb');
+  assert.equal(classify(hand()),'fist');
+  assert.equal(classify(hand({extended:1})),'point');
+  assert.equal(classify(hand({extended:2})),'peace');
+  assert.equal(classify(hand({extended:3})),'three');
+});
+
+test('an unrecognized pose cannot rearm the last held sign',()=>{
+  const sequence=new GestureSequence();
+  assert.equal(gesture(sequence,'peace',0),'shield');
+  assert.equal(gesture(sequence,'other',260),undefined);
+  assert.equal(gesture(sequence,'peace',520),undefined);
 });

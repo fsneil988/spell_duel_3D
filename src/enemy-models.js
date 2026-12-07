@@ -1,3 +1,4 @@
+import {setupWhiteFlash} from './combat-feedback.js';
 import * as T from 'three';
 import {vfxTexture} from './vfx-textures.js';
 
@@ -231,13 +232,22 @@ export function createEnemyModel(id,type){
   const materials={shell,trim:new T.MeshStandardMaterial({color:trims[id],roughness:.38,metalness:.58}),
     dark:new T.MeshStandardMaterial({color:0x251d32,roughness:.80}),
     light:new T.MeshBasicMaterial({color:type.color,toneMapped:false})};
-  const draw=models[id](root,materials);
+  const rig=new T.Group();
+  root.add(rig);
+  const draw=models[id](rig,materials);
+  const flash=setupWhiteFlash(Object.values(materials));
+  function impact(power){
+    flash(Math.min(1,power*1.18));
+    rig.rotation.x=-power*.16;
+    rig.rotation.z=power*.08;
+    rig.position.z=-power*.17;
+  }
   const aura=new T.Sprite(new T.SpriteMaterial({map:vfxTexture('flash'),color:type.color,
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
-  root.add(aura);
+  rig.add(aura);
   aura.position.set(0,id==='oracle'?.62:.24,.63);
   aura.scale.setScalar(.58);
   aura.material.opacity=.20;
   root.scale.setScalar(type.scale);
-  return {root,shell,aura,draw};
+  return {root,shell,aura,draw,impact};
 }

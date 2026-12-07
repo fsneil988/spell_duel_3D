@@ -1,3 +1,6 @@
+import {kamehameha} from './kamehameha.js';
+import {vfxTexture} from './vfx-textures.js';
+import {castPose} from './cast-motion.js';
 import * as T from 'three';
 import {spells,spellPower} from './spells.js';
 
@@ -70,22 +73,45 @@ export function setupAvatar(scene,eyeHeight) {
   part(orbit,new T.TorusGeometry(.22,.016,6,24),orbitMaterial,0,0,0);
   part(orbit,new T.TorusGeometry(.29,.011,5,24),orbitMaterial,0,0,0).rotation.y=1.10;
 
+  const chargeHalo=new T.Sprite(new T.SpriteMaterial({map:vfxTexture('magic'),color:0xd3a3ff,opacity:0,
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+  orbit.add(chargeHalo);
+  const releaseHalo=new T.Sprite(new T.SpriteMaterial({map:vfxTexture('flash'),color:0xffeed0,opacity:0,
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+  orbit.add(releaseHalo);
+
   let gait=0,castAge=2,dodgeAge=1,tracking=false,sequence=0,gesture='other',charge=0,strength=1;
+  let activeSpell=null,windup=.15,releasedAt=2,recovery=.33,struckAt=1;
   const palmOffset=new T.Vector3(0,0,-.12);
   const rightPalm=arms[1].palm;
   return {
     setVisible(value){root.visible=value;},
     setPose(pose,points,steps){tracking=Boolean(points);sequence=steps;gesture=pose;},
-    cast(id){
+    cast(id,duration){
+      activeSpell=id;
+      windup=duration;
+      releasedAt=-1;
       castAge=0;
       const spell=spells[id];
       strength=spellPower(spell).size;
       orbitMaterial.color.setHex(spell.color);
+      chargeHalo.material.color.setHex(spell.color);
       glow.color.setHex(spell.color);
     },
+    release(id){
+      const spell=spells[id];
+      activeSpell=id;
+      releasedAt=0;
+      recovery=spell.type==='bolt'?.29:spell.type==='ward'?.25:.43;
+      strength=spellPower(spell).size;
+      orbitMaterial.color.setHex(spell.color);
+      chargeHalo.material.color.setHex(spell.color);
+      glow.color.setHex(spell.color);
+    },
+    struck(){struckAt=0;},
     dodge(){dodgeAge=0;},
     reset(){
-      dodgeAge=1;
+      dodgeAge=1;activeSpell=null;releasedAt=2;struckAt=1;
       gait=0;castAge=2;tracking=false;sequence=0;gesture='other';charge=0;
       orbitMaterial.color.setHex(0xd3a3ff);
       glow.color.setHex(0xd3a3ff);
@@ -96,22 +122,34 @@ export function setupAvatar(scene,eyeHeight) {
       root.rotation.y=yaw;
       castAge+=dt;
       dodgeAge+=dt;
+      struckAt+=dt;
+      if(releasedAt>=0) releasedAt+=dt;
+      const channel=activeSpell==='ow_kamehameha'&&releasedAt>=0;
+      const motion=channel
+        ?castPose(releasedAt,kamehameha.launch,releasedAt>=kamehameha.launch
+          ?releasedAt-kamehameha.launch:-1,kamehameha.end-kamehameha.launch,struckAt)
+        :castPose(castAge,windup,releasedAt,recovery,struckAt);
+      if(channel&&releasedAt>=kamehameha.launch&&releasedAt<=kamehameha.fade){
+        motion.thrust=Math.max(.83,motion.thrust);
+      }
+      const ward=activeSpell&&spells[activeSpell].type==='ward';
       const lean=Math.sin(Math.PI*Math.min(1,dodgeAge/.30));
-      body.rotation.x=-lean*.56;
+      body.rotation.x=-lean*.56+motion.charge*.23-motion.thrust*(ward?.10:.33)+motion.hurt*.29;
+      body.rotation.y=-motion.charge*.33+motion.thrust*.26+motion.follow*.17;
       gait+=dt*speed*2.15;
       const walk=Math.min(1,speed/3);
       const beat=Math.sin(gait);
-      body.position.y=Math.abs(beat)*walk*.044-lean*.18;
+      body.position.y=Math.abs(beat)*walk*.044-lean*.18-motion.charge*.094-motion.hurt*.10;
       legs[0].rotation.x=beat*walk*.63-lift*.21;
       legs[1].rotation.x=-beat*walk*.63+lift*.14;
-      arms[0].shoulder.rotation.x=-beat*walk*.46;
-      arms[0].shoulder.rotation.z=-.13;
-      const casting=castAge<.58 ? Math.sin(castAge/.58*Math.PI)**.72 : 0;
+      arms[0].shoulder.rotation.x=-beat*walk*.46+motion.charge*.66+motion.thrust*(channel?1.96:ward?1.68:.44);
+      arms[0].shoulder.rotation.z=-.13-motion.charge*.44+motion.hurt*.23+(channel?motion.thrust*.29:0);
+      const casting=Math.max(motion.charge*.94,motion.thrust,motion.follow*.32);
       const poseLift=tracking?(gesture==='fist'?.58:gesture==='pinch'?.87:gesture==='point'?1.4:1.2):0;
-      const reach=Math.max(casting*1.6,poseLift);
-      arms[1].shoulder.rotation.x=.12+beat*walk*.44*(1-Math.min(1,reach))+reach;
-      arms[1].shoulder.rotation.z=.14+reach*.24;
-      cape.rotation.x=walk*(.10+beat*.036)+lift*.13+lean*.44;
+      const reach=Math.max(motion.thrust*(ward?1.38:2.02),motion.follow*.65,poseLift*(1-casting));
+      arms[1].shoulder.rotation.x=.12+beat*walk*.44*(1-Math.min(1,reach))+reach-motion.charge*.73-motion.hurt*.31;
+      arms[1].shoulder.rotation.z=.14+reach*.19+motion.charge*.72;
+      cape.rotation.x=walk*(.10+beat*.036)+lift*.13+lean*.44+motion.follow*.22;
       charge=T.MathUtils.lerp(charge,Math.max(casting,Math.min(.71,sequence*.31+(tracking?.13:0))),Math.min(1,dt*13));
       focus.visible=charge>.025;
       focus.scale.setScalar(.4+charge*strength);
@@ -119,6 +157,12 @@ export function setupAvatar(scene,eyeHeight) {
       orbit.rotation.set(castAge*1.6,gait+.6,castAge*3.7);
       orbit.scale.setScalar(.48+charge*strength);
       orbitMaterial.opacity=charge*.79;
+      chargeHalo.scale.setScalar(.46+motion.charge*.55);
+      chargeHalo.material.opacity=motion.charge*.73;
+      chargeHalo.material.rotation=castAge*3.7;
+      const bright=releasedAt<0?0:Math.exp(-releasedAt*26);
+      releaseHalo.scale.setScalar(.72+Math.min(1,Math.max(0,releasedAt)*10)*.69);
+      releaseHalo.material.opacity=bright*.86;
     },
     castOrigin(){return rightPalm.localToWorld(palmOffset.clone());}
   };

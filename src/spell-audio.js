@@ -5,7 +5,17 @@ const sounds={
   ice:['triangle',1100,1570,.43,840,263],gust:['triangle',590,230,.22,370,93],
   spark:['square',880,139,.17,630,44],nova:['sawtooth',90,55,.49,117,41],
   stone:['triangle',125,46,.30,100,35],snare:['triangle',185,276,.34,345,100],
-  meteor:['sawtooth',255,61,.63,85,32],storm:['sine',68,104,.59,55,27]
+  meteor:['sawtooth',255,61,.63,85,32],storm:['sine',68,104,.59,55,27],
+  sm_detonate:['triangle',290,455,.92,107,27],
+  sm_helios:['sawtooth',134,299,1.02,124,34],
+  sm_umbra:['sine',114,47,1.18,82,23],
+  ow_void:['sine',120,417,1.36,129,25],
+  ow_infinity:['sine',246,72,1.50,189,32],
+  ow_shrine:['triangle',144,61,1.38,240,28],
+  ow_kamehameha:['sine',105,620,1.24,178,39],
+  ow_king_kong:['triangle',126,48,.80,116,25],
+  ow_rasenshuriken:['sawtooth',460,860,.73,377,61],
+  ow_rasengan:['sine',255,655,.58,205,58]
 };
 
 const categorySounds={
@@ -14,11 +24,12 @@ const categorySounds={
   poison:['triangle',195,118,.29,145,65],
   time:['sine',520,880,.46,700,260],
   space:['sine',260,130,.36,140,48],
+  otherworld:['triangle',560,152,.53,296,43],
   chaos:['triangle',690,164,.4,280,53]
 };
 
 export function setupSpellAudio() {
-  let context,output,noise,muted=false;
+  let context,output,noise,muted=false,lastContact=-Infinity;
   function unlock() {
     try {
       if (!context) {
@@ -63,5 +74,37 @@ export function setupSpellAudio() {
     grit.onended=()=>{grit.disconnect();filter.disconnect();};
     oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
   }
-  return {unlock,play,setMuted(value){muted=value;if(output) output.gain.value=value?0:.32;}};
+  function contact(damage){
+    if(muted||context?.state!=='running') return;
+    const time=context.currentTime;
+    if(time-lastContact<.063) return;
+    lastContact=time;
+    const weight=Math.min(1,Math.sqrt(damage/74));
+    const duration=.07+weight*.12;
+    const click=context.createBufferSource();
+    const filter=context.createBiquadFilter();
+    const burst=context.createGain();
+    click.buffer=noise;
+    filter.type='bandpass';
+    filter.frequency.setValueAtTime(850+weight*640,time);
+    filter.frequency.exponentialRampToValueAtTime(330,time+duration);
+    burst.gain.setValueAtTime(.14+weight*.27,time);
+    burst.gain.exponentialRampToValueAtTime(.0001,time+duration);
+    click.connect(filter).connect(burst).connect(output);
+    click.start(time);
+    click.stop(time+duration);
+    click.onended=()=>{click.disconnect();filter.disconnect();burst.disconnect();};
+
+    const low=context.createOscillator();
+    const resonance=context.createGain();
+    low.frequency.setValueAtTime(91+weight*83,time);
+    low.frequency.exponentialRampToValueAtTime(34,time+duration);
+    resonance.gain.setValueAtTime(weight*.25,time);
+    resonance.gain.exponentialRampToValueAtTime(.0001,time+duration);
+    low.connect(resonance).connect(output);
+    low.start(time);
+    low.stop(time+duration);
+    low.onended=()=>{low.disconnect();resonance.disconnect();};
+  }
+  return {unlock,play,contact,setMuted(value){muted=value;if(output) output.gain.value=value?0:.32;}};
 }

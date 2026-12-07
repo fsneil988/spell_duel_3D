@@ -3,7 +3,7 @@ import {spells} from './spells.js';
 
 const style={
   shield:[0,1.6,1.45],fire:[1,2.2,2.6],ice:[2,6.4,3.8],gust:[3,2.65,1.8],spark:[4,2.2,2.2],
-  nova:[5,4.2,3.4],stone:[6,2.7,3.1],snare:[7,2.8,3.9],meteor:[8,4.7,4.4],storm:[9,8,4]
+  nova:[5,4.2,3.4],stone:[6,2.7,3.1],snare:[7,2.8,3.9],meteor:[8,4.7,4.4],storm:[9,8,4],sm_detonate:[8,4.7,5.4],sm_helios:[5,5.2,5.8],sm_umbra:[9,6.2,5.7],ow_void:[9,5.3,6.1],ow_infinity:[9,7.8,4.9],ow_shrine:[8,7.4,5.8]
 };
 
 export function createTerrainMarks(scene) {
