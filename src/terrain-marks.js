@@ -1,0 +1,107 @@
+import * as T from 'three';
+import {spells} from './spells.js';
+
+const style={
+  shield:[0,1.6,1.45],fire:[1,2.2,2.6],ice:[2,6.4,3.8],gust:[3,2.65,1.8],spark:[4,2.2,2.2],
+  nova:[5,4.2,3.4],stone:[6,2.7,3.1],snare:[7,2.8,3.9],meteor:[8,4.7,4.4],storm:[9,8,4]
+};
+
+export function createTerrainMarks(scene) {
+  const marks=[];
+  const geometry=new T.PlaneGeometry(2,2);
+  function drop(index) {
+    const [mark]=marks.splice(index,1);
+    scene.remove(mark.mesh);
+    mark.mesh.material.dispose();
+  }
+  function add(id,position,angle=0) {
+    const [pattern,radius,duration]=style[id];
+    if (Math.hypot(position.x,position.z)>22) return;
+    if(marks.length>=8) drop(0);
+    const tint=new T.Color(spells[id].color);
+    const material=new T.ShaderMaterial({transparent:true,depthWrite:false,
+      uniforms:{pattern:{value:pattern},age:{value:0},tint:{value:tint},center:{value:new T.Vector2(position.x,position.z)},extent:{value:radius},rotation:{value:angle}},
+      vertexShader:`
+        varying vec2 local,world;
+        void main(){
+          local=position.xy;
+          vec4 p=modelMatrix*vec4(position,1.);
+          world=p.xz;
+          gl_Position=projectionMatrix*viewMatrix*p;
+        }
+      `,
+      fragmentShader:`
+        uniform float pattern,age,extent,rotation;
+        uniform vec3 tint;
+        uniform vec2 center;
+        varying vec2 local,world;
+        float line(float x,float width){return exp(-abs(x)/width);}
+        float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+        void main(){
+          vec2 d=world-center;
+          float cs=cos(rotation),sn=sin(rotation);
+          vec2 p=mat2(cs,sn,-sn,cs)*d/extent;
+          float r=length(local),a=atan(p.y,p.x);
+          float scatter=hash(floor(p*78.));
+          float grain=.56+.44*scatter;
+          float mask=0.,glow=0.;
+          vec3 dark=vec3(.062,.036,.086);
+          if(pattern<.5){
+            mask=line(r-.66-.06*cos(a*6.),.022)*.66;
+            glow=mask;
+          } else if(pattern<1.5){
+            mask=exp(-r*r*4.)*grain;
+            glow=line(r-.37-.07*sin(a*6.),.035)*.8;
+          } else if(pattern<2.5){
+            mask=(1.-smoothstep(.5,1.,r))*(.17+grain*.43+.34*pow(abs(sin(a*8.+r*8.)),18.));
+            glow=pow(abs(sin(a*8.+r*8.)),22.)*(1.-r)*.9;
+            dark=tint*.35;
+          } else if(pattern<3.5){
+            mask=line(p.y-.13*sin(p.x*3.),.034)*(1.-smoothstep(.15,1.,abs(p.x)));
+            glow=mask*.92;
+            dark=tint*.25;
+          } else if(pattern<4.5){
+            mask=pow(abs(sin(a*5.+sin(r*24.)*.55)),20.)*(1.-r);
+            glow=mask;
+          } else if(pattern<5.5){
+            mask=line(r-.71-.06*sin(a*11.),.16)*grain;
+            glow=line(r-.78-.038*sin(a*14.),.032)*.78;
+          } else if(pattern<6.5){
+            mask=.5*exp(-r*r*3.)+pow(abs(sin(a*8.+r*7.)),17.)*(1.-r);
+            glow=mask*.27;
+          } else if(pattern<7.5){
+            mask=pow(.5+.5*cos(a*7.+r*11.),8.)*(1.-r)*.92;
+            glow=mask*.78;
+            dark=tint*.25;
+          } else if(pattern<8.5){
+            mask=exp(-r*r*3.)*.72+line(r-.67-.055*sin(a*9.),.072)*grain;
+            glow=line(r-.67-.055*sin(a*9.),.035)*.95;
+          } else {
+            mask=pow(.5+.5*cos(a*4.-r*19.),9.)*(1.-smoothstep(.3,1.,r));
+            glow=mask*.86;
+          }
+          glow*=pow(1.-age,3.)*(.55+grain*.45);
+          float edge=(1.-smoothstep(.86,1.,r))*(1.-smoothstep(20.35,21.,length(world)));
+          float opacity=clamp(mask*.72+glow*.58,0.,.83)*edge*(1.-smoothstep(.48,1.,age))*smoothstep(0.,.04,age);
+          if(opacity<.012) discard;
+          gl_FragColor=vec4(mix(dark,tint,clamp(glow,0.,1.)),opacity);
+        }
+      `});
+    const mesh=new T.Mesh(geometry,material);
+    mesh.userData.transientSpell=true;
+    mesh.rotation.x=-Math.PI/2;
+    mesh.position.set(position.x,.101+marks.length*.001,position.z);
+    mesh.scale.setScalar(radius);
+    mesh.renderOrder=-1;
+    scene.add(mesh);
+    marks.push({mesh,duration,age:0});
+  }
+  return {add,clear(){while(marks.length) drop(marks.length-1);},update(dt){
+    for(let i=marks.length-1;i>=0;i--){
+      const mark=marks[i];
+      mark.age+=dt;
+      if(mark.age>=mark.duration) drop(i);
+      else mark.mesh.material.uniforms.age.value=mark.age/mark.duration;
+    }
+  }};
+}

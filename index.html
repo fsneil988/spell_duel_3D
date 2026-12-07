@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>裂隙術士</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="world"></div>
+<header><div class="brand"><b>✦</b> 裂隙術士 <small>ARCANE RIFT</small></div><div class="header-actions"><button id="relock" type="button" hidden>重新鎖定滑鼠</button><button id="sound" type="button" aria-pressed="false">靜音</button><button id="practiceButton" hidden>手勢練習</button></div></header>
+<main id="menu">
+  <div class="eyebrow">第三人稱 · 3D 手勢施法</div>
+  <h1>裂隙術士</h1>
+  <p>裂隙已開啟。用手勢施法，擊退競技場裡的守衛。</p>
+  <button id="start">進入競技場 <span>↗</span></button>
+  <button id="enable">開啟攝影機練習</button>
+  <button id="equipment">技能裝備</button>
+  <div class="controls"><kbd>W A S D</kbd> 移動　 <kbd>滑鼠</kbd> 視角　 <kbd>空白鍵</kbd> 跳躍　 <kbd>P</kbd> 暫停</div>
+  <div class="hint">依裝備順序用 1～6 備用施法</div>
+</main>
+<section id="overlay" hidden><h2 id="overlayTitle"></h2><p id="overlayText"></p><button id="resume"></button><button id="home">返回首頁</button></section>
+<div id="hud" hidden><div class="health-label">生命 <b id="hp">100</b></div><progress id="health" max="100" value="100"></progress><div id="enemies"></div></div>
+<p id="lookMode" hidden>移動滑鼠轉向 · 點擊遊戲畫面可鎖定滑鼠</p>
+<div id="aim" hidden>✛</div>
+<div id="graphicsStatus" role="status"></div>
+<div id="notice" role="status"></div>
+<aside id="tracker">
+  <div class="tracker-title">手勢追蹤 <button id="toggleCamera" hidden>關閉</button></div>
+  <div id="feed" hidden><video id="video" playsinline muted></video><canvas id="hand"></canvas></div>
+  <div id="tracking" role="status">攝影機未啟用</div>
+  <div id="sequence"></div>
+</aside>
+<footer id="spells" aria-label="已裝備技能"></footer>
+<dialog id="loadout" aria-labelledby="loadoutTitle">
+  <div class="loadout-head">
+    <div><h2 id="loadoutTitle">技能裝備</h2><p>最多裝備六個技能。數字鍵依裝備順序分配。</p></div>
+    <form method="dialog"><button>完成</button></form>
+  </div>
+  <p id="loadoutStatus" role="status"></p>
+  <div id="skillCategories" role="group" aria-label="技能類型"></div>
+  <div id="skillGrid"></div>
+</dialog>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

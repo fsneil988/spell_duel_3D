@@ -1,0 +1,18 @@
+import {createServer} from 'node:http';
+import {createReadStream} from 'node:fs';
+import {stat} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+const root = new URL('./', import.meta.url);
+const types = {html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',png:'image/png',wasm:'application/wasm',task:'application/octet-stream'};
+createServer(async (req,res) => {
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    const path = url.pathname === '/' ? '/index.html' : url.pathname;
+    if (!/^\/(?:index\.html|style\.css|src\/[\w-]+\.js|assets\/(?:hand_landmarker\.task|flame_04\.png)|node_modules\/(?:three|@mediapipe\/tasks-vision)\/[\w./-]+)$/.test(path)) throw Error();
+    if (path.split('/').includes('..')) throw Error();
+    const file = fileURLToPath(new URL('.'+path,root));
+    if (!(await stat(file)).isFile()) throw Error();
+    res.writeHead(200,{'Content-Type':types[file.split('.').pop()] ?? 'application/octet-stream','Permissions-Policy':'camera=(self)'});
+    createReadStream(file).pipe(res);
+  } catch {res.writeHead(404).end('Not found');}
+}).listen(Number(process.env.PORT || 3000),'0.0.0.0');

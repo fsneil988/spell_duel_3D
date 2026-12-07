@@ -1,0 +1,70 @@
+import {names} from './gestures.js';
+import {categories,maxEquipped,normalizeLoadout,spellPower,spells} from './spells.js';
+
+export const colorHex = color => '#'+color.toString(16).padStart(6,'0');
+const gestureLabel = spell => spell.poses.map(pose=>names[pose]).join(' → ');
+const storageKey = 'arcane-rift.loadout';
+
+export function setupLoadout(onChange) {
+  const dialog=document.getElementById('loadout');
+  const status=document.getElementById('loadoutStatus');
+  const grid=document.getElementById('skillGrid');
+  const tabs=document.getElementById('skillCategories');
+  const bar=document.getElementById('spells');
+  const options=new Map();
+  let ids=normalizeLoadout();
+  let category='element';
+  for(const [id,label] of Object.entries(categories)) {
+    const tab=document.createElement('button');
+    const count=Object.values(spells).filter(spell=>spell.category===id).length;
+    tab.textContent=label+' '+count;
+    tab.dataset.category=id;
+    tab.setAttribute('aria-controls','skillGrid');
+    tab.onclick=()=>{category=id;refresh();};
+    tabs.append(tab);
+  }
+  try {ids=normalizeLoadout(JSON.parse(localStorage.getItem(storageKey)));}
+  catch {}
+  function refresh() {
+    status.textContent='已裝備 '+ids.length+' / '+maxEquipped;
+    for (const tab of tabs.children) tab.setAttribute('aria-pressed',String(tab.dataset.category===category));
+    for (const [id,button] of options) {
+      button.hidden=spells[id].category!==category;
+      const slot=ids.indexOf(id);
+      button.setAttribute('aria-pressed',String(slot!==-1));
+      button.querySelector('small').textContent=slot===-1?'未裝備':'欄位 '+(slot+1);
+    }
+    bar.replaceChildren(...ids.map((id,index)=>{
+      const spell=spells[id];
+      const card=document.createElement('div');
+      card.className='spell';
+      card.style.setProperty('--accent',colorHex(spell.color));
+      card.innerHTML='<i>'+spell.icon+'</i><div><strong>'+spell.name+'</strong><span>'+
+        gestureLabel(spell)+'</span></div><kbd>'+(index+1)+'</kbd><em id="'+id+'-cd"></em>';
+      return card;
+    }));
+  }
+  for (const [id,spell] of Object.entries(spells)) {
+    const button=document.createElement('button');
+    button.className='skill-option';
+    button.style.setProperty('--accent',colorHex(spell.color));
+    button.innerHTML='<strong><b>'+spell.icon+'</b>'+spell.name+'</strong><small></small>'+
+      '<span class="skill-detail">'+gestureLabel(spell)+'</span>'+
+      '<span class="skill-detail">'+(spell.type==='ability'?'':('傷害 '+spellPower(spell).damage+' · '))+spell.description+'</span>';
+    options.set(id,button);
+    grid.append(button);
+    button.onclick=()=>{
+      if (ids.includes(id)) ids=ids.filter(value=>value!==id);
+      else if (ids.length<maxEquipped) ids=[...ids,id];
+      else {status.textContent='已裝備六個技能，請先卸下一個。';return;}
+      try {localStorage.setItem(storageKey,JSON.stringify(ids));}
+      catch {}
+      refresh();
+      onChange();
+    };
+  }
+  document.getElementById('equipment').onclick=()=>{dialog.showModal();onChange();};
+  dialog.addEventListener('close',onChange);
+  refresh();
+  return {get ids(){return ids;},get open(){return dialog.open;}};
+}

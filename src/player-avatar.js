@@ -1,0 +1,120 @@
+import * as T from 'three';
+import {spells,spellPower} from './spells.js';
+
+export function setupAvatar(scene,eyeHeight) {
+  const root=new T.Group();
+  root.name='player-avatar';
+  scene.add(root);
+  const body=new T.Group();
+  root.add(body);
+  function material(color,metalness=0) {
+    return new T.MeshStandardMaterial({color,roughness:.65,metalness,flatShading:true});
+  }
+  const fabric=material(0x372751);
+  const lining=material(0x7759a2);
+  const leather=material(0x201b2b);
+  const brass=material(0xdab77a,.65);
+  const glow=new T.MeshBasicMaterial({color:0xd3a3ff});
+  function part(parent,geometry,mat,x,y,z) {
+    const mesh=new T.Mesh(geometry,mat);
+    mesh.position.set(x,y,z);
+    parent.add(mesh);
+    return mesh;
+  }
+  const boot=new T.BoxGeometry(.22,.29,.33);
+  const leg=new T.CapsuleGeometry(.098,.30,5,7);
+  const arm=new T.CapsuleGeometry(.085,.23,5,7);
+  const hand=new T.IcosahedronGeometry(.105,1);
+  const legs=[];
+  const arms=[];
+  for (const side of [-1,1]) {
+    const hip=new T.Group();
+    hip.position.set(side*.127,.78,0);
+    body.add(hip);
+    part(hip,leg,leather,0,-.27,0);
+    part(hip,boot,leather,0,-.59,-.045);
+    part(hip,new T.CylinderGeometry(.119,.106,.045,8),brass,0,-.46,-.013);
+    legs.push(hip);
+    const shoulder=new T.Group();
+    shoulder.position.set(side*.282,1.34,0);
+    body.add(shoulder);
+    part(shoulder,new T.IcosahedronGeometry(.16,1),lining,0,-.037,0).scale.y=.76;
+    part(shoulder,arm,fabric,0,-.24,0);
+    part(shoulder,new T.CylinderGeometry(.092,.105,.058,8),brass,0,-.36,0);
+    const palm=part(shoulder,hand,leather,0,-.43,0);
+    arms.push({shoulder,palm});
+  }
+  part(body,new T.CylinderGeometry(.28,.22,.58,8),fabric,0,1.10,0).scale.z=.70;
+  part(body,new T.CylinderGeometry(.23,.206,.12,8),leather,0,.87,0).scale.z=.74;
+  part(body,new T.BoxGeometry(.12,.088,.04),brass,0,.88,-.16);
+  part(body,new T.IcosahedronGeometry(.236,2),fabric,0,1.64,0).scale.set(.91,1.16,.98);
+  part(body,new T.IcosahedronGeometry(.162,1),leather,0,1.61,-.124).scale.set(1,1.12,.52);
+  part(body,new T.ConeGeometry(.16,.24,6),lining,0,1.87,.053).rotation.x=-.41;
+  const capeGeometry=new T.BufferGeometry();
+  capeGeometry.setAttribute('position',new T.Float32BufferAttribute([
+    -.26,1.43,.10, .26,1.43,.10, -.31,.37,.29,
+    -.31,.37,.29, .26,1.43,.10, .33,.48,.32,
+    -.31,.37,.29, .33,.48,.32, .04,.23,.36
+  ],3));
+  capeGeometry.computeVertexNormals();
+  const cape=part(body,capeGeometry,lining.clone(),0,0,0);
+  cape.material.side=T.DoubleSide;
+  const emblem=part(body,new T.OctahedronGeometry(.09),glow,0,1.17,.224);
+  emblem.scale.set(.84,1.28,.18);
+  const focus=part(arms[1].shoulder,new T.IcosahedronGeometry(.1,1),glow,0,-.50,-.09);
+  const orbit=new T.Group();
+  arms[1].shoulder.add(orbit);
+  orbit.position.copy(focus.position);
+  const orbitMaterial=new T.MeshBasicMaterial({color:0xd3a3ff,transparent:true,opacity:0,depthWrite:false,
+    blending:T.AdditiveBlending});
+  part(orbit,new T.TorusGeometry(.22,.016,6,24),orbitMaterial,0,0,0);
+  part(orbit,new T.TorusGeometry(.29,.011,5,24),orbitMaterial,0,0,0).rotation.y=1.10;
+
+  let gait=0,castAge=2,tracking=false,sequence=0,gesture='other',charge=0,strength=1;
+  const palmOffset=new T.Vector3(0,0,-.12);
+  const rightPalm=arms[1].palm;
+  return {
+    setVisible(value){root.visible=value;},
+    setPose(pose,points,steps){tracking=Boolean(points);sequence=steps;gesture=pose;},
+    cast(id){
+      castAge=0;
+      const spell=spells[id];
+      strength=spellPower(spell).size;
+      orbitMaterial.color.setHex(spell.color);
+      glow.color.setHex(spell.color);
+    },
+    reset(){
+      gait=0;castAge=2;tracking=false;sequence=0;gesture='other';charge=0;
+      orbitMaterial.color.setHex(0xd3a3ff);
+      glow.color.setHex(0xd3a3ff);
+    },
+    update(player,yaw,speed,dt){
+      const lift=Math.max(0,player.y-eyeHeight);
+      root.position.set(player.x,lift+.045,player.z);
+      root.rotation.y=yaw;
+      castAge+=dt;
+      gait+=dt*speed*2.15;
+      const walk=Math.min(1,speed/3);
+      const beat=Math.sin(gait);
+      body.position.y=Math.abs(beat)*walk*.044;
+      legs[0].rotation.x=beat*walk*.63-lift*.21;
+      legs[1].rotation.x=-beat*walk*.63+lift*.14;
+      arms[0].shoulder.rotation.x=-beat*walk*.46;
+      arms[0].shoulder.rotation.z=-.13;
+      const casting=castAge<.58 ? Math.sin(castAge/.58*Math.PI)**.72 : 0;
+      const poseLift=tracking?(gesture==='fist'?.58:gesture==='pinch'?.87:gesture==='point'?1.4:1.2):0;
+      const reach=Math.max(casting*1.6,poseLift);
+      arms[1].shoulder.rotation.x=.12+beat*walk*.44*(1-Math.min(1,reach))+reach;
+      arms[1].shoulder.rotation.z=.14+reach*.24;
+      cape.rotation.x=walk*(.10+beat*.036)+lift*.13;
+      charge=T.MathUtils.lerp(charge,Math.max(casting,Math.min(.71,sequence*.31+(tracking?.13:0))),Math.min(1,dt*13));
+      focus.visible=charge>.025;
+      focus.scale.setScalar(.4+charge*strength);
+      orbit.visible=focus.visible;
+      orbit.rotation.set(castAge*1.6,gait+.6,castAge*3.7);
+      orbit.scale.setScalar(.48+charge*strength);
+      orbitMaterial.opacity=charge*.79;
+    },
+    castOrigin(){return rightPalm.localToWorld(palmOffset.clone());}
+  };
+}
