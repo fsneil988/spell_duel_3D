@@ -25,7 +25,7 @@ function battle() {
 }
 
 test('every category has its declared spell count and every special spell advances and cleans up',()=>{
-  const counts={element:21,summon:13,poison:10,time:11,space:14,chaos:13,otherworld:15};
+  const counts={element:20,summon:13,poison:10,time:11,space:14,chaos:13,otherworld:16};
   assert.deepEqual(Object.keys(categories).sort(),Object.keys(counts).sort());
   for(const [category,count] of Object.entries(counts)){
     assert.equal(Object.values(spells).filter(spell=>spell.category===category).length,count);
@@ -227,12 +227,12 @@ test('delayed ability impacts retain the spell that caused them',()=>{
 });
 
 
-test('the redistributed spells keep their saved IDs, and the new category spans four inspirations',()=>{
+test('the redistributed spells keep their saved IDs, and the new category spans five inspirations',()=>{
   assert.equal(Object.keys(spells).filter(id=>id.startsWith('sm_')).length,22);
-  assert.equal(spells.sm_helios.category,'element');
+  assert.equal(spells.sm_helios.category,'otherworld');
   assert.equal(spells.sm_still.category,'time');
   const otherworld=Object.values(spells).filter(spell=>spell.category==='otherworld');
-  for(const [inspiration,count] of Object.entries({'咒術迴戰':7,'海賊王':5,'七龍珠超':1,'火影忍者':2})){
+  for(const [inspiration,count] of Object.entries({'咒術迴戰':7,'海賊王':5,'七龍珠超':1,'火影忍者':2,'七大罪':1})){
     assert.equal(otherworld.filter(spell=>spell.inspiration===inspiration).length,count);
   }
 });

@@ -11,7 +11,7 @@ const records=[
   ['still','逆刻懷錶','◷','TPI',0xffd08b,5.3,11,'暫停附近敵人，稍後回到施法時的位置','clock','time',2],
   ['part','斷弦裂空','╱','TPH',0xffdeb6,1.35,6.2,'沿準星方向橫切，命中你與落點之間的敵人','blade','space',2],
   ['anchor','墜石懸潮','◆','TIP',0xffbb87,4.6,9.8,'碎石在空中聚攏，最後集中墜擊','rock','element'],
-  ['helios','晨核投日','◈','THP',0xffb84c,5.0,10.8,'凝出熾核並拋向落點，撞擊後擴散熱浪','sun','element'],
+  ['helios','殘忍的太陽','◈','THP',0xffb84c,5.0,10.8,'熾核在頭頂凝聚蓄力，接著拋向落點並炸開熱浪','sun','otherworld','七大罪'],
   ['umbra','黯界裂潮','◍','TVH',0xec5889,6.7,13,'打開裂口，持續牽引並傷害敵人，閉合時再爆發','rift','chaos'],
   ['court','暮刃法域','✛','TIF',0xda70c0,4.5,11,'展開結界，對範圍內敵人連續落刃','dome','chaos'],
   ['weight','天秤重壓','▼','HFP',0xffa58a,3.6,8.3,'三道重壓依序落下，傷害並短暫定住敵人','weight','space',2],
@@ -24,7 +24,8 @@ const records=[
   ['plunge','霜翼降陸','⬇','THOV',0xa9edff,4.6,11.4,'躍起後向落點俯衝，落地爆出霜環','dive','element'],
   ['fork','裂枝傳雷','⌁','THOP',0x9fbcff,3.7,6.6,'第一道電弧命中落點，並傳向附近敵人','bolt','element']
 ];
-export const smallMagicSpells=Object.fromEntries(records.map(([key,name,icon,combo,color,range,cooldown,description,form,category,powerPinches])=>[
+export const smallMagicSpells=Object.fromEntries(records.map(([key,name,icon,combo,color,range,cooldown,description,form,category,extra])=>[
   'sm_'+key,{name,icon,color,range,cooldown,description,form,category,
-    poses:spellPoses(combo),powerPinches,type:'ability'}
+    ...(typeof extra==='string'?{inspiration:extra}:{}),
+    ...(typeof extra==='number'?{powerPinches:extra}:{}),poses:spellPoses(combo),type:'ability'}
 ]));
