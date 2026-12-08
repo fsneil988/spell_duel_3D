@@ -1,3 +1,4 @@
+import {setupCatalogCombat} from './catalog-combat.js';
 import {extendSpellRange,projectileLifetime} from './spell-range.js';
 import {setupCombatFeedback} from './combat-feedback.js';
 import {castWindup} from './cast-motion.js';
@@ -11,6 +12,7 @@ import {setupAvatar} from './player-avatar.js';
 import {setupChaseCamera} from './chase-camera.js';
 import {groundTarget} from './ground-target.js';
 import {createTerrainMarks} from './terrain-marks.js';
+import {usesOriginalLibraryEffect} from './library-vfx.js';
 import {setupSpellAudio} from './spell-audio.js';
 import {setupAbilities} from './abilities.js';
 import {createTrainingDummy} from './training-dummy.js';
@@ -56,7 +58,8 @@ const loadout=setupLoadout(cameraInput.reset);
 const abilities=setupAbilities({scene,player,foes,hurt,groundHeight:terrain.heightAt,distanceToCover:terrain.distanceToCover,
   onCeremonyImpact:(id,point)=>{
     presentSpell('ceremony-impact-audio',()=>spellAudio.play(id,true));
-    presentSpell('ceremony-impact-mark',()=>terrainMarks.add(id,point,0,terrain.heightAt(point.x,point.z)));
+    if(!usesOriginalLibraryEffect(spells[id]))
+      presentSpell('ceremony-impact-mark',()=>terrainMarks.add(id,point,0,terrain.heightAt(point.x,point.z)));
   },
   heal:amount=>{health=Math.min(100,health+amount);},
   shortenCooldowns:(source,time,amount)=>{
@@ -75,6 +78,10 @@ const abilities=setupAbilities({scene,player,foes,hurt,groundHeight:terrain.heig
     if(hp!==undefined) health=hp;
     chase.follow(player);
   }
+});
+
+const catalog=setupCatalogCombat({scene,terrain,foes,hurt,
+  impact:spell=>presentSpell('catalog-impact-audio',()=>spellAudio.play('vfx_'+spell.number,true))
 });
 
 const enemies=setupEnemies({scene,foes,player,receiveDamage,constrain:abilities.constrain,terrain});
@@ -146,6 +153,7 @@ function reset(session='battle') {
   visuals.clear();
   terrainMarks.clear();
   abilities.clear();
+  catalog.clear();
   avatar.reset();
   for (const effect of effects) disposeEffect(effect);
   shots.length=effects.length=releases.length=0;
@@ -327,16 +335,8 @@ function release(id) {
   avatar.release(id);
   avatar.update(player,camera.rotation.y,0,0);
   feedback.release(spellPower(spell).damage);
-  if(spell.type==='ability'){
-    const target=findTarget();
-    camera.getWorldDirection(look);
-    const center=target?.body.position.clone()??groundTarget(camera.position,look,camera.rotation.y,player,terrain);
-    abilities.cast(id,center,clock,health);
-    return;
-  }
+  target=findTarget();
   if (spell.type==='bolt') {
-    target=findTarget();
-    camera.getWorldDirection(look);
     const position=avatar.castOrigin();
     const aimPoint=target?.body.position ?? camera.position.clone().addScaledVector(look,25);
     look.subVectors(aimPoint,position).normalize();
@@ -348,17 +348,19 @@ function release(id) {
     shots.push({id,visual,spell,velocity,life:projectileLifetime});
     return;
   }
-  let center=player;
-  if (spell.type==='strike') {
-    target=findTarget();
-    camera.getWorldDirection(look);
-    center=target ? target.body.position.clone() : groundTarget(camera.position,look,camera.rotation.y,player,terrain);
+  const center=target?.body.position.clone()??groundTarget(camera.position,look,camera.rotation.y,player,terrain);
+  if(spell.type==='catalog'){
+    presentSpell('catalog-vfx',()=>catalog.cast(spell,avatar.castOrigin(),center,look));
+    return;
+  }
+  if(spell.type==='ability'){
+    abilities.cast(id,center,clock,health);
+    return;
   }
   const floor=terrain.heightAt(center.x,center.z);
   if (id==='meteor') {
     visuals.impact(id,center,spell.range,{floor,onLand:()=>{
       damageArea(center,spell.range,spell);
-      presentSpell('impact-mark',()=>terrainMarks.add(id,center,0,floor));
       presentSpell('impact-audio',()=>spellAudio.play(id,true));
     }});
     return;
@@ -366,12 +368,12 @@ function release(id) {
   if (spell.type==='ward') shield=clock+1.8;
   visuals.impact(id,center,spell.range,{
     floor,
-    follow:spell.type==='ward'?player:null,
-    source:spell.type==='strike'?avatar.castOrigin():null,
+    source:avatar.castOrigin(),
     heading:spell.type==='wave'?camera.getWorldDirection(new T.Vector3()):null
   });
   damageArea(center,spell.range,spell);
-  presentSpell('impact-mark',()=>terrainMarks.add(id,center,0,floor));
+  if(!usesOriginalLibraryEffect(spell))
+    presentSpell('impact-mark',()=>terrainMarks.add(id,center,0,floor));
   presentSpell('impact-audio',()=>spellAudio.play(id,true));
 }
 function readMovement() {
@@ -394,9 +396,11 @@ function update(dt) {
     const [{id}]=releases.splice(i,1);
     release(id);
   }
-  abilities.update(clock,dt,health);
-  dummy?.update(dt);
   target=findTarget();
+  abilities.update(clock,dt,health,target);
+  catalog.update(dt,clock);
+  dummy?.update(dt);
+  if(target&&!foes.includes(target)) target=findTarget();
   el('aim').classList.toggle('target',Boolean(target));
   enemies.update(clock,dt,target);
   for (let i=shots.length-1;i>=0;i--) {
@@ -429,11 +433,18 @@ function update(dt) {
       hurt(hit,spellPower(spell).damage,spell);
       if (spell.blast) damageArea(position,spell.blast,spell,hit);
     }
-    presentSpell('projectile-cleanup',()=>shot.visual.remove());
-    presentSpell('impact-effect',()=>visuals.impact(id,position,spell.blast,{heading:velocity,floor:terrain.heightAt(position.x,position.z)}));
+    const playedImpact=shot.visual.hit&&!shot.visualFailed&&presentSpell('impact-effect',()=>{
+      shot.visual.hit(projectileLifetime-shot.life,heading.clone().negate(),terrain.heightAt(position.x,position.z));
+      return true;
+    });
+    if(!playedImpact){
+      presentSpell('projectile-cleanup',()=>shot.visual.remove());
+      presentSpell('impact-effect',()=>visuals.impact(id,position,spell.blast,{heading:velocity,floor:terrain.heightAt(position.x,position.z)}));
+    }
     if(blocked) feedback.hit(position,6,spell,false);
     if (hit) {
-      presentSpell('impact-mark',()=>terrainMarks.add(id,position,-Math.atan2(velocity.z,velocity.x),terrain.heightAt(position.x,position.z)));
+      if(!usesOriginalLibraryEffect(spell))
+        presentSpell('impact-mark',()=>terrainMarks.add(id,position,-Math.atan2(velocity.z,velocity.x),terrain.heightAt(position.x,position.z)));
       presentSpell('impact-audio',()=>spellAudio.play(id,true));
     }
   }
@@ -633,7 +644,7 @@ function animate(now) {
   const motionDt=active?feedback.step(dt,gentle):dt;
   const steps=Math.ceil(motionDt/.035);
   for(let step=0;step<steps && mode==='play';step++) update(motionDt/steps);
-  if (mode==='win') {visuals.update(dt);terrainMarks.update(dt);enemies.updateEffects(dt);}
+  if (mode==='win') {catalog.update(dt,clock);visuals.update(dt);terrainMarks.update(dt);enemies.updateEffects(dt);}
   if (noticeUntil && now>=noticeUntil) {el('notice').textContent='';noticeUntil=0;}
   if (!graphicsLost && (mode!=='paused' || lastDrawnMode!==mode)) {
     drawing=true;
@@ -649,7 +660,7 @@ function animate(now) {
     ceremonyOverlay.style.opacity=String(castLight?Math.min(.84,castLight.shadow*.68+castLight.flash*.23):0);
     if(castLight) ceremonyOverlay.style.setProperty('--ceremony-tint','#'+castLight.color.toString(16).padStart(6,'0'));
     arena.setStorm(mode==='menu'||reducedEffects?0:visuals.stormIntensity*(gentle?.35:1),castLight);
-    arena.draw(now,renderCue);
+    arena.draw(now,renderCue,catalog.render);
     drawing=false;
     if (failedDraws) {
       failedDraws=0;

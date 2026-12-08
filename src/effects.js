@@ -1,3 +1,5 @@
+import {makeRockBurst,makeStoneShot} from './spell-objects.js';
+import {attachLibraryEffect,disposeLibraryEffect,usesOriginalLibraryEffect} from './library-vfx.js';
 import {chaosImpact} from './chaos-effects.js';
 import {stageSpell} from './spell-scenes.js';
 import {stageFinish,finishProjectile} from './spell-finish.js';
@@ -282,25 +284,43 @@ export function setupEffects(scene,light) {
       onLand?.();
     }
     try {
+      if(usesOriginalLibraryEffect(spell)){
+        if(spell.type!=='bolt') group.position.y=floor+.095;
+        const landingDelay=id==='meteor'?1:0;
+        const library=attachLibraryEffect(group,id,spell,{heading,impact:true});
+        scene.add(group);
+        const rocks=id==='stone'?makeRockBurst(group,range??2.7,{count:18}):null;
+        active.push({group,age:0,id,follow,library,landingDelay,finishLanding,rocks});
+        return;
+      }
       const power=spellPower(spell);
       const spec={...spell,...power,range,onLand:finishLanding};
       const chaos=spell.category==='chaos';
       const {duration,animate}=chaos?chaosImpact(group,id,spec):impacts[id](group,spec);
-      const animateScene=chaos?null:stageSpell(group,id,{...spell,range:range??2.8,heading,source:source?.clone().sub(group.position)});
+      const libraryGroup=new T.Group();
+      libraryGroup.position.y=spell.type==='bolt'?0:floor+.095-group.position.y;
+      group.add(libraryGroup);
+      const library=attachLibraryEffect(libraryGroup,id,spell,{duration,heading,impact:true});
+      const animateScene=chaos||library?null:stageSpell(group,id,{...spell,range:range??2.8,heading,source:source?.clone().sub(group.position)});
       const materials=[];
       let animateFinish;
       if (!chaos) {
-        group.traverse(object=>{if(object.material) materials.push([object.material,object.material.opacity]);});
-        const finish=new T.Group();
-        finish.position.y=floor+.085-group.position.y;
-        group.add(finish);
-        animateFinish=stageFinish(finish,id,spell.color,range??2.3,duration,{heading});
+        for(const child of group.children){
+          if(child===libraryGroup) continue;
+          child.traverse(object=>{if(object.material) materials.push([object.material,object.material.opacity]);});
+        }
+        if(!library){
+          const finish=new T.Group();
+          finish.position.y=floor+.085-group.position.y;
+          group.add(finish);
+          animateFinish=stageFinish(finish,id,spell.color,range??2.3,duration,{heading});
+        }
       }
       animate(0);
       animateScene?.(0);
       animateFinish?.(0);
       scene.add(group);
-      active.push({group,age:0,duration,animate,animateScene,animateFinish,materials,follow,id,finishLanding});
+      active.push({group,age:0,duration,animate,animateScene,animateFinish,library,materials,follow,id,finishLanding});
     } catch (error) {
       console.warn('Spell effect creation failed:',id,error);
       remove(group);
@@ -311,6 +331,27 @@ export function setupEffects(scene,light) {
     const group=new T.Group();
     group.userData.transientSpell=true;
     group.quaternion.setFromUnitVectors(forward,velocity.clone().normalize());
+    if(usesOriginalLibraryEffect(spells[id])){
+      const library=attachLibraryEffect(group,id,spells[id],{projectile:true});
+      const stone=id==='stone'?makeStoneShot(group):null;
+      const animate=age=>{stone?.(age);library(age);};
+      scene.add(group);
+      return {group,animate,hit(age,normal,floor){
+        animate(age);
+        library.hit(group.position,normal);
+        let rocks=null;
+        if(stone){
+          group.getObjectByName('stone-projectile').visible=false;
+          const impact=new T.Group();
+          group.add(impact);
+          group.updateMatrixWorld(true);
+          impact.position.copy(group.worldToLocal(new T.Vector3(group.position.x,floor+.06,group.position.z)));
+          impact.quaternion.copy(group.quaternion).invert();
+          rocks=makeRockBurst(impact,spells[id].blast,{count:18});
+        }
+        active.push({group,age,id,library,landingDelay:0,rockStart:age,rocks,finishLanding(){}});
+      },remove(){remove(group);}};
+    }
     let animate;
     if (id==='fire') {
       mesh(group,new T.IcosahedronGeometry(.26,1),0xffb73a);
@@ -331,11 +372,13 @@ export function setupEffects(scene,light) {
       animate=t=>{boulder.rotation.set(t*6,t*10,0);grain.rotation.copy(boulder.rotation);};
     }
     scene.add(group);
-    const trail=finishProjectile(group,id);
+    const trail=attachLibraryEffect(group,id,spells[id],{projectile:true})??finishProjectile(group,id);
     trail(0);
     return {group,animate(seconds){animate(seconds);trail(seconds);},remove(){remove(group);}};
   }
   function remove(group) {
+    for(const child of [...group.children]) disposeLibraryEffect(child);
+    disposeLibraryEffect(group);
     scene.remove(group);
     dispose(group);
   }
@@ -350,13 +393,33 @@ export function setupEffects(scene,light) {
     for (let i=active.length-1;i>=0;i--) {
       const effect=active[i];
       effect.age+=dt;
-      const t=Math.min(1,effect.age/effect.duration);
       if (effect.follow) effect.group.position.copy(effect.follow);
+      if(effect.landingDelay!==undefined){
+
+        let finished;
+        try {
+          if(effect.age>=effect.landingDelay) effect.finishLanding();
+          effect.library(effect.age);
+          const rockAge=effect.age-(effect.rockStart??0);
+          effect.rocks?.draw(rockAge);
+          finished=effect.library.finished()&&(!effect.rocks||rockAge>=effect.rocks.lifetime);
+        } catch (error) {
+          console.warn('Spell effect interrupted:',effect.id,error);
+          finished=true;
+        }
+        if(finished){
+          remove(effect.group);
+          active.splice(i,1);
+        }
+        continue;
+      }
+      const t=Math.min(1,effect.age/effect.duration);
       if (effect.id==='storm') stormIntensity=Math.max(stormIntensity,Math.sin(t*Math.PI)**.7);
       try {
         effect.animate(t);
         effect.animateFinish?.(t);
         effect.animateScene?.(t);
+        if(effect.id!=='meteor'||t>=.27) effect.library?.(effect.age-(effect.id==='meteor'?.27*effect.duration:0));
       } catch (error) {
         console.warn('Spell effect interrupted:',effect.id,error);
         remove(effect.group);

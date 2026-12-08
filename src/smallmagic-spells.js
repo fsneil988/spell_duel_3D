@@ -2,9 +2,9 @@ import {spellPoses} from './spell-poses.js';
 // Original arena spells inspired by the public Small Magic spell catalog.
 const records=[
   ['cinder','炭星飛焰','✸','TOI',0xff7a38,2.8,4.2,'射出熾熱炭星，命中後留下灼燒區','ember','element'],
-  ['rime','霧凜吐息','❄','TOH',0x8ae8ff,5.2,5.6,'向前吐出三道冷霧，連續傷害並減速','frost','element'],
+  ['rime','霧凜吐息','❄','TOH',0x8ae8ff,5.2,5.6,'在目標周圍冒出三波寒霧，連續傷害並減速','frost','element'],
   ['gale','折羽勁風','➳','TVF',0xb8ffda,8,4.9,'打出扇形急流，將前方敵人推離','wind','element'],
-  ['bloom','春脈復甦','❀','TVO',0x8df38e,3.3,9,'在落點種下花陣，站在範圍內會逐步回血','bloom','summon'],
+  ['bloom','春脈復甦','❀','TVO',0x8df38e,3.3,9,'在腳下種出花陣，站在範圍內會逐步回血','bloom','summon'],
   ['detonate','三印焚城','☀','TVI',0xffab50,4.5,8,'三重符印逐次點燃，蓄勢後炸開','seal','element'],
   ['infall','沉曜渦心','◉','TPO',0xac83ff,4.8,9,'先吸引敵人，再將敵人向外震開','well','space'],
   ['twister','逐風漩柱','↻','TPV',0x90eccb,2.5,8.3,'旋風向落點移動，捲傷沿途敵人','funnel','element',3],

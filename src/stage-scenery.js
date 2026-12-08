@@ -1,3 +1,4 @@
+import {buildBackdropRelief,buildStageRelief} from './model-details.js';
 import * as T from 'three';
 
 const themes=[
@@ -264,6 +265,7 @@ export function createStageScenery(index,terrain,cameraObstacles){
         }
       }
     }
+    buildStageRelief(group,w,d,h,theme.kind,trim,dark);
     const box=new T.Box3(new T.Vector3(x-w/2,0,z-d/2),new T.Vector3(x+w/2,h,z+d/2));
     terrain.add(box,walkable);
     cameraObstacles.push(box);
@@ -332,6 +334,7 @@ export function createStageScenery(index,terrain,cameraObstacles){
       }
     }
   }
+  buildBackdropRelief(scenery,theme.kind,{trim,dark,light});
   for(let i=0;i<22;i++){
     const a=i/22*Math.PI*2;
     const x=Math.sin(a)*22.4,z=Math.cos(a)*22.4;

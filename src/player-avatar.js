@@ -1,3 +1,4 @@
+import {decorateAvatar} from './model-details.js';
 import {excalibur,excaliburPose} from './excalibur.js';
 import {kamehameha} from './kamehameha.js';
 import {vfxTexture} from './vfx-textures.js';
@@ -65,6 +66,7 @@ export function setupAvatar(scene,eyeHeight) {
   cape.material.side=T.DoubleSide;
   const emblem=part(body,new T.OctahedronGeometry(.09),glow,0,1.17,.224);
   emblem.scale.set(.84,1.28,.18);
+  decorateAvatar(body,arms.map(arm=>arm.shoulder),{fabric,lining,leather,brass,glow});
   const focus=part(arms[1].shoulder,new T.IcosahedronGeometry(.1,1),glow,0,-.50,-.09);
   const orbit=new T.Group();
   arms[1].shoulder.add(orbit);

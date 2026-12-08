@@ -185,10 +185,10 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
       const {beats,end}=ritualTiming.compass;
       const countered=new WeakMap(),lastHit=new WeakMap();
       let practiceBeat=0;
-      const sensor=field(origin,time,end,now=>{
+      const sensor=field(center,time,end,now=>{
         const practice=now>=time+(beats[practiceBeat]??Infinity);
         if(practice) practiceBeat++;
-        for(const foe of nearby(player,range)){
+        for(const foe of nearby(center,range)){
           if(foe.immovable&&practice){
             lastHit.set(foe,now-time);
             damage(foe,.42);
@@ -197,16 +197,15 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
           countered.set(foe,foe.plan);
           lastHit.set(foe,now-time);
           impact(foe.body.position);
-          move(foe,player,.84);
+          move(foe,center,.84);
           damage(foe,.78);
         }
         sensor.next=now+.045;
       });
       sensor.next=time+.43;
       sensor.move=()=>{
-        sensor.group.position.set(player.x,api.floor(player.x,player.z)+.075,player.z);
-        sensor.group.userData.compassTargets=nearby(player,range).map(foe=>({
-          x:foe.body.position.x-player.x,z:foe.body.position.z-player.z,hit:lastHit.get(foe)??-5
+        sensor.group.userData.compassTargets=nearby(center,range).map(foe=>({
+          x:foe.body.position.x-center.x,z:foe.body.position.z-center.z,hit:lastHit.get(foe)??-5
         })).slice(0,8);
       };
       break;
@@ -397,9 +396,9 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
     }
     case 'infinity': {
       const {open,close,end,beats}=domainTiming;
-      const domain=schedule(origin,end,stages(beats,(now,index)=>{
-        if(index===beats.length-1) impact(origin);
-        hit(origin,range,index===beats.length-1?.62:.17,foe=>{
+      const domain=schedule(center,end,stages(beats,(now,index)=>{
+        if(index===beats.length-1) impact(center);
+        hit(center,range,index===beats.length-1?.62:.17,foe=>{
           if(index===beats.length-1) slow(foe,now+.55);
         });
       }));
@@ -407,7 +406,7 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
       domain.move=now=>{
         const elapsed=now-time;
         if(elapsed<open||elapsed>=close) return;
-        for(const foe of nearby(origin,range)) freeze(foe,now+.13);
+        for(const foe of nearby(center,range)) freeze(foe,now+.13);
       };
       break;
     }
@@ -509,23 +508,24 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
       area(1.75,clocks.map((at,i)=>burst(at,i?.12:.83)));
       break;
     case 'frost':
+      area(1.26,stages(clocks,now=>hit(center,range,.36,foe=>slow(foe,now+1.5))));
+      break;
     case 'wind': {
-      const gust=now=>{
+      const gust=()=>{
         for(const foe of nearby(origin,range)){
           const vector=foe.body.position.clone().sub(origin).setY(0);
           if(vector.lengthSq()>.01&&direction.dot(vector.normalize())<.57) continue;
-          if(form==='wind') move(foe,origin,2.35);
-          else slow(foe,now+1.5);
-          damage(foe,form==='wind'?.79:.36);
+          move(foe,origin,2.35);
+          damage(foe,.79);
         }
       };
       // A cone can damage only what it reaches from the caster.
-      schedule(origin,form==='wind'?.85:1.26,stages(clocks,gust)).group.rotation.y=Math.atan2(direction.x,direction.z);
+      schedule(origin,.85,stages(clocks,gust)).group.rotation.y=Math.atan2(direction.x,direction.z);
       break;
     }
     case 'bloom':
-      area(3.2,stages(clocks,()=>{
-        if(Math.hypot(player.x-center.x,player.z-center.z)<=range) heal(5);
+      schedule(origin,3.2,stages(clocks,()=>{
+        if(Math.hypot(player.x-origin.x,player.z-origin.z)<=range) heal(5);
       }));
       break;
     case 'seal':
@@ -555,8 +555,8 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
       break;
     }
     case 'clock':
-      schedule(origin,2.03,stages(clocks,(now,index)=>{
-        if(index===0) for(const foe of nearby(origin,range)) freeze(foe,now+1.54);
+      schedule(center,2.03,stages(clocks,(now,index)=>{
+        if(index===0) for(const foe of nearby(center,range)) freeze(foe,now+1.54);
         else teleport(origin);
       }));
       break;
@@ -598,10 +598,7 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
       area(2.23,[burst(clocks[0],1.55,foe=>move(foe,center,1.9))]);
       break;
     case 'ward': {
-      const ward=circle(origin,2.02);
-      ward.move=()=>{
-        ward.group.position.set(player.x,api.floor(player.x,player.z)+.09,player.z);
-      };
+      circle(center,2.02);
       guard(time+clocks[1]);
       break;
     }
@@ -609,9 +606,17 @@ export function castSmallMagic(spell,aim,time,player,power,api) {
     case 'dart': {
       const max=form==='stars'?3:1;
       area(1.68,stages(clocks,now=>{
-        for(const foe of nearest(center,range).slice(0,max)){
+        const targets=nearest(center,range).slice(0,max);
+        if(form==='stars'){
+          const launcher=origin.clone().add(new Vector3(0,.5,0));
+          if(!targets.length) trail(launcher,center.clone().add(new Vector3(0,.65,0)),now,.28);
+          for(const foe of targets){
+            targetAt(launcher,foe,now);
+            damage(foe,.28);
+          }
+        }else for(const foe of targets){
           targetAt(origin,foe,now);
-          damage(foe,form==='stars'?.28:.42);
+          damage(foe,.42);
         }
       }));
       break;

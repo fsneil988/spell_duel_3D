@@ -62,6 +62,7 @@ test('loaded equipment removes duplicates and unknown skills and respects the li
   const ids=Object.keys(spells);
   assert.deepEqual(normalizeLoadout(['unknown',ids[0],...ids]),ids.slice(0,6));
   assert.deepEqual(normalizeLoadout([]),[]);
+  assert.deepEqual(normalizeLoadout(['vfx_86','vfx_91']),['vfx_91']);
 });
 
 function hand({extended=0,thumb=false}={}){

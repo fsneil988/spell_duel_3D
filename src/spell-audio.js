@@ -39,7 +39,8 @@ const categorySounds={
   time:['sine',520,880,.46,700,260],
   space:['sine',260,130,.36,140,48],
   otherworld:['triangle',560,152,.53,296,43],
-  chaos:['triangle',690,164,.4,280,53]
+  chaos:['triangle',690,164,.4,280,53],
+  catalog:['triangle',515,164,.45,224,48]
 };
 
 export function setupSpellAudio() {

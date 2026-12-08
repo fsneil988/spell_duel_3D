@@ -1,3 +1,4 @@
+import {decorateEnemy} from './model-details.js';
 import {setupWhiteFlash} from './combat-feedback.js';
 import * as T from 'three';
 import {vfxTexture} from './vfx-textures.js';
@@ -235,6 +236,7 @@ export function createEnemyModel(id,type){
   const rig=new T.Group();
   root.add(rig);
   const draw=models[id](rig,materials);
+  decorateEnemy(rig,id,materials);
   const flash=setupWhiteFlash(Object.values(materials));
   function impact(power){
     flash(Math.min(1,power*1.18));

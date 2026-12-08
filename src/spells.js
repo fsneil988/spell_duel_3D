@@ -1,9 +1,10 @@
 import {extendSpellRange} from './spell-range.js';
 import {spellPoses} from './spell-poses.js';
 import {otherworldSpells} from './otherworld-spells.js';
+import {catalogSpells} from './catalog-spells.js';
 import {smallMagicSpells} from './smallmagic-spells.js';
 
-export const categories={element:'元素類',summon:'召喚類',poison:'中毒類',time:'時間類',space:'空間類',chaos:'混沌類',otherworld:'異界類'};
+export const categories={element:'元素類',summon:'召喚類',poison:'中毒類',time:'時間類',space:'空間類',chaos:'混沌類',otherworld:'異界類',catalog:'00GameDevs 類'};
 
 function expanded(category,color,rows) {
   return Object.fromEntries(rows.map(([id,name,icon,combo,description,duration,range,cooldown])=>[
@@ -25,7 +26,7 @@ const chaosSpells = [
 ];
 
 export const spells = {
-  shield:{category:'space',name:'護盾',icon:'◇',color:0xd8a5ff,poses:['peace'],type:'ward',range:2.6,cooldown:5,description:'震開貼身守衛，短暫格擋攻擊'},
+  shield:{category:'space',name:'護盾',icon:'◇',color:0xd8a5ff,poses:['peace'],type:'ward',range:2.6,cooldown:5,description:'在瞄準處震開守衛，並短暫格擋攻擊'},
   fire:{category:'element',name:'火球',icon:'✷',color:0xffad6b,poses:['fist','open'],type:'bolt',cooldown:1.5,description:'朝準星射出火球'},
   ice:{category:'element',name:'冰霜震波',icon:'❄',color:0x84e1ff,poses:['pinch','fist','open'],type:'wave',range:6.4,slow:2.7,cooldown:4,description:'傷害並減速附近守衛'},
   gust:{category:'element',name:'風刃',icon:'➳',color:0xb7ffd8,poses:['open','fist'],type:'bolt',speed:32,cooldown:1.3,description:'射出快速飛行的風刃'},
@@ -81,10 +82,11 @@ export const spells = {
   ])),
   ...smallMagicSpells,
   ...otherworldSpells,
+  ...catalogSpells,
   ...expanded('space',0xc89dff,[
     ['blink','相位閃現','↗','PIF','朝瞄準方向短距離瞬移',0,2.1,5],
     ['gravity','重力井','◉','PIO','在落點拉攏附近守衛並逐步造成傷害',3,5.2,9],
-    ['repulse','斥力波','✷','PIV','以自己為中心震退並傷害守衛',0,5.3,6],
+    ['repulse','斥力波','✷','PIV','在瞄準處震退並傷害守衛',0,5.3,6],
     ['gate','折返之門','◍','PIP','瞬移並留下錨點，三秒後折返',3,1.7,11],
     ['swap','星位互換','⇄','IPIF','與落點附近最近的守衛互換位置',1.1,3.2,9],
     ['mirror','雙鏡斷層','⋈','IPIO','展開兩道鏡門，切割兩門之間的守衛',1.2,2.0,8],

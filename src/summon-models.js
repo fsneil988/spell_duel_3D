@@ -1,3 +1,4 @@
+import {decorateSummon} from './model-details.js';
 import * as T from 'three';
 
 const PI=Math.PI;
@@ -333,5 +334,7 @@ const models={
 };
 
 export function createSummonModel(id) {
-  return models[id]();
+  const model=models[id]();
+  decorateSummon(model.root,id);
+  return model;
 }
