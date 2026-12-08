@@ -19,7 +19,7 @@ from presentation import (AvatarMotion, bolt_pose, cast_pose, cast_windup,
 from spell_data import spell_catalog, spell_power
 from standard_combat import AbilitiesState, cast_standard, damage_area, poison_record, update_poison
 from summon_combat import constrain_to_circle, push_from, summon_catalog, summon_motion, summon_pulse
-from survival import CHUNK_SIZE, endless_landforms, experience_motion, experience_reward, survival_spawn_point
+from survival import CHUNK_SIZE, endless_landforms, experience_motion, experience_reward
 
 
 def encounter_catalog():

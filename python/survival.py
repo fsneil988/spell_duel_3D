@@ -6,7 +6,7 @@ from random import Random
 
 from encounters import DIFFICULTIES
 
-PICKUP_RADIUS = 26
+PICKUP_RADIUS = 13
 CHUNK_SIZE = 32
 BOSS_INTERVAL = 300
 REWARDS = {'blade': 9, 'shooter': 13, 'brute': 21, 'oracle': 25, 'warden': 90}
@@ -91,18 +91,6 @@ class Survival:
 
 def experience_reward(kind, strength, difficulty='normal'):
     return round(REWARDS[kind] * strength * DIFFICULTIES[difficulty]['hp'])
-
-
-def survival_spawn_point(x, z, terrain):
-    if terrain.free_at(x, z, terrain.height_at(x, z), .75, 0):
-        return x, z
-    for distance in (2, 4, 6):
-        for step in range(8):
-            angle = step * tau / 8
-            px, pz = x + cos(angle) * distance, z + sin(angle) * distance
-            if terrain.free_at(px, pz, terrain.height_at(px, pz), .75, 0):
-                return px, pz
-    return x, z
 
 
 def experience_motion(point, player, speed, dt):

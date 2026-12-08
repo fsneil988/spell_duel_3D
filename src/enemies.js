@@ -144,9 +144,12 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
 
   function spawn(id,x,z,stage,index,difficulty='normal',strength=1,boss=false){
     const type=enemyTypes[id];
+    const point=physics.spawn_position(x,z,.58*type.scale,radius-1);
+    if(!point) return null;
+    const [spawnX,ground,spawnZ]=pythonTuple(point);
     const model=createEnemyModel(id,type);
     const body=model.root;
-    body.position.set(x,type.height+(terrain?.heightAt(x,z)??0),z);
+    body.position.set(spawnX,type.height+ground,spawnZ);
     scene.add(body);
     const [hp,attack,side]=pythonTuple(python.spawn_stats(id,stage,index,difficulty,strength));
     const attackStrength=strength*(1+stage*.037);

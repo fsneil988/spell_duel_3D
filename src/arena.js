@@ -126,7 +126,9 @@ export function makeArena(container) {
     shard.scale.set(.24,.88,.23);
     shard.rotation.z=.45;
   }
-  cameraObstacles.push(new T.Box3().setFromObject(arch));
+  const portalBounds=new T.Box3().setFromObject(arch);
+  cameraObstacles.push(portalBounds);
+  terrain.add(portalBounds);
   const stars = new Float32Array(360*3);
   for (let i=0;i<stars.length;i+=3) {
     stars[i]=(rand()-.5)*140;
@@ -154,6 +156,7 @@ export function makeArena(container) {
     if(index===null){
       scenery=null;
       cameraObstacles.push(...trainingObstacles);
+      terrain.add(portalBounds);
       sky.copy(defaults.sky);
       fog.copy(defaults.fog);
       moon.color.copy(defaults.sun);

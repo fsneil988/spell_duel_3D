@@ -51,6 +51,28 @@ class GameStateTests(unittest.TestCase):
 
 
 class PhysicsAndEnemyTests(unittest.TestCase):
+    def test_player_lands_on_solid_cover_after_jump(self):
+        terrain = Terrain()
+        terrain.add(Point(min=vector(-1, 0, -1), max=vector(1, 2, 1)), False)
+        player = vector(0, 3.95)
+        movement = PlayerMovement(1.65, 29)
+        movement.vertical_speed = -8
+        movement.update(player, terrain, .08, .08, vector(), 0)
+        self.assertAlmostEqual(player.y, 3.65)
+        self.assertEqual(movement.vertical_speed, 0)
+        movement.update(player, terrain, .13, .05, vector(1), 5.8)
+        self.assertGreater(player.x, 0)
+        player.x, player.y = 0, 1.9
+        movement.update(player, terrain, .15, .02, vector(), 0)
+        self.assertTrue(terrain.free_at(player.x, player.z, player.y - 1.65, .30, 0))
+
+    def test_spawn_redirects_out_of_cover_and_rejects_sealed_arena(self):
+        terrain = Terrain()
+        terrain.add(Point(min=vector(-9, 0, -9), max=vector(9, 4, 9)), False)
+        x, y, z = terrain.spawn_position(0, 0, .8, 29)
+        self.assertTrue(terrain.free_at(x, z, y, .8, 0))
+        self.assertIsNone(terrain.spawn_position(0, 0, .8, 5))
+
     def test_player_jumps_dodges_and_cannot_teleport_inside_cover(self):
         terrain = Terrain()
         terrain.add(Point(min=vector(2, 0, -1), max=vector(3, 4, 1)), False)

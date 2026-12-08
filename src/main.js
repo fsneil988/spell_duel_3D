@@ -475,9 +475,8 @@ function spawnSurvivalEnemies(){
   const roster=game.next_spawns(foes.length,player.x,player.z);
   if(!roster) return;
   for(const [index,[id,x,z,strength,boss]] of JSON.parse(roster).entries()){
-    const [spawnX,spawnZ]=pythonTuple(python.survival_spawn_point(x,z,terrain.logic));
-    enemies.spawn(id,spawnX,spawnZ,0,index,game.difficulty,strength,boss);
-    if(boss) notify('首領現身 · 裂隙領主');
+    const foe=enemies.spawn(id,x,z,0,index,game.difficulty,strength,boss);
+    if(foe&&boss) notify('首領現身 · 裂隙領主');
   }
   survivalHudAt=0;
 }

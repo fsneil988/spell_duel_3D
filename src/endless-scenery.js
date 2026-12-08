@@ -28,7 +28,9 @@ function createLandforms(root,terrain,cameraObstacles){
     const boxes=[];
     for(const [kind,x,z,w,d,h] of JSON.parse(python.endless_landforms(seed,column,row))){
       const walkable=kind==='terrace';
-      const box=new T.Box3(new T.Vector3(x-w/2,0,z-d/2),new T.Vector3(x+w/2,h,z+d/2));
+      const padding=walkable?0:.10;
+      const box=new T.Box3(new T.Vector3(x-w/2-padding,0,z-d/2-padding),
+        new T.Vector3(x+w/2+padding,h,z+d/2+padding));
       terrain.add(box,walkable);
       cameraObstacles.push(box);
       boxes.push([box,walkable]);
@@ -44,7 +46,7 @@ function createLandforms(root,terrain,cameraObstacles){
           place(group,shard,light,w*.13,h*.30,d*.12,x+sign*w*.32,h*.73,z+d*.51);
         }
       }else{
-        place(group,stone,dark,w*.91,h*.86,d*.87,x,h*.41,z).rotation.y=.22;
+        place(group,stone,dark,w*.73,h*.86,d*.73,x,h*.41,z).rotation.y=.22;
         place(group,shard,trim,w*.62,h*.62,d*.62,x-w*.12,h*.65,z).rotation.z=.28;
         place(group,shard,light,w*.25,h*.47,d*.28,x+w*.18,h*.74,z+d*.14).rotation.z=-.28;
       }

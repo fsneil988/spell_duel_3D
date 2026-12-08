@@ -267,7 +267,7 @@ export function createStageScenery(index,terrain,cameraObstacles,edge){
   }
 
   const scenery=new T.Group();
-  scenery.position.set(0,0,-20.6);
+  scenery.position.set(0,0,-edge-1.6);
   root.add(scenery);
   if(theme.kind==='forge'){
     for(let i=-3;i<=3;i++){

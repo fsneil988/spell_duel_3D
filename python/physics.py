@@ -1,6 +1,6 @@
 """Arena collision and player movement. Positions at the bridge expose x, y and z."""
 
-from math import ceil, cos, hypot, inf, isfinite, sin, sqrt
+from math import ceil, cos, hypot, inf, isfinite, sin, sqrt, tau
 
 
 def xyz(point):
@@ -35,10 +35,10 @@ class Terrain:
             default=0,
         )
 
-    def supports_at(self, x, z, feet, radius):
+    def supports_at(self, x, z, feet, radius, include_cover=False):
         return max(
             (hi[1] for lo, hi, walkable in self.obstacles
-             if walkable and hi[1] <= feet and
+             if (walkable or include_cover) and hi[1] <= feet and
              lo[0] - radius < x < hi[0] + radius and lo[2] - radius < z < hi[2] + radius),
             default=0,
         )
@@ -57,6 +57,36 @@ class Terrain:
     def can_occupy(self, point, feet, radius, step):
         return self.free_at(point.x, point.z, feet, radius, step)
 
+    def spawn_position(self, x, z, radius, arena_radius=inf, fixed_feet=None):
+        def check(px, pz):
+            if hypot(px, pz) > arena_radius - radius:
+                return None
+            floor = self.height_at(px, pz) if fixed_feet is None else fixed_feet
+            if self.free_at(px, pz, floor, radius, 0):
+                return px, floor, pz
+            return None
+
+        origin = check(x, z)
+        if origin is not None:
+            return origin
+        clearance = radius + .025
+        edges = []
+        for lo, hi, _ in self.obstacles:
+            if lo[0] - radius < x < hi[0] + radius and lo[2] - radius < z < hi[2] + radius:
+                edges.extend(((lo[0] - clearance, z), (hi[0] + clearance, z),
+                              (x, lo[2] - clearance), (x, hi[2] + clearance)))
+        for px, pz in sorted(edges, key=lambda point: hypot(point[0] - x, point[1] - z)):
+            safe = check(px, pz)
+            if safe is not None:
+                return safe
+        for distance in (.75, 1.5, 3, 5, 8, 12, 18, 27, 40):
+            for step in range(16):
+                angle = step * tau / 16
+                safe = check(x + cos(angle) * distance, z + sin(angle) * distance)
+                if safe is not None:
+                    return safe
+        return None
+
     def move_xz(self, point, dx, dz, feet, radius, step=.24):
         count = max(1, ceil(hypot(dx, dz) / .25))
         dx, dz = dx / count, dz / count
@@ -64,10 +94,12 @@ class Terrain:
         for _ in range(count):
             if self.free_at(x + dx, z, feet, radius, step):
                 x += dx
+                feet = max(feet, self.supports_at(x, z, feet + step, radius))
             if self.free_at(x, z + dz, feet, radius, step):
                 z += dz
             feet = max(feet, self.supports_at(x, z, feet + step, radius))
         point.x, point.z = x, z
+        return feet
 
     def move(self, point, offset, feet, radius, step=.24):
         self.move_xz(point, offset.x, offset.z, feet, radius, step)
@@ -157,7 +189,7 @@ class PlayerMovement:
     def on_teleport(self, player, terrain):
         self.vertical_speed = 0
         feet = player.y - self.eye_height
-        floor = terrain.supports(player, feet + .05, self.body_radius)
+        floor = terrain.supports_at(player.x, player.z, feet + .05, self.body_radius, True)
         if feet <= floor + .05:
             self.jumps = 0
 
@@ -201,9 +233,15 @@ class PlayerMovement:
         walk = speed * (dt - dash_time)
         dash = self.dodge_speed * dash_time
         feet = player.y - self.eye_height
-        terrain.move_xz(player, self.dash_x * dash + movement.x * walk,
-                        self.dash_z * dash + movement.z * walk, feet, self.body_radius)
-        floor = terrain.supports(player, feet + .24, self.body_radius)
+        if not terrain.free_at(player.x, player.z, feet, self.body_radius, .24):
+            safe = terrain.spawn_position(player.x, player.z, self.body_radius, self.radius, feet)
+            if safe is not None:
+                player.x, _, player.z = safe
+        stepped_feet = terrain.move_xz(player, self.dash_x * dash + movement.x * walk,
+                                       self.dash_z * dash + movement.z * walk, feet, self.body_radius)
+        x, z = player.x, player.z
+        floor = max(terrain.supports_at(x, z, stepped_feet, self.body_radius),
+                    terrain.supports_at(x, z, feet + .015, self.body_radius, True))
         grounded = floor + self.eye_height
         height = player.y
         if self.vertical_speed or height > grounded + .001:

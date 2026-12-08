@@ -85,10 +85,10 @@ class SurvivalTests(unittest.TestCase):
         self.assertEqual(game.damage_multiplier(), 1)
 
     def test_gems_home_only_after_entering_magnet_radius(self):
-        gem = SimpleNamespace(x=26.1, y=.3, z=0)
+        gem = SimpleNamespace(x=13.1, y=.3, z=0)
         player = SimpleNamespace(x=0, y=1.65, z=0)
         self.assertEqual(experience_motion(gem, player, 0, .1), (0, False))
-        gem.x = 25.9
+        gem.x = 12.9
         speed, collected = experience_motion(gem, player, 0, .1)
         self.assertGreater(speed, 0)
         self.assertFalse(collected)

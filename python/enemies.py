@@ -67,14 +67,20 @@ def choose_attack(enemy_id, sequence, distance):
 def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='normal'):
     pos = foe.body.position
     x, _, z = xyz(pos)
+    kind = enemyTypes[foe.id]
+    base = terrain.height_at(x, z)
+    radius = .58 * kind['scale']
+    if not terrain.free_at(x, z, base, radius, 0):
+        safe = terrain.spawn_position(x, z, radius)
+        if safe is not None:
+            x, base, z = safe
+            pos.x, pos.z = x, z
     dx, dz = player.x - x, player.z - z
     distance = hypot(dx, dz)
     if distance:
         dx, dz = dx / distance, dz / distance
 
-    kind = enemyTypes[foe.id]
     phase = enemy_phase(foe.id, foe.hp, getattr(foe, 'maxHp', foe.hp)) if foe.id == 'warden' else 1
-    base = terrain.height_at(x, z)
     pos.y = base + kind['height'] + sin(now * 4 + x) * .055
     yaw = atan2(dx, dz)
     frozen = (getattr(foe, 'frozenUntil', 0) or 0) > now
@@ -108,7 +114,6 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
                     movement = 1
             length = hypot(mx, mz) or 1
             speed = kind['speed'] * (.35 if foe.slow > now else 1) * DIFFICULTIES[difficulty]['speed']
-            radius = .42 * kind['scale']
             terrain.steer_xz(pos, mx / length, mz / length, dt * movement * speed, base, radius, foe.side)
             for other in foes:
                 if other == foe:
