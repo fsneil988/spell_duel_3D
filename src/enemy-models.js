@@ -1,3 +1,4 @@
+import {python,pythonTuple} from './python-runtime.js';
 import {decorateEnemy} from './model-details.js';
 import {setupWhiteFlash} from './combat-feedback.js';
 import * as T from 'three';
@@ -92,10 +93,11 @@ function blade(root,m){
   plate(sword,[[-.024,.15],[.021,.82],[.065,.66],[.049,.15]],.018,m.light,0,0,.058,.005);
   plate(arms[0],[[-.18,.17],[-.11,-.19],[.07,-.24],[.20,.02],[.12,.20]],.12,m.shell,0,-.31,.15);
   return (time,moving,windup)=>{
-    for(const [i,leg] of legs.entries()) leg.rotation.x=Math.sin(time*9+i*Math.PI)*moving*.42;
-    arms[0].rotation.x=Math.sin(time*9+Math.PI)*moving*.27;
-    arms[1].rotation.x=-windup*1.10+moving*.13;
-    sword.rotation.z=-.62-windup*.70;
+    const [stride,left,right,blade]=pythonTuple(python.enemy_pose('blade',time,moving,windup));
+    for(const [i,leg] of legs.entries()) leg.rotation.x=stride[i];
+    arms[0].rotation.x=left;
+    arms[1].rotation.x=right;
+    sword.rotation.z=blade;
   };
 }
 
@@ -124,9 +126,10 @@ function shooter(root,m){
   link(rig,[0,.067,-.22],[0,.067,.34],.034,m.trim,.02);
   gem(rig,m.light,0,.073,.35,.065,1.7).rotation.x=Math.PI/2;
   return (time,moving,windup)=>{
-    for(const [i,leg] of legs.entries()) leg.rotation.x=Math.sin(time*8+i*Math.PI)*moving*.37;
-    rig.rotation.x=-windup*.13;
-    rig.position.z=.59+windup*.15;
+    const [stride,rotation,offset]=pythonTuple(python.enemy_pose('shooter',time,moving,windup));
+    for(const [i,leg] of legs.entries()) leg.rotation.x=stride[i];
+    rig.rotation.x=rotation;
+    rig.position.z=offset;
   };
 }
 
@@ -154,8 +157,9 @@ function brute(root,m){
     return arm;
   });
   return (time,moving,windup)=>{
-    for(const [i,leg] of legs.entries()) leg.rotation.x=Math.sin(time*5+i*Math.PI)*moving*.25;
-    for(const arm of fists) arm.rotation.x=-windup*1.63+Math.sin(time*4.2)*moving*.14;
+    const [stride,fist]=pythonTuple(python.enemy_pose('brute',time,moving,windup));
+    for(const [i,leg] of legs.entries()) leg.rotation.x=stride[i];
+    for(const arm of fists) arm.rotation.x=fist;
   };
 }
 
@@ -185,11 +189,12 @@ function oracle(root,m){
   const hand=joint(root,-.44,.15,.18);
   mesh(hand,new T.CapsuleGeometry(.095,.23,4,8),m.shell);
   return (time,moving,windup)=>{
-    dress.rotation.y=time*.37;
-    halo.rotation.y=Math.sin(time*1.2)*.23;
-    mask.rotation.z=Math.sin(time*2.1)*.06;
-    hand.rotation.x=-windup*1.35;
-    staff.rotation.z=-.15+windup*.31;
+    const [dressTurn,haloTurn,maskTilt,handTilt,staffTilt]=pythonTuple(python.enemy_pose('oracle',time,moving,windup));
+    dress.rotation.y=dressTurn;
+    halo.rotation.y=haloTurn;
+    mask.rotation.z=maskTilt;
+    hand.rotation.x=handTilt;
+    staff.rotation.z=staffTilt;
   };
 }
 
@@ -216,10 +221,11 @@ function warden(root,m){
   crescent(glaive,m.light,.43,.06,2.15,.078,.048,.91,.057);
   const crown=band(root,.73,.023,m.light,0,.52,-.33,Math.PI*1.72);
   return (time,moving,windup)=>{
-    for(const [i,leg] of legs.entries()) leg.rotation.x=Math.sin(time*6+i*Math.PI)*moving*.26;
-    glaive.rotation.x=-windup*1.3;
-    glaive.rotation.z=-.47-windup*.54;
-    crown.rotation.z=time*.69;
+    const [stride,tilt,swing,crownTilt]=pythonTuple(python.enemy_pose('warden',time,moving,windup));
+    for(const [i,leg] of legs.entries()) leg.rotation.x=stride[i];
+    glaive.rotation.x=tilt;
+    glaive.rotation.z=swing;
+    crown.rotation.z=crownTilt;
   };
 }
 
@@ -229,8 +235,8 @@ export function createEnemyModel(id,type){
   root.name='enemy-'+id;
   const shell=new T.MeshStandardMaterial({color:type.body,emissive:type.color,emissiveIntensity:.20,
     roughness:.48,metalness:.38,flatShading:true});
-  const trims={blade:0xbd8585,shooter:0x8badbf,brute:0xc7956f,oracle:0xc0a3d4,warden:0xc888b3};
-  const materials={shell,trim:new T.MeshStandardMaterial({color:trims[id],roughness:.38,metalness:.58}),
+  const [trimColor,auraHeight]=pythonTuple(python.enemy_style(id));
+  const materials={shell,trim:new T.MeshStandardMaterial({color:trimColor,roughness:.38,metalness:.58}),
     dark:new T.MeshStandardMaterial({color:0x251d32,roughness:.80}),
     light:new T.MeshBasicMaterial({color:type.color,toneMapped:false})};
   const rig=new T.Group();
@@ -247,7 +253,7 @@ export function createEnemyModel(id,type){
   const aura=new T.Sprite(new T.SpriteMaterial({map:vfxTexture('flash'),color:type.color,
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
   rig.add(aura);
-  aura.position.set(0,id==='oracle'?.62:.24,.63);
+  aura.position.set(0,auraHeight,.63);
   aura.scale.setScalar(.58);
   aura.material.opacity=.20;
   root.scale.setScalar(type.scale);

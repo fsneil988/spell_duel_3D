@@ -1,7 +1,7 @@
 import {makeRockBurst,makeStarBolt,makeTargetMist,makeLifeDrainPulse,makeDrainRay} from './spell-objects.js';
 import {attachLibraryEffect,disposeLibraryEffect,usesOriginalLibraryEffect} from './library-vfx.js';
 import {ceremonyCue,ceremonyForms,createCeremony} from './ceremony-effects.js';
-import {castSmallMagic} from './smallmagic-combat.js';
+import {python,pythonTuple} from './python-runtime.js';
 import {layeredCue,layeredSmallMagic} from './smallmagic-scenes.js';
 import {finishTrail} from './spell-finish.js';
 import * as T from 'three';
@@ -21,44 +21,22 @@ const originalTrails={
 const drainOffset=new T.Vector3(0,-.55,0);
 const mistColors={sm_rime:0xa7dbff,miasma:0x7abb60,plague:0x9fcc70};
 
-const summons={
-  turret:{interval:.85,scale:1.18},
-  wolf:{interval:.65,scale:1.15,follow:'hunt'},
-  familiar:{interval:1.1,scale:1,follow:'float',orbit:0},
-  guardian:{interval:2,scale:1.10,follow:'escort',orbit:0},
-  healer:{interval:1.75,scale:1,follow:'float',orbit:Math.PI/2},
-  prism:{interval:1.28,scale:1.14},
-  wyrm:{interval:1.3,scale:1.12,follow:'float',orbit:Math.PI,targets:2},
-  beetle:{interval:1.15,scale:1.16,follow:'hunt'},
-  jelly:{interval:1.43,scale:1.08,follow:'float',orbit:Math.PI*1.5,targets:3},
-  knight:{interval:1.46,scale:1.17,follow:'escort',orbit:Math.PI}
-};
-function flatDistance(a,b) {return Math.hypot(a.x-b.x,a.z-b.z);}
-function clampFloor(position) {
-  const edge=Math.hypot(position.x,position.z);
-  if (edge>radius-.15) {
-    position.x*=(radius-.15)/edge;
-    position.z*=(radius-.15)/edge;
-  }
+const summons=JSON.parse(python.summon_catalog());
+function flatDistance(a,b){return Math.hypot(a.x-b.x,a.z-b.z);}
+function clampFloor(position){
+  python.flat_limit(position,radius-.15);
   return position;
 }
 
-function segmentDistance(point,start,end) {
-  const x=end.x-start.x,z=end.z-start.z;
-  const length=x*x+z*z;
-  const t=length?Math.max(0,Math.min(1,((point.x-start.x)*x+(point.z-start.z)*z)/length)):0;
-  return Math.hypot(point.x-start.x-t*x,point.z-start.z-t*z);
-}
-function pushFrom(foe,center,length) {
-  if(foe.immovable) return;
-  const pos=foe.body.position;
-  const move=pos.clone().sub(center).setY(0).normalize();
-  clampFloor(pos.addScaledVector(move,length));
+function pushFrom(foe,center,length){
+  python.push_from(foe,center,length,radius-.15);
 }
 
 export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,teleport,shortenCooldowns=()=>{},groundHeight=()=>0,distanceToCover=(_origin,_direction,distance)=>distance,onCeremonyImpact=()=>{}}) {
-  const active=[],ending=[],history=[];
-  let hasteUntil=0,nextSample=0,sourceId=null;
+  const active=[],ending=[];
+  const state=python.AbilitiesState();
+  const callbacks=new WeakMap();
+  let sourceId=null;
   function asSpell(id,action){
     const previous=sourceId;
     sourceId=id;
@@ -162,7 +140,16 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
     scene.add(group);
     return {group,draw,ceremony:isLayered?spell:null};
   }
+  function ownCallback(group,callback){
+    if(!callback) return null;
+    const owned=callback.copy();
+    if(!callbacks.has(group)) callbacks.set(group,[]);
+    callbacks.get(group).push(owned);
+    return owned;
+  }
   function dispose(group) {
+    for(const callback of callbacks.get(group)??[]) callback.destroy();
+    callbacks.delete(group);
     disposeLibraryEffect(group);
     scene.remove(group);
     const geometries=new Set(),materials=new Set();
@@ -215,15 +202,8 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
   }
   function poison(foe,time,duration,strength,drain=false,source=sourceId) {
     if (!foes.includes(foe)) return;
-    const previous=foe.poison;
-    if (previous&&previous.until>time) {
-      previous.until=Math.max(previous.until,time+duration);
-      if(strength>=previous.strength&&source) previous.source=source;
-      previous.strength=Math.max(previous.strength,strength);
-    } else {
-      foe.poison={until:time+duration,next:time+.55,strength,source,drainUntil:0};
-    }
-    if(drain) foe.poison.drainUntil=time+duration;
+    python.poison_record(foe,time,duration,strength,drain,source??null,
+      (until,next,strength,source)=>({until,next,strength,source,drainUntil:0}));
   }
   function trail(id,from,to,now,duration=.25) {
     const spell=spells[id];
@@ -302,57 +282,21 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
     item.move=(now,dt,aimTarget)=>{
       const origin=item.group.position;
       lockedEnemy=accompaniesPlayer&&foes.includes(aimTarget)?aimTarget:null;
-      let moving=false;
-      if(follow==='hunt'){
-        const closest=[...foes].sort((a,b)=>flatDistance(a.body.position,origin)-flatDistance(b.body.position,origin))[0];
-        if(closest){
-          const aim=closest.body.position.clone().sub(origin).setY(0);
-          moving=aim.length()>1.05;
-          if(moving) origin.addScaledVector(aim.clone().normalize(),dt*6.5);
-          model.aim?.(aim);
-        }
-      }else if(accompaniesPlayer){
-        const phase=(now-time)*(follow==='escort'?1.2:2.05)+behavior.orbit;
-        origin.x=player.x+Math.cos(phase)*1.25;
-        origin.z=player.z+Math.sin(phase)*1.25;
-        model.root.position.y=follow==='escort'?0:1.38+Math.sin(now*6)*.19;
-        moving=true;
-      }
-      clampFloor(origin);
-      origin.y=groundHeight(origin.x,origin.z)+.09;
+      const moving=python.summon_motion(id,origin,model.root,player,foes,now,dt,time,radius-.15,
+        groundHeight,direction=>model.aim?.(direction));
       if(lockedEnemy) face(lockedEnemy);
       const kick=Math.max(0,1-(now-lastAttack)*4);
       model.draw(now,kick,moving);
     };
     item.interval=behavior.interval;
     item.next=time+.42;
+    const api={heal,guard,face,hurt,push:pushFrom,
+      follow:(time,duration)=>followPlayerEffect(id,time,duration),
+      trail:(foe,time,duration)=>trail(id,item.group.position,foe.body.position,time,duration)};
     item.pulse=now=>{
-      if(id==='healer') {
-        heal(5);
-        lastAttack=now;
-        followPlayerEffect(id,now,.64);
-        return;
-      }
-      if(id==='guardian') {
-        guard(now+.63);
-        lastAttack=now;
-        followPlayerEffect(id,now,.63);
-        return;
-      }
-      if(id==='knight'&&flatDistance(item.group.position,player)<2) guard(now+.36);
-      const victims=nearby(item.group.position,spell.range).sort((a,b)=>{
-        if(a===lockedEnemy) return -1;
-        if(b===lockedEnemy) return 1;
-        return flatDistance(a.body.position,item.group.position)-flatDistance(b.body.position,item.group.position);
-      });
-      for(const foe of victims.slice(0,behavior.targets??(id==='prism'?2:1))){
-        lastAttack=now;
-        if(!lockedEnemy) face(foe);
-        trail(id,item.group.position,foe.body.position,now,['wolf','knight','beetle'].includes(id)?.32:.22);
-        if(id==='beetle') pushFrom(foe,item.group.position,1.8);
-        if(id==='jelly') foe.slow=Math.max(foe.slow,now+.82);
-        hurt(foe,Math.round(spellPower(spell).damage*(id==='wolf'?.36:.23)));
-      }
+      const location=item.group.position;
+      if(python.summon_pulse(id,location,player,now,nearby(location,spell.range),lockedEnemy,
+        spellPower(spell).damage,api)) lastAttack=now;
     };
   }
   function cast(id,aim,time,health) {
@@ -360,314 +304,88 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
     const power=spellPower(spell).damage;
     if(spell.form){
       const mistTarget=id==='sm_rime'?closestTo(aim,nearby(aim,spell.range)):null;
-      castSmallMagic(spell,mistTarget?.body.position??aim,time,player,power,{
+      python.cast_choreography(spell,mistTarget?.body.position??aim,time,player,power,{
         field:(center,start,duration,beat,show)=>{
-          const item=field(id,center,start,duration,beat,0,null,player,show);
+          const item=field(id,center,start,duration,null,0,null,player,show);
+          item.pulse=ownCallback(item.group,beat);
           trackMist(item,center,mistTarget);
           return item;
         },
+        motion:(item,callback)=>{item.move=ownCallback(item.group,callback);},
+        metadata:(item,key,encoded)=>{item.group.userData[key]=JSON.parse(encoded);},
+        vector:(x,y,z)=>new T.Vector3(x,y,z),
         trail:(from,to,start,duration)=>trail(id,from,to,start,duration),
         nearby,hurt,heal,guard,teleport,push:pushFrom,floor:groundHeight,cover:distanceToCover,impact:position=>onCeremonyImpact(id,position)
       });
       return;
     }
     if(summons[id]) {summon(id,spell,aim,time);return;}
-    const center=aim.clone();
-    const targets=()=>nearby(center,spell.range);
-    switch(id) {
-      case 'tidal':
-        field(id,center,time,spell.duration);
-        for(const foe of targets()) {
-          pushFrom(foe,center,2.2);
-          foe.slow=Math.max(foe.slow,time+1.7);
-          hurt(foe,Math.round(power*.63));
-        }
-        break;
-      case 'quake':
-      case 'aurora': {
-        const spacing=id==='quake'?.52:.43;
-        const event=field(id,center,time,spell.duration,now=>{
-          if(id==='quake'){
-            const group=new T.Group();
-            group.name='quake-rock-spray';
-            group.userData.transientSpell=true;
-            group.position.copy(event.group.position);
-            const offset=event.next-time;
-            group.position.x+=Math.sin(offset*9)*.55;
-            group.position.z+=Math.cos(offset*9)*.55;
-            group.position.y=groundHeight(group.position.x,group.position.z)+.06;
-            const burst=makeRockBurst(group,spell.range*.83,{groundHeight});
-            scene.add(group);
-            active.push({group,start:now,until:now+burst.lifetime,draw:t=>burst.draw(t*burst.lifetime)});
-          }
-          for(const foe of targets()){
-            hurt(foe,Math.round(power*(id==='quake'?.34:.37)));
-            if (id==='aurora') foe.slow=Math.max(foe.slow,event.next+.31);
-          }
-        },spacing);
-        event.next=time+.21;
-        break;
+    python.cast_standard(state,id,spell,aim,time,player,health,power,{
+      field:(center,start,duration,pulse,interval,end)=>{
+        const item=field(id,center,start,duration,null,interval);
+        item.pulse=ownCallback(item.group,pulse);
+        item.end=ownCallback(item.group,end);
+        return item;
+      },
+      hurt,heal,teleport,nearby,poison,alive:foe=>foes.includes(foe),foes:()=>[...foes],
+      push:pushFrom,track:trackMist,clamp:clampFloor,shorten:shortenCooldowns,
+      trail:(from,to,start,duration)=>trail(id,from,to,start,duration),
+      bind:(item,center,range)=>{
+        item.bound=new Set(nearby(center,range));
+        item.center=center;
+        item.range=range;
+      },
+      quake:(center,offset,now,range)=>quakeRocks(center,offset,now,range),
+      rain:addVenomRain
+    });
+  }
+  function quakeRocks(center,offset,now,range){
+    const group=new T.Group();
+    group.name='quake-rock-spray';
+    group.userData.transientSpell=true;
+    group.position.copy(center);
+    group.position.x+=Math.sin(offset*9)*.55;
+    group.position.z+=Math.cos(offset*9)*.55;
+    group.position.y=groundHeight(group.position.x,group.position.z)+.06;
+    const burst=makeRockBurst(group,range,{groundHeight});
+    scene.add(group);
+    active.push({group,start:now,until:now+burst.lifetime,draw:t=>burst.draw(t*burst.lifetime)});
+  }
+  function addVenomRain(rain,range){
+    const drops=new T.InstancedMesh(new T.IcosahedronGeometry(.1,1),
+      new T.MeshStandardMaterial({color:0xb9e95a,emissive:0x487d12,emissiveIntensity:1.25,roughness:.24}),48);
+    drops.frustumCulled=false;
+    drops.count=0;
+    const origin=new T.Object3D();
+    rain.group.add(drops);
+    rain.model=drops;
+    const draw=rain.draw;
+    rain.draw=progress=>{
+      draw(progress);
+      drops.count=48;
+      const frames=pythonTuple(python.rain_frame(progress,drops.count,range));
+      for(const [i,[x,y,z,stretch]] of frames.entries()){
+        origin.position.set(x,y,z);
+        origin.scale.set(.72,stretch,.72);
+        origin.updateMatrix();
+        drops.setMatrixAt(i,origin.matrix);
       }
-      case 'sporemine': {
-        const mine=field(id,center,time,spell.duration,now=>{
-          const victims=targets();
-          if(!victims.length) return;
-          mine.until=now+.01;
-          field(id,center,now,.86);
-          for(const foe of victims) {
-            poison(foe,now,3.6,6);
-            hurt(foe,Math.round(power*.38));
-          }
-        },.16);
-        mine.next=time+.26;
-        break;
-      }
-      case 'siphon':
-        for(const foe of targets()){
-          poison(foe,time,spell.duration,5,true);
-          trail(id,foe.body.position,player,time,.62);
-        }
-        break;
-      case 'plague': {
-        const candidates=targets();
-        const seed=closestTo(center,candidates.filter(foe=>foe.poison?.until>time))??closestTo(center,candidates);
-        if(seed){
-          poison(seed,time,spell.duration,5);
-          center.copy(seed.body.position);
-        }
-        const cloud=field(id,center,time,spell.duration,now=>{
-          if(!seed||!foes.includes(seed)||!seed.poison) return;
-          for(const foe of nearby(seed.body.position,spell.range)) {
-            if(foe===seed) continue;
-            poison(foe,now,2.25,5);
-            trail(id,seed.body.position,foe.body.position,now,.38);
-          }
-        },.69);
-        trackMist(cloud,center,seed);
-        break;
-      }
-      case 'venomrain': {
-        const rain=field(id,center,time,spell.duration,now=>{
-          for(const foe of targets()){
-            poison(foe,now,2.2,5);
-            hurt(foe,Math.round(power*.11));
-          }
-        },.44);
-        const drops=new T.InstancedMesh(new T.IcosahedronGeometry(.1,1),
-          new T.MeshStandardMaterial({color:0xb9e95a,emissive:0x487d12,emissiveIntensity:1.25,roughness:.24}),48);
-        drops.frustumCulled=false;
-        drops.count=0;
-        const origin=new T.Object3D();
-        rain.group.add(drops);
-        rain.model=drops;
-        const draw=rain.draw;
-        rain.draw=progress=>{
-          draw(progress);
-          drops.count=48;
-          for(let i=0;i<drops.count;i++){
-            const a=i*2.39996,r=Math.sqrt((i+.5)/drops.count)*spell.range*.84;
-            const phase=(progress*4+i*.173)%1;
-            origin.position.set(Math.cos(a)*r,4.8*(1-phase*phase),Math.sin(a)*r);
-            origin.scale.set(.72,1+phase*2.8,.72);
-            origin.updateMatrix();
-            drops.setMatrixAt(i,origin.matrix);
-          }
-          drops.instanceMatrix.needsUpdate=true;
-        };
-        break;
-      }
-      case 'sandfall':
-        field(id,center,time,spell.duration);
-        for(const foe of targets()){
-          foe.windup=0;
-          foe.attack=Math.max(foe.attack??0,time+spell.duration);
-          hurt(foe,Math.round(power*.36));
-        }
-        break;
-      case 'borrow':
-        field(id,center,time,spell.duration);
-        shortenCooldowns(id,time,2);
-        break;
-      case 'fasttick':
-        field(id,center,time,spell.duration);
-        for(const foe of targets()){
-          const status=foe.poison;
-          if(!status||status.until<=time) continue;
-          const ticks=Math.min(4,1+Math.floor((status.until-status.next)/.55));
-          if(ticks<=0) continue;
-          status.until-=ticks*.55;
-          hurt(foe,ticks*status.strength);
-          if(status.drainUntil>time) heal(ticks*2);
-          if(status.until<=time) foe.poison=null;
-        }
-        break;
-      case 'afterimage':
-        field(id,center,time,spell.duration,null,0,()=>{
-          if(flatDistance(player,center)<=spell.range){
-            heal(18);
-            field(id,center,time+spell.duration,.55);
-          }
-        });
-        break;
-      case 'swap': {
-        const foe=targets().sort((a,b)=>flatDistance(a.body.position,center)-flatDistance(b.body.position,center))[0];
-        const origin=player.clone();
-        field(id,origin,time,spell.duration);
-        if(!foe) break;
-        const destination=foe.body.position.clone();
-        teleport(destination.setY(origin.y));
-        foe.body.position.set(origin.x,foe.body.position.y,origin.z);
-        trail(id,origin,destination,time,.40);
-        field(id,destination,time,spell.duration);
-        break;
-      }
-      case 'mirror':
-      case 'tunnel': {
-        const origin=player.clone();
-        const direction=center.clone().sub(origin).setY(0);
-        if(direction.length()>9) direction.setLength(9);
-        const destination=clampFloor(origin.clone().add(direction));
-        field(id,origin,time,spell.duration);
-        field(id,destination,time,spell.duration);
-        trail(id,origin,destination,time,.5);
-        for(const foe of [...foes]){
-          if(segmentDistance(foe.body.position,origin,destination)<=spell.range)
-            hurt(foe,Math.round(power*(id==='mirror'?.69:.56)));
-        }
-        if(id==='tunnel') teleport(destination);
-        break;
-      }
-      case 'prison': {
-        const cage=field(id,center,time,spell.duration);
-        cage.bound=new Set(targets());
-        cage.center=center;
-        cage.range=spell.range;
-        for(const foe of cage.bound) hurt(foe,Math.round(power*.32));
-        break;
-      }
-      case 'venom':
-      case 'acid':
-      case 'paralytic':
-        field(id,center,time,.85);
-        for(const foe of targets()) {
-          if(id==='acid') foe.vulnerableUntil=time+spell.duration;
-          if(id==='paralytic') foe.frozenUntil=Math.max(foe.frozenUntil??0,time+spell.duration);
-          poison(foe,time,spell.duration||3,id==='venom'?7:4);
-          hurt(foe,Math.round(power*.28));
-        }
-        break;
-      case 'miasma': {
-        const target=closestTo(center,targets());
-        if(target) center.copy(target.body.position);
-        const cloud=field(id,center,time,spell.duration,now=>{
-          for(const foe of targets()) poison(foe,now,1.7,4);
-        },.37);
-        trackMist(cloud,center,target);
-        break;
-      }
-      case 'rupture':
-        field(id,center,time,.85);
-        for(const foe of targets()){
-          const poisoned=foe.poison?.until>time;
-          foe.poison=null;
-          hurt(foe,Math.round(power*(poisoned?1.25:.30)));
-        }
-        break;
-      case 'stasis':
-        field(id,center,time,spell.duration);
-        for(const foe of targets()) foe.frozenUntil=Math.max(foe.frozenUntil??0,time+spell.duration);
-        break;
-      case 'rewind': {
-        const sample=history.find(entry=>entry.time>=time-2)??{position:player,health};
-        field(id,center,time,.75);
-        teleport(sample.position,sample.health);
-        trail(id,center,player,time,.48);
-        field(id,player,time,.88);
-        break;
-      }
-      case 'haste': {
-        hasteUntil=time+spell.duration;
-        field(id,center,time,spell.duration);
-        break;
-      }
-      case 'dilation':
-        field(id,center,time,spell.duration,now=>{
-          for(const foe of targets()) foe.slow=Math.max(foe.slow,now+.54);
-        },.30);
-        break;
-      case 'echo':
-        field(id,center,time,spell.duration,null,0,()=>{
-          field(id,center,time+spell.duration,.62);
-          for(const foe of targets()) hurt(foe,Math.round(power*.55));
-        });
-        for(const foe of targets()) hurt(foe,Math.round(power*.55));
-        break;
-      case 'prophecy':
-        field(id,center,time,spell.duration,null,0,()=>{
-          field(id,center,time+spell.duration,.72);
-          for(const foe of targets()) hurt(foe,power);
-        });
-        break;
-      case 'blink':
-      case 'gate': {
-        const origin=player.clone();
-        const displacement=center.clone().sub(player).setY(0);
-        if(displacement.length()>8) displacement.setLength(8);
-        const destination=clampFloor(player.clone().add(displacement));
-        field(id,origin,time,id==='gate'?spell.duration:.65,null,0,id==='gate'?()=>{
-          const departure=player.clone();
-          teleport(origin);
-          trail(id,departure,origin,time+spell.duration,.40);
-          field(id,origin,time+spell.duration,.7);
-          for(const foe of nearby(origin,spell.range)) hurt(foe,Math.round(power*.5));
-        }:null);
-        teleport(destination);
-        trail(id,origin,player,time,.36);
-        field(id,player,time,.68);
-        break;
-      }
-      case 'gravity':
-        field(id,center,time,spell.duration,()=>{
-          for(const foe of targets()){
-            const pos=foe.body.position;
-            const pull=center.clone().sub(pos).setY(0);
-            if(pull.length()>1) pos.addScaledVector(pull.normalize(),1.18);
-            hurt(foe,Math.round(power*.16));
-          }
-        },.49);
-        break;
-      case 'repulse':
-        field(id,center,time,.9);
-        for(const foe of targets()){
-          const pos=foe.body.position;
-          const away=pos.clone().sub(center).setY(0);
-          pos.addScaledVector(away.normalize(),2.8);
-          clampFloor(pos);
-          hurt(foe,Math.round(power*.69));
-        }
-        break;
-    }
+      drops.instanceMatrix.needsUpdate=true;
+    };
   }
   function update(time,dt,health,aimTarget=null) {
-    if(time>=nextSample){
-      nextSample=time+.10;
-      history.push({time,position:player.clone(),health});
-      while(history.length>1&&history[0].time<time-2.18) history.shift();
-    }
+    state.sample(time,player,health);
     let drained=false;
     for(const foe of [...foes]){
-      const status=foe.poison;
-      if(!status) continue;
-      if(time>status.until){foe.poison=null;continue;}
-      if(time>=status.next){
-        status.next=time+.55;
-        asSpell(status.source,()=>hurt(foe,status.strength));
-        if(status.drainUntil>time){
+      if(!foe.poison) continue;
+      python.update_poison(foe,time,(victim,damage,source,drain)=>{
+        asSpell(source,()=>hurt(victim,damage));
+        if(drain){
           heal(2);
-          trail('siphon',foe.body.position,player,time,.62);
+          trail('siphon',victim.body.position,player,time,.62);
           drained=true;
         }
-      }
+      });
     }
     if(drained) drainPulse(time);
     for(let i=ending.length-1;i>=0;i--){
@@ -688,8 +406,9 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
           item.draw(1);
           if(item.model) item.model.visible=false;
           ending.push(item);
-        }else dispose(item.group);
-        if(item.end) asSpell(item.id,item.end);
+        }
+        try{if(item.end) asSpell(item.id,item.end);}
+        finally{if(!ending.includes(item)) dispose(item.group);}
         continue;
       }
       if(time<item.start) continue;
@@ -722,20 +441,12 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
   },constrain(foe){
     for(const item of active){
       if(!item.bound?.has(foe)) continue;
-      const position=foe.body.position;
-      const edge=item.range-.12;
-      const offset=position.clone().sub(item.center).setY(0);
-      if(offset.lengthSq()>edge*edge){
-        offset.setLength(edge);
-        position.x=item.center.x+offset.x;
-        position.z=item.center.z+offset.z;
-        clampFloor(position);
-      }
+      python.constrain_to_circle(foe.body.position,item.center,item.range-.12,radius-.15);
     }
-  },speed:time=>time<hasteUntil?1.55:1,clear(){
+  },speed:time=>state.speed(time),clear(){
     for(const item of active) dispose(item.group);
     for(const item of ending) dispose(item.group);
-    active.length=ending.length=history.length=0;
-    hasteUntil=nextSample=0;
+    active.length=ending.length=0;
+    state.clear();
   }};
 }

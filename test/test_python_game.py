@@ -82,3 +82,34 @@ class PhysicsAndEnemyTests(unittest.TestCase):
         self.assertTrue(attack_hits('slash', vector(), vector(), vector(0, 0, 1), player, terrain))
         shot = Point(group=Point(position=vector(0, 1, -1)), velocity=vector(0, 0, 10), life=1)
         self.assertEqual(step_projectile(shot, player, terrain, .2, 21), 2)
+
+
+class PythonSpellAndPresentationTests(unittest.TestCase):
+    def test_spell_catalog_and_shared_clocks(self):
+        from ability_casts import shrine_hits
+        from spell_data import SPELLS, spell_power
+        from spell_timing import eclipseTiming, shrineWaves
+
+        self.assertEqual(len([spell for spell in SPELLS.values() if spell['category'] == 'catalog']), 22)
+        self.assertNotIn('vfx_86', SPELLS)
+        self.assertEqual(spell_power(2, 0), (26, 2, 1.25))
+        self.assertEqual(len(eclipseTiming['beats']), 27)
+        self.assertTrue(shrine_hits(0, 0, 6, shrineWaves[0]))
+        self.assertFalse(shrine_hits(7, 0, 6, shrineWaves[0]))
+
+    def test_model_recipes_and_cast_animation(self):
+        from model_config import avatar_details, enemy_details, summon_details, stage_relief
+        from presentation import AvatarMotion, bolt_pose, sun_pose
+
+        self.assertTrue(any(part[1] == 'shoulder1' for part in avatar_details()))
+        self.assertEqual(enemy_details('warden')[0][0], 'relief')
+        self.assertEqual(summon_details('knight')[1][-1][0], 'dodecahedron')
+        self.assertEqual(sum(part[0] == 'cylinder' for part in stage_relief(2, 3, 4, 'forge')), 2)
+        position, _ = bolt_pose(1, 4, 2, -4)
+        self.assertEqual(position, (4, 2, -4))
+        self.assertEqual(sun_pose(1.45, 5, 0, 1, 8)[0][2], 0)
+        motion = AvatarMotion()
+        motion.release('ow_excalibur', 'ability')
+        _, _, arms, raised, *_ = motion.update(0, 0, .7, False, 1)
+        self.assertGreater(raised, .95)
+        self.assertGreater(arms[0], 2.8)

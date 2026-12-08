@@ -1,7 +1,9 @@
+import {python,pythonTuple} from './python-runtime.js';
 import {decorateSummon} from './model-details.js';
 import * as T from 'three';
 
 const PI=Math.PI;
+const frame=(kind,time,kick,moving=false)=>pythonTuple(python.summon_pose(kind,time,kick,moving));
 const Y=new T.Vector3(0,1,0);
 function kit() {
   const root=new T.Group();
@@ -73,9 +75,10 @@ const models={
       wings.push([wing,side]);
     }
     return {root,aim(dir){root.rotation.y=Math.atan2(-dir.x,-dir.z);},draw(now,kick){
-      for(const [wing,side] of wings) wing.rotation.z=side*(.23+Math.sin(now*11.7)*.72);
-      jaw.rotation.x=kick*.64;
-      tail.rotation.y=Math.sin(now*5)*.39;
+      const [flap,bite,sway]=frame('wyrm',now,kick);
+      for(const [wing,side] of wings) wing.rotation.z=side*flap;
+      jaw.rotation.x=bite;
+      tail.rotation.y=sway;
     }};
   },
   beetle() {
@@ -102,8 +105,9 @@ const models={
       legs.push(leg);
     }
     return {root,aim(dir){root.rotation.y=Math.atan2(-dir.x,-dir.z);},draw(now,kick,moving){
-      crest.rotation.x=-kick*.43;
-      legs.forEach((leg,i)=>{leg.rotation.y=moving?Math.sin(now*18+i*1.65)*.38:0;});
+      const [charge,stride]=frame('beetle',now,kick,moving);
+      crest.rotation.x=charge;
+      legs.forEach((leg,i)=>{leg.rotation.y=stride[i];});
     }};
   },
   jelly() {
@@ -128,13 +132,13 @@ const models={
       arms.push([arm,lower]);
     }
     return {root,draw(now,kick){
-      const squeeze=Math.sin(now*7.2)*.1+kick*.16;
-      bell.scale.set(1+squeeze,.72-squeeze,1+squeeze);
-      seam.scale.setScalar(1+squeeze*.54);
-      core.scale.setScalar(.82+kick*.58);
+      const [size,seamSize,coreSize,joints]=frame('jelly',now,kick);
+      bell.scale.set(...size);
+      seam.scale.setScalar(seamSize);
+      core.scale.setScalar(coreSize);
       for(const [i,[arm,lower]] of arms.entries()){
-        arm.rotation.z=Math.sin(now*6+i*.9)*.35+kick*.46;
-        lower.rotation.x=Math.cos(now*7+i)*.35;
+        arm.rotation.z=joints[i][0];
+        lower.rotation.x=joints[i][1];
       }
     }};
   },
@@ -166,9 +170,10 @@ const models={
     const shield=gem(root,gold,-.45,.99,-.20,.34);
     shield.scale.set(.67,1.11,.29);
     return {root,aim(dir){root.rotation.y=Math.atan2(-dir.x,-dir.z);},draw(now,kick){
-      swordArm.rotation.set(.25-kick*1.7,kick*.84,-.21-kick*.64);
-      cloak.rotation.x=Math.sin(now*3)*.085;
-      legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(now*7+i*PI)*.15;});
+      const [swing,cloth,stride]=frame('knight',now,kick);
+      swordArm.rotation.set(...swing);
+      cloak.rotation.x=cloth;
+      legs.forEach((leg,i)=>{leg.rotation.x=stride[i];});
     }};
   },
 
@@ -189,7 +194,7 @@ const models={
     rod(barrel,iron,[0,0,.22],[0,0,-.53],.19,.155);
     rod(barrel,bronze,[0,0,-.42],[0,0,-.59],.19,.19);
     part(barrel,new T.CircleGeometry(.11,14),ember,0,0,-.607).rotation.y=PI;
-    return {root,aim(dir){swivel.rotation.y=Math.atan2(-dir.x,-dir.z);},draw(now,kick){barrel.position.z=-.06+kick*.19;}};
+    return {root,aim(dir){swivel.rotation.y=Math.atan2(-dir.x,-dir.z);},draw(now,kick){[barrel.position.z]=frame('turret',now,kick);}};
   },
   wolf() {
     const {root,metal,light,part,box,gem,joint,rod}=kit();
@@ -221,9 +226,10 @@ const models={
     rod(tail,pale,[0,0,0],[0,.21,.35],.11,.057);
     rod(tail,fur,[0,.21,.35],[0,.16,.57],.057,.018);
     return {root,aim(dir){root.rotation.y=Math.atan2(-dir.x,-dir.z);},draw(now,kick,moving){
-      tail.rotation.y=Math.sin(now*6)*.53;
-      head.rotation.x=kick*.48;
-      legs.forEach((leg,i)=>{leg.rotation.x=moving?Math.sin(now*19+(i===0||i===3?0:PI))*.72:0;});
+      const [sway,bite,stride]=frame('wolf',now,kick,moving);
+      tail.rotation.y=sway;
+      head.rotation.x=bite;
+      legs.forEach((leg,i)=>{leg.rotation.x=stride[i];});
     }};
   },
   familiar() {
@@ -251,8 +257,9 @@ const models={
       wings.push([wing,side]);
     }
     return {root,aim(dir){root.rotation.y=Math.atan2(-dir.x,-dir.z);},draw(now,kick){
-      for(const [wing,side] of wings) wing.rotation.z=side*(Math.sin(now*12)*.77+kick*.26);
-      root.rotation.x=-.09+Math.sin(now*6)*.09;
+      const [flap,pitch]=frame('familiar',now,kick);
+      for(const [wing,side] of wings) wing.rotation.z=side*flap;
+      root.rotation.x=pitch;
     }};
   },
   guardian() {
@@ -278,9 +285,10 @@ const models={
     }),0,.93,-.68);
     part(root,new T.TorusGeometry(.77,.027,5,6),core,0,.93,-.68);
     return {root,draw(now,kick){
-      ward.material.opacity=kick*.62;
-      ward.scale.setScalar(.88+kick*.34);
-      for(const [arm,side] of arms) arm.rotation.z=side*(.17+kick*.57+Math.sin(now*3)*.10);
+      const [opacity,scale,armsUp]=frame('guardian',now,kick);
+      ward.material.opacity=opacity;
+      ward.scale.setScalar(scale);
+      for(const [arm,side] of arms) arm.rotation.z=side*armsUp;
     }};
   },
   healer() {
@@ -298,11 +306,12 @@ const models={
     const orbit=part(root,new T.TorusGeometry(.57,.018,6,32),pearl);
     orbit.rotation.x=1.22;
     return {root,draw(now,kick){
-      cage.rotation.y=now*.65;
-      cage.rotation.z=Math.sin(now*2)*.14;
-      orbit.rotation.z=now*1.2;
-      orbit.scale.setScalar(.91+kick*.33);
-      wick.scale.set(1+kick*.3,1.52+kick*.5,1+kick*.3);
+      const [yaw,wobble,turn,ringSize,flameSize]=frame('healer',now,kick);
+      cage.rotation.y=yaw;
+      cage.rotation.z=wobble;
+      orbit.rotation.z=turn;
+      orbit.scale.setScalar(ringSize);
+      wick.scale.set(...flameSize);
     }};
   },
   prism() {
@@ -322,12 +331,13 @@ const models={
     const crystals=[gem(socket,pale,-.31,.09,0,.34),gem(socket,pink,.31,-.02,0,.31)];
     for(const crystal of crystals) crystal.scale.set(.64,1.55,.64);
     return {root,draw(now,kick){
-      socket.rotation.y=now*1.45;
-      socket.position.y=.84+Math.sin(now*3)*.14;
-      ring.rotation.z=now*1.2;
+      const [turn,height,spin,edges]=frame('prism',now,kick);
+      socket.rotation.y=turn;
+      socket.position.y=height;
+      ring.rotation.z=spin;
       crystals.forEach((crystal,i)=>{
-        crystal.rotation.y=now*(i===0?1:-1)*2;
-        crystal.position.x=(i===0?-1:1)*(.31+kick*.17);
+        crystal.rotation.y=edges[i][0];
+        crystal.position.x=edges[i][1];
       });
     }};
   }

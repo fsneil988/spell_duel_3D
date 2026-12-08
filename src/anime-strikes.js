@@ -1,12 +1,9 @@
-import {extendSpellRange} from './spell-range.js';
+import {animeStrikes} from './spell-timing.js';
+export {animeStrikes};
 import * as T from 'three';
 import {vfxTexture} from './vfx-textures.js';
 
-export const animeStrikes={
-  kingKong:{launch:.57,land:.84,end:1.68,reach:extendSpellRange(12),min:2.2},
-  rasenshuriken:{launch:.62,land:1.19,end:2.52,reach:extendSpellRange(18),min:3.1},
-  rasengan:{launch:.34,land:.55,end:1.29,reach:extendSpellRange(3.25),min:1}
-};
+
 const smooth=T.MathUtils.smoothstep;
 const envelope=(t,a,b,c,d)=>smooth(t,a,b)*(1-smooth(t,c,d));
 

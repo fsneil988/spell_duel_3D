@@ -1,7 +1,9 @@
+import {domainTiming} from './spell-timing.js';
+export {domainTiming};
 import * as T from 'three';
 import {vfxTexture} from './vfx-textures.js';
 
-export const domainTiming={open:.51,close:3.32,end:4.16,beats:[.69,1.32,1.95,2.58,3.32]};
+
 const ease=T.MathUtils.smoothstep;
 const envelope=(t,a,b,c,d)=>ease(t,a,b)*(1-ease(t,c,d));
 const TAU=Math.PI*2;

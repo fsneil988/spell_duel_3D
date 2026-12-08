@@ -1,11 +1,9 @@
+import {ritualTiming} from './spell-timing.js';
+export {ritualTiming};
 import * as T from 'three';
 import {vfxTexture} from './vfx-textures.js';
 
-export const ritualTiming={
-  cruelSun:{launch:.63,land:1.24,end:2.83,reach:22},
-  guanyin:{beats:[.85,1.17,1.55],end:2.42,reach:10.4},
-  compass:{beats:[.52,1.36,2.21],end:3.18}
-};
+
 const ease=T.MathUtils.smoothstep;
 const envelope=(t,a,b,c,d)=>ease(t,a,b)*(1-ease(t,c,d));
 

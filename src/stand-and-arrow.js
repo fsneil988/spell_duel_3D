@@ -1,12 +1,10 @@
+import {standArrowTiming} from './spell-timing.js';
+export {standArrowTiming};
 import {armorPlate,sculptStand} from './stand-models.js';
 import * as T from 'three';
 import {vfxTexture} from './vfx-textures.js';
 
-export const standArrowTiming={
-  platinum:{beats:[.34,.46,.58,.70,.82,.94,1.13],reach:4.8,end:1.82},
-  requiem:{capture:.45,reset:1.09,finish:1.34,end:2.22,reach:12},
-  sagittarius:{launch:.73,flight:.57,end:2.16,reach:29}
-};
+
 const smooth=T.MathUtils.smoothstep;
 const envelope=(t,a,b,c,d)=>smooth(t,a,b)*(1-smooth(t,c,d));
 const tau=Math.PI*2;

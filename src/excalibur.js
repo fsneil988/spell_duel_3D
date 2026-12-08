@@ -1,8 +1,9 @@
-import {extendSpellRange} from './spell-range.js';
+import {excalibur} from './spell-timing.js';
+export {excalibur};
 import * as T from 'three';
 import {vfxTexture} from './vfx-textures.js';
 
-export const excalibur={launch:.98,travel:.42,end:2.46,length:extendSpellRange(24)};
+
 const smooth=T.MathUtils.smoothstep;
 const window=(t,a,b,c,d)=>smooth(t,a,b)*(1-smooth(t,c,d));
 

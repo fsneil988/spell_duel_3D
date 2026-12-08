@@ -282,16 +282,12 @@ function findTarget() {
   return foes[index]??null;
 }
 function damageArea(position,range,spell,except) {
-  for (const foe of [...foes]) {
-    const point=foe.body.position;
-    if (foe===except || Math.hypot(point.x-position.x,point.z-position.z)>range) continue;
-    const origin=position.clone();
-    origin.y=Math.max(origin.y,terrain.heightAt(origin.x,origin.z)+.45);
-    if(terrain.blocks(origin,point)) continue;
+  const targets=[...foes];
+  python.damage_area(targets,position,range,targets.indexOf(except),terrain.logic,foe=>{
     if (spell.slow) foe.slow=Math.max(foe.slow,game.clock+spell.slow);
     if (spell.poison) abilities.poison(foe,game.clock,spell.poison,4,false,'snare');
     hurt(foe,spellPower(spell).damage,spell);
-  }
+  });
 }
 function cast(id) {
   const spell=spells[id];

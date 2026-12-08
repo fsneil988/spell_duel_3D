@@ -1,9 +1,11 @@
+import {eclipseTiming,kaguneTiming} from './spell-timing.js';
+export {eclipseTiming,kaguneTiming};
 import * as T from 'three';
 import {armorPlate} from './stand-models.js';
 import {vfxTexture} from './vfx-textures.js';
 
-export const eclipseTiming={beats:Array.from({length:27},(_,i)=>i===26?1.91:.43+i*.054),end:2.68,reach:6.6};
-export const kaguneTiming={beats:[.58,.84,1.12,1.52],end:2.32,reach:9.4};
+
+
 const smooth=T.MathUtils.smoothstep;
 const span=(t,a,b,c,d)=>smooth(t,a,b)*(1-smooth(t,c,d));
 const tau=Math.PI*2;

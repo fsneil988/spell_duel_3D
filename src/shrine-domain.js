@@ -1,3 +1,5 @@
+import {shrineWaves,shrineEnd} from './spell-timing.js';
+export {shrineWaves,shrineEnd};
 import * as T from 'three';
 import {infiniteDomainArt,infiniteDomainCue} from './infinite-domain.js';
 import {vfxTexture} from './vfx-textures.js';
@@ -6,17 +8,8 @@ const TAU=Math.PI*2;
 const smooth=T.MathUtils.smoothstep;
 const envelope=(t,a,b,c,d)=>smooth(t,a,b)*(1-smooth(t,c,d));
 
-export const shrineEnd=4.05;
-export const shrineWaves=[
-  {time:.70,angle:.12,lanes:[0,-.54,.50],width:.63,power:.26},
-  {time:1.05,angle:1.51,lanes:[0,-.48,.52],width:.61,power:.26},
-  {time:1.40,angle:.79,lanes:[0,-.35,.59],width:.65,power:.25},
-  {time:1.75,angle:2.30,lanes:[0,-.56,.37],width:.64,power:.25},
-  {time:2.10,angle:.33,lanes:[0,-.37,.57],width:.65,power:.25},
-  {time:2.45,angle:1.85,lanes:[0,-.59,.41],width:.68,power:.27},
-  {time:2.80,angle:2.76,lanes:[0,-.46,.56],width:.71,power:.28},
-  {time:3.20,angle:1.11,cross:2.62,lanes:[0,-.57,-.31,.32,.56],width:.87,power:.55}
-];
+
+
 
 function slashLanes(wave){
   const lanes=wave.lanes.map(offset=>({angle:wave.angle,offset}));
@@ -30,15 +23,6 @@ const patterns=new Map(shrineWaves.map(wave=>[wave,slashLanes(wave)]));
 function arcDepth(along,radius){
   const curveRadius=radius*1.48;
   return curveRadius-Math.sqrt(Math.max(0,curveRadius*curveRadius-along*along));
-}
-
-export function shrineHits(x,z,radius,wave){
-  if(x*x+z*z>radius*radius) return false;
-  return patterns.get(wave).some(({angle,offset})=>{
-    const across=x*Math.cos(angle)+z*Math.sin(angle);
-    const along=-x*Math.sin(angle)+z*Math.cos(angle);
-    return Math.abs(across-offset*radius-arcDepth(along,radius))<=wave.width;
-  });
 }
 
 export function shrineCue(t){

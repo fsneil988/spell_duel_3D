@@ -1,25 +1,8 @@
+import {python} from './python-runtime.js';
 import {buildBackdropRelief,buildStageRelief} from './model-details.js';
 import * as T from 'three';
 
-const themes=[
-  {sky:0x30223d,fog:0x55445c,sun:0xffbf93,stone:0x594a57,dark:0x302638,trim:0xb99e82,glow:0xff9f74,ground:0x302a39,kind:'ruins'},
-  {sky:0x1c3552,fog:0x476982,sun:0xabddff,stone:0x506d83,dark:0x263b50,trim:0xbce6f2,glow:0x6be6ff,ground:0x293e52,kind:'frost'},
-  {sky:0x341716,fog:0x663021,sun:0xffb161,stone:0x57403b,dark:0x2a2029,trim:0xa67855,glow:0xff6c2e,ground:0x3d292b,kind:'forge'},
-  {sky:0x1c3435,fog:0x4e7770,sun:0xc5efc9,stone:0x5d7770,dark:0x293e3c,trim:0xb2c79a,glow:0x9dffbe,ground:0x293d43,kind:'shrine'},
-  {sky:0x180e31,fog:0x45234f,sun:0xfebbdc,stone:0x4d315e,dark:0x211830,trim:0xc991af,glow:0xf684ec,ground:0x291e3e,kind:'throne'}
-];
-
-// [x, z, width, depth, height] for solid cover and climbable steps.
-const layouts=[
-  {cover:[[-7,4,1.6,2.7,2.3],[7,1,1.6,2.8,2.6],[-4,-6,3.5,1.3,2.5]],steps:[[0,-8,7,4,.38]]},
-  {cover:[[-4,5,2,2.8,2.55],[4,0,2.6,1.7,2.1],[-8,-4,2.1,1.9,2.9]],steps:[[7,7,4,3,.40],[8,5,4,3,.83],[9,3,4,3,1.26]]},
-  {cover:[[-7,8,2.5,2.5,3.15],[7,8,2.5,2.5,3.15],[-5,-2,2.7,2.4,2.75],[6,-3,2.7,2.4,2.75]],
-    steps:[[0,-7,7,3,.43],[0,-9,6,3,.89],[0,-11,5,3,1.34]]},
-  {cover:[[-3,6,1.6,2.6,2.55],[5,-1,1.9,2.2,2.55],[-8,1,1.8,1.8,2.8]],
-    steps:[[0,-2,5,3,.43],[0,-4,5,3,.86],[0,-6,5,3,1.30]]},
-  {cover:[[-6,8,1.8,2.2,2.9],[6,8,1.8,2.2,2.9],[-7,-1,2.3,2.4,3.3],[7,-1,2.3,2.4,3.3]],
-    steps:[[0,4,6,2,.36],[0,2.5,6,2,.72],[0,.5,7,2.8,1.1]]}
-];
+const [themes,layouts]=JSON.parse(python.stage_scenery());
 
 function stoneMesh(geometry,material,parent,x=0,y=0,z=0){
   const mesh=new T.Mesh(geometry,material);

@@ -1,7 +1,9 @@
+import {coffinTiming,mugetsuTiming} from './spell-timing.js';
+export {coffinTiming,mugetsuTiming};
 import * as T from 'three';
 
-export const coffinTiming={seal:.68,crush:1.36,break:1.83,end:2.55};
-export const mugetsuTiming={launch:1.08,travel:.53,end:2.66,length:32};
+
+
 const ease=T.MathUtils.smoothstep;
 const window=(t,a,b,c,d)=>ease(t,a,b)*(1-ease(t,c,d));
 

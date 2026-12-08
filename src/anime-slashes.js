@@ -1,12 +1,9 @@
-import {extendSpellRange} from './spell-range.js';
+import {slashTiming} from './spell-timing.js';
+export {slashTiming};
 import * as T from 'three';
 import {vfxTexture} from './vfx-textures.js';
 
-export const slashTiming={
-  kagura:{beats:[.43,.69,.97],end:1.75,reach:extendSpellRange(5.2)},
-  dismantle:{launch:.26,travel:.46,end:1.21,reach:extendSpellRange(17)},
-  cleave:{beats:[.39,.50,.63],end:1.19,reach:extendSpellRange(3.1)}
-};
+
 const smooth=T.MathUtils.smoothstep;
 const span=(t,a,b,c,d)=>smooth(t,a,b)*(1-smooth(t,c,d));
 

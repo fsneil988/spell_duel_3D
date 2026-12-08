@@ -1,3 +1,4 @@
+import {python,pythonTuple} from './python-runtime.js';
 import * as T from 'three';
 import {vfxTexture} from './vfx-textures.js';
 
@@ -43,24 +44,16 @@ export function makeRockBurst(parent,spread,{count=28,groundHeight}={}){
   parent.add(rocks);
   const pose=new T.Object3D();
   const lifetime=1.18;
-  const paths=Array.from({length:count},(_,i)=>{
-    const angle=i*2.39996;
-    const speed=spread*(.75+.62*Math.sin(i*4+1)**2);
-    return {x:Math.cos(angle),z:Math.sin(angle),speed,
-      lift:3.2+4.8*Math.sin(i*7+2)**2,size:.12+.28*Math.sin(i*3+2)**4};
-  });
+  const paths=pythonTuple(python.rock_paths(count,spread));
   function draw(time){
     rocks.visible=time<lifetime;
     if(!rocks.visible) return;
-    const falloff=Math.min(1,(lifetime-time)*4);
-    for(const [i,path] of paths.entries()){
-      const travel=path.speed*time*(1-time*.27);
-      const x=path.x*travel,z=path.z*travel;
+    const frames=pythonTuple(python.rock_frame(paths,time,lifetime));
+    for(const [i,[x,z,height,size,rotation,scale]] of frames.entries()){
       const floor=groundHeight?groundHeight(parent.position.x+x,parent.position.z+z)-parent.position.y:0;
-      const height=.09+path.lift*time-8.5*time*time;
-      pose.position.set(x,Math.max(floor+path.size*.45,height),z);
-      pose.rotation.set(time*7+i,time*4+i*.7,time*5);
-      pose.scale.setScalar(path.size*falloff);
+      pose.position.set(x,Math.max(floor+size*.45,height),z);
+      pose.rotation.set(...rotation);
+      pose.scale.setScalar(scale);
       pose.updateMatrix();
       rocks.setMatrixAt(i,pose.matrix);
     }
@@ -94,10 +87,9 @@ export function makeStarBolt(parent,from,to){
   const forward=new T.Vector3(0,0,1);
   const travel=to.clone().sub(from);
   return progress=>{
-    bolt.position.copy(travel).multiplyScalar(progress);
-    bolt.position.y+=Math.sin(progress*Math.PI)*.52;
-    direction.copy(travel);
-    direction.y+=Math.cos(progress*Math.PI)*Math.PI*.52;
+    const [position,heading]=pythonTuple(python.bolt_pose(progress,travel.x,travel.y,travel.z));
+    bolt.position.set(...position);
+    direction.set(...heading);
     if(direction.lengthSq()>.001) bolt.quaternion.setFromUnitVectors(forward,direction.normalize());
     bolt.visible=progress<1;
   };

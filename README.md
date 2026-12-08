@@ -24,7 +24,9 @@ npm start
 - `python/enemies.py` 和 `python/encounters.py` 管理敵人決策、攻擊、投射物判定與關卡敵人配置。
 - `python/physics.py` 處理角色移動、二段跳、閃避、傳送與障礙物碰撞。
 - `python/game_state.py` 管理對局狀態、生命、護盾、冷卻、施法佇列、訓練木樁統計及裝備規則。
-- 瀏覽器端 JavaScript 負責 Three.js 繪圖、特效、UI、輸入以及手勢辨識。既有法術的個別行為仍由 JavaScript 執行。
+- `python/spell_data.py` 定義技能與手勢。一般特殊技能、異界招式、召喚物與 00GameDevs 招式的戰鬥規則分別由 `standard_combat.py`、`ability_casts.py`、`summon_combat.py` 和 `catalog_combat.py` 執行。
+- `python/spell_timing.py` 提供傷害與演出共用時序。`presentation.py` 計算角色姿勢、儀式特效、飛矢、碎石和毒雨的關鍵畫面。`model_config.py` 提供人物裝飾、場地造型與關卡配置。
+- 瀏覽器端 JavaScript 負責 Three.js 網格、材質、Shader、UI、輸入與手勢辨識。部分既有自寫特效的繪製與動畫仍在 JavaScript，原始 00GameDevs 檔案由瀏覽器原樣執行。
 
 ## 驗證
 
