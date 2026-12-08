@@ -1,1 +1,1 @@
-{"name":"arcane-rift","private":true,"type":"module","scripts":{"start":"node server.mjs","test":"node test/gestures.test.js && node test/ground-target.test.js && node test/abilities.test.js"},"dependencies":{"@mediapipe/tasks-vision":"0.10.22-rc.20250304","three":"0.170.0"}}
+{"name":"arcane-rift","private":true,"type":"module","scripts":{"start":"node server.mjs","test":"node test/gestures.test.js && node test/ground-target.test.js && node test/abilities.test.js"},"dependencies":{"@mediapipe/tasks-vision":"0.10.22-rc.20250304","pyodide":"0.29.3","three":"0.170.0"}}

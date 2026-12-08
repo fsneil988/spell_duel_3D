@@ -1,3 +1,4 @@
+import {python,pythonTuple} from './python-runtime.js';
 import * as T from 'three';
 import {enemyAttacks,enemyTypes} from './encounters.js';
 import {vfxTexture} from './vfx-textures.js';
@@ -5,18 +6,7 @@ import {radius} from './arena.js';
 import {createEnemyModel} from './enemy-models.js';
 
 const TAU=Math.PI*2;
-const up=new T.Vector3(0,1,0);
 const forward=new T.Vector3(0,0,1);
-const flatDistance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-
-function clampPosition(position){
-  const range=Math.hypot(position.x,position.z);
-  if(range>radius-1){
-    position.x*=(radius-1)/range;
-    position.z*=(radius-1)/range;
-  }
-}
-
 function addMesh(group,geometry,material){
   const mesh=new T.Mesh(geometry,material);
   group.add(mesh);
@@ -149,10 +139,7 @@ function effectGroup(scene,position){
 
 export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}){
   const shots=[],effects=[];
-  const offset=new T.Vector3();
-  const previous=new T.Vector3();
-  const segment=new T.Line3();
-  const nearPoint=new T.Vector3();
+  const physics=terrain?.logic??python.Terrain();
   let now=0;
 
   function spawn(id,x,z,stage,index){
@@ -161,8 +148,8 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
     const body=model.root;
     body.position.set(x,type.height+(terrain?.heightAt(x,z)??0),z);
     scene.add(body);
-    const foe={id,type,model,body,hp:Math.round(type.hp*(1+stage*.073)),
-      attack:.18+index*.24,windup:0,slow:0,flash:0,sequence:0,plan:null,marker:null,side:index%2?1:-1};
+    const [hp,attack,side]=pythonTuple(python.spawn_stats(id,stage,index));
+    const foe={id,type,model,body,hp,attack,side,windup:0,slow:0,flash:0,sequence:0,plan:null,marker:null};
     foes.push(foe);
     return foe;
   }
@@ -208,9 +195,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
 
   function launch(foe,plan,spread){
     const origin=foe.body.position.clone().addScaledVector(plan.direction,.65);
-    const velocity=plan.target.clone().sub(origin);
-    velocity.y+=.06;
-    velocity.normalize().applyAxisAngle(up,spread).multiplyScalar(plan.kind==='barrage'?13.4:10.9);
+    const velocity=new T.Vector3(...pythonTuple(python.projectile_velocity(origin,plan.target,plan.kind,spread)));
     const group=effectGroup(scene,origin);
     group.name='enemy-projectile-'+plan.kind;
     group.quaternion.setFromUnitVectors(forward,velocity.clone().normalize());
@@ -241,9 +226,8 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
   function aim(foe,kind,direction){
     const attack=enemyAttacks[kind];
     const origin=foe.body.position.clone();
-    origin.y=(terrain?.heightAt(origin.x,origin.z)??0)+.105;
     const target=player.clone();
-    target.y=kind==='storm'?(terrain?.heightAt(target.x,target.z)??0)+.105:player.y-.63;
+    [origin.y,target.y]=pythonTuple(python.attack_heights(kind,origin,player,physics));
     const floor=kind==='storm'?target:origin;
     const group=effectGroup(scene,floor);
     group.rotation.y=Math.atan2(direction.x,direction.z);
@@ -258,7 +242,6 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
     }
     foe.marker={group,charge};
     foe.plan={kind,attack,origin,target,direction:direction.clone()};
-    foe.windup=now+attack.delay;
   }
 
   function fire(foe){
@@ -270,78 +253,27 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
     }else{
       const center=kind==='storm'?target:origin;
       hitEffect(kind,center,foe.type.color,attack.range,Math.atan2(direction.x,direction.z));
-      const dist=flatDistance(player,center);
-      offset.subVectors(player,origin).setY(0).normalize();
-      const aimed=kind!=='slash'||offset.dot(direction)>.52||dist<.35;
-      const height=kind==='storm'?4.8:kind==='slam'?.69:.92;
-      const source=center.clone();
-      source.y+=.75;
-      if(dist<=attack.range&&aimed&&player.y-1.65-center.y<=height&&
-        (kind==='storm'||!terrain?.blocks(source,player))) receiveDamage(attack.damage,foe.type.name);
+      if(python.attack_hits(kind,origin,center,direction,player,physics)) receiveDamage(attack.damage,foe.type.name);
     }
     clearMarker(foe);
-    foe.windup=0;
     foe.plan=null;
-    foe.attack=now+attack.cooldown;
-  }
-
-  function chooseAttack(foe,distance){
-    const id=foe.type.attacks[foe.sequence%foe.type.attacks.length];
-    if((id==='slam'||id==='slash')&&distance>enemyAttacks[id].range) return foe.id==='warden'?'barrage':null;
-    return distance<=foe.type.far?id:null;
+    python.finish_attack(foe,kind,now);
   }
 
   function updateFoe(foe,dt,selected){
     const {body,type,model}=foe;
-    const pos=body.position;
-    const direction=offset.set(player.x-pos.x,0,player.z-pos.z);
-    const distance=direction.length();
-    direction.normalize();
-    const base=terrain?.heightAt(pos.x,pos.z)??0;
-    pos.y=base+type.height+Math.sin(now*4+pos.x)*.055;
-    let moving=0;
-    const frozen=(foe.frozenUntil??0)>now;
-    if(frozen){
-      if(foe.windup) foe.windup+=dt;
-      foe.attack+=dt;
-    } else {
-      if(foe.plan&&!foe.windup){
-        clearMarker(foe);
-        foe.plan=null;
-      }
-      if(foe.plan){
-        foe.marker.charge(T.MathUtils.clamp(1-(foe.windup-now)/foe.plan.attack.delay,0,1));
-        if(now>=foe.windup) fire(foe);
-      }else{
-        body.rotation.y=Math.atan2(direction.x,direction.z);
-        const clear=!terrain?.blocks(pos,player);
-        const attack=now>=foe.attack&&chooseAttack(foe,distance);
-        const visible=clear||attack==='storm';
-        if(attack&&visible){
-          foe.sequence++;
-          aim(foe,attack,direction);
-        }else{
-          const ranged=foe.id==='shooter'||foe.id==='oracle';
-          const movement=distance>type.near||!clear?1:ranged&&distance<type.near-.85?-.62:0;
-          moving=Math.abs(movement);
-          const speed=type.speed*(foe.slow>now?.35:1);
-          if(terrain) terrain.steer(pos,direction,dt*movement*speed,base,.42*type.scale,foe.side);
-          else pos.addScaledVector(direction,dt*movement*speed);
-          for(const other of foes){
-            if(other===foe) continue;
-            offset.subVectors(pos,other.body.position).setY(0);
-            const gap=offset.length();
-            if(gap>.001&&gap<1.24){
-              offset.multiplyScalar(dt*(1.24-gap)*2/gap);
-              if(terrain) terrain.move(pos,offset,base,.42*type.scale,.48);
-              else pos.add(offset);
-            }
-          }
-        }
-      }
+    const [action,cancelled,yaw,dx,dz,moving,charge,frozen,turn]=pythonTuple(
+      python.step_enemy(foe,player,foes,physics,now,dt,Boolean(foe.plan),foe.plan?.attack.delay??0));
+    if(cancelled){
+      clearMarker(foe);
+      foe.plan=null;
     }
+    if(turn&&!frozen) body.rotation.y=yaw;
+    if(!frozen && foe.plan) foe.marker?.charge(charge);
+    if(action==='fire') fire(foe);
+    else if(action) aim(foe,action,new T.Vector3(dx,0,dz));
     constrain(foe);
-    clampPosition(pos);
+    python.flat_limit(body.position,radius-1);
     foe.flash=Math.max(0,foe.flash-dt);
     const hit=Math.pow(foe.flash/.18,1.28);
     model.impact(hit);
@@ -355,16 +287,10 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
   function updateShots(dt){
     for(let i=shots.length-1;i>=0;i--){
       const shot=shots[i];
-      const {group,velocity}=shot;
-      shot.life-=dt;
-      previous.copy(group.position);
-      group.position.addScaledVector(velocity,dt);
-      segment.set(previous,group.position);
-      nearPoint.copy(player).y-=.63;
-      const impact=segment.closestPointToPoint(nearPoint,true,offset).distanceToSquared(nearPoint)<.59;
-      const blocked=terrain?.blocks(previous,group.position);
-      if(impact&&!blocked) receiveDamage(shot.damage,shot.label);
-      if(blocked||impact||shot.life<=0||group.position.y<.09||Math.hypot(group.position.x,group.position.z)>radius+2){
+      const {group}=shot;
+      const result=python.step_projectile(shot,player,physics,dt,radius);
+      if(result===2) receiveDamage(shot.damage,shot.label);
+      if(result){
         hitEffect('orb',group.position,shot.color,1);
         dispose(group);
         shots.splice(i,1);

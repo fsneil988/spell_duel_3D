@@ -1,0 +1,132 @@
+"""Enemy AI, windup schedules, projectile ballistics and hit tests."""
+
+from math import atan2, cos, floor, hypot, sin, sqrt
+
+from encounters import enemyAttacks, enemyTypes
+from physics import segment_gap_squared, xyz
+
+
+def spawn_stats(enemy_id, stage, index):
+    kind = enemyTypes[enemy_id]
+    return floor(kind['hp'] * (1 + stage * .073) + .5), .18 + index * .24, 1 if index % 2 else -1
+
+
+def choose_attack(enemy_id, sequence, distance):
+    kind = enemyTypes[enemy_id]
+    action = kind['attacks'][sequence % len(kind['attacks'])]
+    if action in ('slam', 'slash') and distance > enemyAttacks[action]['range']:
+        return 'barrage' if enemy_id == 'warden' else ''
+    return action if distance <= kind['far'] else ''
+
+
+def step_enemy(foe, player, foes, terrain, now, dt, planned, delay):
+    pos = foe.body.position
+    x, _, z = xyz(pos)
+    dx, dz = player.x - x, player.z - z
+    distance = hypot(dx, dz)
+    if distance:
+        dx, dz = dx / distance, dz / distance
+
+    kind = enemyTypes[foe.id]
+    base = terrain.height_at(x, z)
+    pos.y = base + kind['height'] + sin(now * 4 + x) * .055
+    yaw = atan2(dx, dz)
+    frozen = (getattr(foe, 'frozenUntil', 0) or 0) > now
+    action, movement, charge = '', 0, 0
+    cancelled = planned and not foe.windup and not frozen
+    if cancelled:
+        planned = False
+    if frozen:
+        if foe.windup:
+            foe.windup += dt
+        foe.attack += dt
+    elif planned:
+        charge = max(0, min(1, 1 - (foe.windup - now) / delay))
+        if now >= foe.windup:
+            action = 'fire'
+    else:
+        clear = not terrain.blocks(pos, player)
+        attack = choose_attack(foe.id, foe.sequence, distance) if now >= foe.attack else ''
+        if attack and (clear or attack == 'storm'):
+            foe.sequence += 1
+            foe.windup = now + enemyAttacks[attack]['delay']
+            action = attack
+        else:
+            ranged = foe.id in ('shooter', 'oracle')
+            if distance > kind['near'] or not clear:
+                movement = 1
+            elif ranged and distance < kind['near'] - .85:
+                movement = -.62
+            speed = kind['speed'] * (.35 if foe.slow > now else 1)
+            radius = .42 * kind['scale']
+            terrain.steer_xz(pos, dx, dz, dt * movement * speed, base, radius, foe.side)
+            for other in foes:
+                if other == foe:
+                    continue
+                other_pos = other.body.position
+                ox, oz = pos.x - other_pos.x, pos.z - other_pos.z
+                gap = hypot(ox, oz)
+                if .001 < gap < 1.24:
+                    push = dt * (1.24 - gap) * 2 / gap
+                    terrain.move_xz(pos, ox * push, oz * push, base, radius, .48)
+
+    return action, cancelled, yaw, dx, dz, abs(movement), charge, frozen, not planned
+
+
+def finish_attack(foe, kind, now):
+    foe.windup = 0
+    foe.attack = now + enemyAttacks[kind]['cooldown']
+
+
+def attack_hits(kind, origin, center, direction, player, terrain):
+    px, py, pz = xyz(player)
+    cx, cy, cz = xyz(center)
+    dist = hypot(px - cx, pz - cz)
+    if dist > enemyAttacks[kind]['range']:
+        return False
+    height = 4.8 if kind == 'storm' else .69 if kind == 'slam' else .92
+    if py - 1.65 - cy > height:
+        return False
+    if kind == 'slash' and dist >= .35:
+        dx, dz = px - origin.x, pz - origin.z
+        length = hypot(dx, dz)
+        if not length or (dx * direction.x + dz * direction.z) / length <= .52:
+            return False
+    return kind == 'storm' or not terrain.blocks_xyz((cx, cy + .75, cz), (px, py, pz))
+
+
+def projectile_velocity(origin, target, kind, spread):
+    ox, oy, oz = xyz(origin)
+    tx, ty, tz = xyz(target)
+    x, y, z = tx - ox, ty - oy + .06, tz - oz
+    length = sqrt(x*x + y*y + z*z)
+    scale = (13.4 if kind == 'barrage' else 10.9) / length if length else 0
+    return (x*cos(spread) + z*sin(spread))*scale, y*scale, (z*cos(spread) - x*sin(spread))*scale
+
+
+def step_projectile(shot, player, terrain, dt, arena_radius):
+    point = shot.group.position
+    start = xyz(point)
+    delta = tuple(v * dt for v in xyz(shot.velocity))
+    end = tuple(a + b for a, b in zip(start, delta))
+    point.x, point.y, point.z = end
+    shot.life -= dt
+    near = (player.x, player.y - .63, player.z)
+    impact = segment_gap_squared(start, end, near) < .59
+    blocked = terrain.blocks_xyz(start, end)
+    expired = blocked or impact or shot.life <= 0 or end[1] < .09 or hypot(end[0],end[2]) > arena_radius + 2
+    return 2 if impact and not blocked else 1 if expired else 0
+
+
+def attack_heights(kind, position, player, terrain):
+    origin_y = terrain.height_at(position.x, position.z) + .105
+    target_y = terrain.height_at(player.x, player.z) + .105 if kind == 'storm' else player.y - .63
+    return origin_y, target_y
+
+
+def damage_enemy(foe, amount, time, dummy):
+    if (getattr(foe, 'vulnerableUntil', 0) or 0) > time:
+        amount *= 1.4
+    if not dummy:
+        foe.hp -= amount
+    return amount

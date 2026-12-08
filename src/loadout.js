@@ -1,3 +1,4 @@
+import {python} from './python-runtime.js';
 import {names} from './gestures.js';
 import {categories,maxEquipped,normalizeLoadout,spellPower,spells} from './spells.js';
 
@@ -13,7 +14,7 @@ export function setupLoadout(onChange) {
   const bar=document.getElementById('spells');
   const options=new Map();
   let ids=normalizeLoadout();
-  let battleIds=null;
+
   let category='element';
   for(const [id,label] of Object.entries(categories)) {
     const tab=document.createElement('button');
@@ -26,6 +27,7 @@ export function setupLoadout(onChange) {
   }
   try {ids=normalizeLoadout(JSON.parse(localStorage.getItem(storageKey)));}
   catch {}
+  const equipment=python.Equipment(JSON.stringify(ids),maxEquipped);
   function refresh() {
     status.textContent='已裝備 '+ids.length+' / '+maxEquipped;
     for (const tab of tabs.children) tab.setAttribute('aria-pressed',String(tab.dataset.category===category));
@@ -56,10 +58,9 @@ export function setupLoadout(onChange) {
     options.set(id,button);
     grid.append(button);
     button.onclick=()=>{
-      if (ids.includes(id)) ids=ids.filter(value=>value!==id);
-      else if (ids.length<maxEquipped) ids=[...ids,id];
-      else {status.textContent='已裝備六個技能，請先卸下一個。';return;}
-      if (battleIds===null) {
+      if(!equipment.toggle(id)){status.textContent='已裝備六個技能，請先卸下一個。';return;}
+      ids=JSON.parse(equipment.choices());
+      if (!equipment.training) {
         try {localStorage.setItem(storageKey,JSON.stringify(ids));}
         catch {}
       }
@@ -73,15 +74,10 @@ export function setupLoadout(onChange) {
   return {
     get ids(){return ids;},
     get open(){return dialog.open;},
-    startTraining(){
-      battleIds=ids;
-      ids=[...ids];
-      refresh();
-    },
+    startTraining(){equipment.start_training();refresh();},
     endTraining(){
-      if (battleIds===null) return;
-      ids=battleIds;
-      battleIds=null;
+      if(!equipment.end_training()) return;
+      ids=JSON.parse(equipment.choices());
       refresh();
     },
     openTraining(onClose){

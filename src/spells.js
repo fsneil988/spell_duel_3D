@@ -1,3 +1,4 @@
+import {python} from './python-runtime.js';
 import {extendSpellRange} from './spell-range.js';
 import {spellPoses} from './spell-poses.js';
 import {otherworldSpells} from './otherworld-spells.js';
@@ -103,9 +104,10 @@ for(const spell of Object.values(spells)){
 
 export const maxEquipped = 6;
 export const defaultLoadout = ['shield','fire','ice','gust','spark','meteor'];
+const knownSpells=JSON.stringify(Object.keys(spells));
+const initialLoadout=JSON.stringify(defaultLoadout);
 export function normalizeLoadout(ids) {
-  if (!Array.isArray(ids)) return [...defaultLoadout];
-  return [...new Set(ids.filter(id=>typeof id==='string' && Object.hasOwn(spells,id)))].slice(0,maxEquipped);
+  return JSON.parse(python.normalize_loadout(JSON.stringify(ids)??'null',knownSpells,initialLoadout,maxEquipped));
 }
 export function spellPower(spell) {
   // Preserve a spell's original power when its casting gesture changes.

@@ -1,3 +1,4 @@
+import {python} from './python-runtime.js';
 import {setupWhiteFlash} from './combat-feedback.js';
 import * as T from 'three';
 
@@ -24,17 +25,19 @@ export function createTrainingDummy() {
   attach(new T.RingGeometry(.11,.17,24),iron,0,0,.411);
   attach(new T.CircleGeometry(.057,16),iron,0,0,.413);
 
+  const stats=python.TrainingStats();
   const flashSurface=setupWhiteFlash([wood,iron,straw]);
   return {
     body,immovable:true,flash:0,slow:0,windup:0,attack:0,
-    lastDamage:0,totalDamage:0,hits:0,
+    get lastDamage(){return stats.last_damage;},
+    get totalDamage(){return stats.total_damage;},
+    get hits(){return stats.hits;},
+    resetDamage:()=>stats.reset(),
     record(damage) {
       flashSurface(1);
       wood.emissive.setHex(0xffffff);
       wood.emissiveIntensity=1.75;
-      this.lastDamage=damage;
-      this.totalDamage+=damage;
-      this.hits++;
+      stats.record(damage);
     },
     update(dt) {
       body.position.copy(anchor);
@@ -46,6 +49,7 @@ export function createTrainingDummy() {
       body.rotation.z=intensity*.13;
     },
     dispose() {
+      stats.destroy();
       body.traverse(object=>object.geometry.dispose());
       for (const material of [wood,iron,straw]) material.dispose();
     }
