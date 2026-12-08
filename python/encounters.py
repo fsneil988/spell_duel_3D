@@ -41,6 +41,53 @@ stages = [{'name': '裂隙前哨',
               ['oracle', 6, -6],
               ['oracle', -2, -10]]}]
 
+DIFFICULTIES = {
+    'easy': {'hp': .78, 'damage': .75, 'tempo': 1.12, 'speed': .92, 'endless': 0},
+    'normal': {'hp': 1, 'damage': 1, 'tempo': 1, 'speed': 1, 'endless': 1},
+    'hard': {'hp': 1.28, 'damage': 1.25, 'tempo': .89, 'speed': 1.1, 'endless': 2},
+}
+
+stages.extend([
+    dict(name='沉月廢都', setting='月蝕石環', detail='斷牆迴廊 · 領主與巨衛', accent='#c6a9ff',
+         enemies=[['brute',0,7],['blade',-5,6],['blade',6,7],['shooter',-10,0],
+                  ['shooter',9,-3],['oracle',0,-12],['brute',-6,-8],['warden',5,-10]]),
+    dict(name='霜蝕深窟', setting='極光冰壁', detail='交錯冰階 · 遠火交叉線', accent='#8cead6',
+         enemies=[['warden',-5,7],['blade',5,7],['shooter',-12,3],['shooter',11,1],['shooter',2,-9],
+                  ['brute',-7,-4],['brute',7,-5],['oracle',-4,-13],['oracle',6,-12]]),
+    dict(name='赤燼熔庭', setting='赤紅鍛爐', detail='鍛爐石柱 · 巨衛重兵', accent='#ff7852',
+         enemies=[['brute',-4,7],['brute',4,8],['blade',-9,3],['blade',9,3],['shooter',-12,-2],
+                  ['shooter',12,-1],['brute',0,-4],['oracle',-6,-10],['oracle',6,-10],['warden',0,-15]]),
+    dict(name='雷穹聖殿', setting='紫雷高壇', detail='雙側祭台 · 雷印密陣', accent='#b39bff',
+         enemies=[['blade',-4,8],['blade',4,8],['brute',-8,3],['brute',9,4],['shooter',-12,-3],
+                  ['shooter',12,-3],['oracle',-4,-7],['oracle',4,-7],['oracle',0,-14],
+                  ['warden',-8,-12],['brute',8,-12]]),
+    dict(name='永夜裂隙', setting='血月王庭', detail='王座與雙翼 · 兩名裂隙領主', accent='#ff779f',
+         enemies=[['blade',-4,9],['blade',4,9],['brute',-8,5],['brute',8,5],['shooter',-13,0],
+                  ['shooter',13,0],['oracle',-6,-5],['oracle',6,-5],['brute',0,-7],
+                  ['oracle',0,-15],['warden',-7,-12],['warden',7,-12]]),
+])
+
+
+def stage_roster(index, difficulty):
+    roster = stages[index]['enemies']
+    if difficulty == 'easy':
+        # Every encounter keeps its signature enemies, including the final boss.
+        reduction = next_reduction(roster)
+        return [enemy for slot, enemy in enumerate(roster) if slot != reduction]
+    if difficulty == 'hard':
+        reinforcements = [['shooter' if index >= 1 else 'blade', -13, 8]]
+        if index >= 4:
+            reinforcements.append(['oracle' if index >= 6 else 'brute', 13, 8])
+        return [*roster, *reinforcements]
+    return roster
+
+
+def next_reduction(roster):
+    for slot in range(len(roster) - 1, 0, -1):
+        if any(other[0] == roster[slot][0] for other in roster[:slot]):
+            return slot
+    return len(roster) - 1
+
 enemyTypes = {'blade': {'name': '裂刃守衛',
            'color': 15490400,
            'body': 6763841,

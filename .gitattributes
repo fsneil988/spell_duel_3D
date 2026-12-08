@@ -1,0 +1,4 @@
+# Original 00GameDevs effect exports bundled with the game.
+/src/00gamedevs-effects.js linguist-vendored
+/src/00gamedevs-export-*.js linguist-vendored
+/src/00gamedevs-catalog-*.js linguist-vendored

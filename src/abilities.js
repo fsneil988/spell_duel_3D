@@ -43,8 +43,8 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
     try {return action();}
     finally {sourceId=previous;}
   }
-  function hurt(foe,damage){
-    onHurt(foe,damage,spells[sourceId]);
+  function hurt(foe,damage,kind){
+    onHurt(foe,damage,spells[sourceId],kind);
   }
   function createVisual(id,center,range,duration,source,show) {
     const group=new T.Group();
@@ -290,7 +290,7 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
     };
     item.interval=behavior.interval;
     item.next=time+.42;
-    const api={heal,guard,face,hurt,push:pushFrom,
+    const api={heal,guard,face,hurt:(foe,damage)=>hurt(foe,damage,'summon'),push:pushFrom,
       follow:(time,duration)=>followPlayerEffect(id,time,duration),
       trail:(foe,time,duration)=>trail(id,item.group.position,foe.body.position,time,duration)};
     item.pulse=now=>{
@@ -379,7 +379,7 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
     for(const foe of [...foes]){
       if(!foe.poison) continue;
       python.update_poison(foe,time,(victim,damage,source,drain)=>{
-        asSpell(source,()=>hurt(victim,damage));
+        asSpell(source,()=>hurt(victim,damage,'periodic'));
         if(drain){
           heal(2);
           trail('siphon',victim.body.position,player,time,.62);

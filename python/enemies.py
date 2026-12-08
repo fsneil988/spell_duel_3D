@@ -2,13 +2,58 @@
 
 from math import atan2, cos, floor, hypot, sin, sqrt
 
-from encounters import enemyAttacks, enemyTypes
+from encounters import DIFFICULTIES, enemyAttacks, enemyTypes
 from physics import segment_gap_squared, xyz
 
 
-def spawn_stats(enemy_id, stage, index):
+def spawn_stats(enemy_id, stage, index, difficulty='normal', strength=1):
     kind = enemyTypes[enemy_id]
-    return floor(kind['hp'] * (1 + stage * .073) + .5), .18 + index * .24, 1 if index % 2 else -1
+    multiplier = DIFFICULTIES[difficulty]['hp'] * strength
+    return floor(kind['hp'] * (1 + stage * .073) * multiplier + .5), .18 + index * .24, 1 if index % 2 else -1
+
+
+def enemy_phase(enemy_id, hp, max_hp):
+    return 2 if enemy_id == 'warden' and hp <= max_hp / 2 else 1
+
+
+def attack_profile(kind, phase, difficulty='normal', strength=1):
+    attack = enemyAttacks[kind]
+    profile = DIFFICULTIES[difficulty]
+    delay = attack['delay'] * (.83 if phase == 2 else 1) * profile['tempo']
+    damage = floor(attack['damage'] * (1.18 if phase == 2 else 1) * profile['damage'] * strength + .5)
+    spreads = ((-.34, -.17, 0, .17, .34) if phase == 2 else (-.21, 0, .21)) if kind == 'barrage' else (0,)
+    return delay, damage, spreads
+
+
+def tactical_motion(enemy_id, dx, dz, distance, clear, near, side):
+    if enemy_id in ('shooter', 'oracle'):
+        if distance < near - .85:
+            return dx, dz, -.76
+        if clear and distance <= near + 1.2:
+            return dz * side, -dx * side, .38
+    if enemy_id == 'blade' and 2.8 < distance < 8:
+        strength = .48 * side
+        return dx + strength * dz, dz - strength * dx, .91
+    if not clear and enemy_id != 'oracle':
+        return dx + .75 * dz * side, dz - .75 * dx * side, .82
+    return dx, dz, float(distance > near or not clear)
+
+
+def screen_direction(position, player, allies, distance):
+    """Intercept players who close in on a nearby ranged ally."""
+    nearest, direction = 5.5, None
+    for ally in allies:
+        if getattr(ally, 'id', '') not in ('shooter', 'oracle'):
+            continue
+        target = ally.body.position
+        gap = hypot(target.x - position.x, target.z - position.z)
+        px, pz = player.x - target.x, player.z - target.z
+        threat = hypot(px, pz)
+        if gap >= nearest or not 1.5 < threat < min(4.8, distance - .5):
+            continue
+        nearest = gap
+        direction = target.x + px * .6 - position.x, target.z + pz * .6 - position.z
+    return direction
 
 
 def choose_attack(enemy_id, sequence, distance):
@@ -19,7 +64,7 @@ def choose_attack(enemy_id, sequence, distance):
     return action if distance <= kind['far'] else ''
 
 
-def step_enemy(foe, player, foes, terrain, now, dt, planned, delay):
+def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='normal'):
     pos = foe.body.position
     x, _, z = xyz(pos)
     dx, dz = player.x - x, player.z - z
@@ -28,6 +73,7 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay):
         dx, dz = dx / distance, dz / distance
 
     kind = enemyTypes[foe.id]
+    phase = enemy_phase(foe.id, foe.hp, getattr(foe, 'maxHp', foe.hp)) if foe.id == 'warden' else 1
     base = terrain.height_at(x, z)
     pos.y = base + kind['height'] + sin(now * 4 + x) * .055
     yaw = atan2(dx, dz)
@@ -47,19 +93,23 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay):
     else:
         clear = not terrain.blocks(pos, player)
         attack = choose_attack(foe.id, foe.sequence, distance) if now >= foe.attack else ''
+        if phase == 2 and now >= foe.attack and 3.4 < distance <= kind['far']:
+            attack = 'barrage' if foe.sequence % 2 == 0 else 'storm'
         if attack and (clear or attack == 'storm'):
             foe.sequence += 1
-            foe.windup = now + enemyAttacks[attack]['delay']
+            foe.windup = now + attack_profile(attack, phase, difficulty)[0]
             action = attack
         else:
-            ranged = foe.id in ('shooter', 'oracle')
-            if distance > kind['near'] or not clear:
-                movement = 1
-            elif ranged and distance < kind['near'] - .85:
-                movement = -.62
-            speed = kind['speed'] * (.35 if foe.slow > now else 1)
+            mx, mz, movement = tactical_motion(foe.id, dx, dz, distance, clear, kind['near'], foe.side)
+            if foe.id == 'blade' and distance > 3:
+                intercept = screen_direction(pos, player, foes, distance)
+                if intercept:
+                    mx, mz = intercept
+                    movement = 1
+            length = hypot(mx, mz) or 1
+            speed = kind['speed'] * (.35 if foe.slow > now else 1) * DIFFICULTIES[difficulty]['speed']
             radius = .42 * kind['scale']
-            terrain.steer_xz(pos, dx, dz, dt * movement * speed, base, radius, foe.side)
+            terrain.steer_xz(pos, mx / length, mz / length, dt * movement * speed, base, radius, foe.side)
             for other in foes:
                 if other == foe:
                     continue
@@ -73,9 +123,9 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay):
     return action, cancelled, yaw, dx, dz, abs(movement), charge, frozen, not planned
 
 
-def finish_attack(foe, kind, now):
+def finish_attack(foe, kind, now, phase=1, difficulty='normal'):
     foe.windup = 0
-    foe.attack = now + enemyAttacks[kind]['cooldown']
+    foe.attack = now + enemyAttacks[kind]['cooldown'] * (.78 if phase == 2 else 1) * DIFFICULTIES[difficulty]['tempo']
 
 
 def attack_hits(kind, origin, center, direction, player, terrain):

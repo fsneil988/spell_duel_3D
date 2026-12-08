@@ -20,12 +20,12 @@ function beveled(w,h,d,bevel=.09){
   return geo.translate(0,0,-d/2+bevel);
 }
 
-function createFloor(root,theme){
-  stoneMesh(new T.CylinderGeometry(22.1,22.7,.78,96),new T.MeshStandardMaterial({color:theme.dark,roughness:.91}),root,0,-.40,0);
+function createFloor(root,theme,edge){
+  stoneMesh(new T.CylinderGeometry(edge,edge+.6,.78,96),new T.MeshStandardMaterial({color:theme.dark,roughness:.91}),root,0,-.40,0);
   const floor=new T.ShaderMaterial({
     uniforms:{base:{value:new T.Color(theme.ground)},trim:{value:new T.Color(theme.trim)},glow:{value:new T.Color(theme.glow)},
       style:{value:['ruins','frost','forge','shrine','throne'].indexOf(theme.kind)},
-      castTint:{value:new T.Color()},castShade:{value:0},castFlash:{value:0}},
+      edge:{value:edge},castTint:{value:new T.Color()},castShade:{value:0},castFlash:{value:0}},
     vertexShader:`
       varying vec2 ground;
       void main(){ground=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
@@ -33,7 +33,7 @@ function createFloor(root,theme){
     fragmentShader:`
       varying vec2 ground;
       uniform vec3 base,trim,glow,castTint;
-      uniform float style,castShade,castFlash;
+      uniform float style,edge,castShade,castFlash;
       float hash(vec2 p){return fract(sin(dot(p,vec2(117.9,311.5)))*43758.5453);}
       void main(){
         vec2 p=ground, cell=floor(p*.69), uv=fract(p*.69);
@@ -51,8 +51,8 @@ function createFloor(root,theme){
         }
         if(style>2.5&&style<3.5) col=mix(col,trim,smoothstep(.58,.88,n)*.32);
         col=mix(col,base*.33,joint*.62);
-        float rings=max(exp(-abs(r-20.7)*39.),exp(-abs(r-8.8)*33.)*.50);
-        float ticks=step(.94,cos(a*72.))*exp(-abs(r-19.9)*7.);
+        float rings=max(exp(-abs(r-(edge-1.3))*39.),exp(-abs(r-8.8)*33.)*.50);
+        float ticks=step(.94,cos(a*72.))*exp(-abs(r-(edge-2.1))*7.);
         float center=exp(-abs(r-3.05)*29.)*(.55+.45*cos(a*8.));
         if(style>3.5) center+=exp(-abs(r-(3.65+.60*cos(a*8.)))*29.)*.62;
         col=mix(col,glow,clamp(rings*.76+ticks*.50+center*.63,0.,.94));
@@ -62,12 +62,12 @@ function createFloor(root,theme){
       }
     `
   });
-  const stage=stoneMesh(new T.CircleGeometry(22,128),floor,root,0,.012,0);
+  const stage=stoneMesh(new T.CircleGeometry(edge,128),floor,root,0,.012,0);
   stage.rotation.x=-Math.PI/2;
   return floor.uniforms;
 }
 
-function backdrop(root,theme,rand){
+function backdrop(root,theme,rand,edge){
   const mountain=new T.MeshStandardMaterial({color:theme.dark,roughness:.94,flatShading:true});
   const ice=new T.MeshStandardMaterial({color:theme.stone,roughness:.49,metalness:.16,flatShading:true});
   const emission=new T.MeshBasicMaterial({color:theme.glow,toneMapped:false});
@@ -79,7 +79,7 @@ function backdrop(root,theme,rand){
   const rock=new T.DodecahedronGeometry(1);
   const n=style===1?32:28;
   for(let i=0;i<n;i++){
-    const a=i/n*Math.PI*2+.08*rand(),range=28+rand()*16;
+    const a=i/n*Math.PI*2+.08*rand(),range=edge+6+rand()*16;
     const h=5+rand()*17,w=2+rand()*4;
     const x=Math.sin(a)*range,z=Math.cos(a)*range;
     if(style===0){
@@ -165,20 +165,20 @@ function backdrop(root,theme,rand){
   if(theme.kind==='forge'){
     for(let i=0;i<10;i++){
       const a=i*Math.PI/5;
-      const coal=stoneMesh(new T.RingGeometry(22.5+i%2,25.4+i%2,18,1,a,.40),emission,root,0,-.22,0);
+      const coal=stoneMesh(new T.RingGeometry(edge+.5+i%2,edge+3.4+i%2,18,1,a,.40),emission,root,0,-.22,0);
       coal.rotation.x=-Math.PI/2;
     }
   }
   return mist.material.uniforms;
 }
 
-export function createStageScenery(index,terrain,cameraObstacles){
+export function createStageScenery(index,terrain,cameraObstacles,edge){
   const theme=themes[index];
   const root=new T.Group();
   root.name='stage-scenery-'+index;
   let seed=(index+1)*1619;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
-  const surfaces=[createFloor(root,theme),backdrop(root,theme,random)];
+  const surfaces=[createFloor(root,theme,edge),backdrop(root,theme,random,edge)];
 
   const primary=new T.MeshStandardMaterial({color:theme.stone,roughness:.67,metalness:.24,flatShading:true});
   const dark=new T.MeshStandardMaterial({color:theme.dark,roughness:.80,metalness:.19});
@@ -320,7 +320,7 @@ export function createStageScenery(index,terrain,cameraObstacles){
   buildBackdropRelief(scenery,theme.kind,{trim,dark,light});
   for(let i=0;i<22;i++){
     const a=i/22*Math.PI*2;
-    const x=Math.sin(a)*22.4,z=Math.cos(a)*22.4;
+    const x=Math.sin(a)*(edge+.4),z=Math.cos(a)*(edge+.4);
     const h=1+random()*.9;
     column(root,x,z,h,.73);
     if(i%3===0){

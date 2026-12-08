@@ -32,12 +32,15 @@ export function createTrainingDummy() {
     get lastDamage(){return stats.last_damage;},
     get totalDamage(){return stats.total_damage;},
     get hits(){return stats.hits;},
+    report:()=>JSON.parse(stats.report()),
+    saveRun:slot=>stats.save(slot),
+    comparison:()=>JSON.parse(stats.comparison()),
     resetDamage:()=>stats.reset(),
-    record(damage) {
+    record(damage,clock,spell,kind,equipment) {
       flashSurface(1);
       wood.emissive.setHex(0xffffff);
       wood.emissiveIntensity=1.75;
-      stats.record(damage);
+      stats.record(damage,clock,spell,kind,JSON.stringify(equipment));
     },
     update(dt) {
       body.position.copy(anchor);

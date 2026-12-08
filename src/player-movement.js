@@ -7,6 +7,7 @@ export function setupPlayerMovement(player,eyeHeight,terrain,arenaRadius=Infinit
   const movement=python.PlayerMovement(eyeHeight,arenaRadius);
   return {
     reset:()=>movement.reset(),
+    setRadius:radius=>{movement.radius=radius;},
     teleport:destination=>movement.teleport(player,destination,physics),
     jump:()=>movement.jump(),
     dodge:(time,direction,yaw)=>movement.dodge(time,direction,yaw),

@@ -2,8 +2,10 @@ import * as T from 'three';
 import {renderLibraryScene} from './library-vfx.js';
 import {createArenaTerrain} from './arena-terrain.js';
 import {createStageScenery} from './stage-scenery.js';
+import {createEndlessScenery} from './endless-scenery.js';
 
-export const radius = 21;
+const trainingRadius=21, stageRadius=29;
+export let radius=trainingRadius;
 export function makeArena(container) {
   const scene = new T.Scene();
   const cameraObstacles=[];
@@ -142,8 +144,9 @@ export function makeArena(container) {
   const defaults={sky:sky.clone(),fog:fog.clone(),sun:moon.color.clone()};
   let scenery=null,activeStage=null;
   function selectStage(index) {
-    if(index===activeStage) return;
+    if(index===activeStage&&index!=='endless') return;
     activeStage=index;
+    radius=index==='endless'?Infinity:index===null?trainingRadius:stageRadius;
     scenery?.dispose();
     terrain.clear();
     cameraObstacles.length=0;
@@ -155,7 +158,7 @@ export function makeArena(container) {
       fog.copy(defaults.fog);
       moon.color.copy(defaults.sun);
     }else{
-      scenery=createStageScenery(index,terrain,cameraObstacles);
+      scenery=index==='endless'?createEndlessScenery(camera,terrain,cameraObstacles):createStageScenery(index,terrain,cameraObstacles,radius+1);
       scene.add(scenery.root);
       sky.setHex(scenery.theme.sky);
       fog.setHex(scenery.theme.fog);
@@ -164,7 +167,9 @@ export function makeArena(container) {
     scene.background.copy(sky);
     scene.fog.color.copy(fog);
   }
-  return {scene,camera,renderer,cameraObstacles,terrain,selectStage,reduceRenderLoad() {
+  return {scene,camera,renderer,cameraObstacles,terrain,selectStage,
+    syncTerrain:position=>scenery?.sync?.(position),
+    reduceRenderLoad() {
     resolution=Math.min(.7,resolution);
     fitBuffer();
   },setStorm(intensity,cue) {

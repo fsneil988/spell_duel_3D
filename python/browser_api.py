@@ -6,7 +6,7 @@ import spell_timing
 from ability_casts import cast_choreography
 from catalog_combat import advance_catalog, catalog_strike, place_catalog
 from encounters import enemyAttacks, enemyTypes, stages
-from enemies import (attack_heights, attack_hits, damage_enemy, finish_attack,
+from enemies import (attack_heights, attack_hits, attack_profile, damage_enemy, enemy_phase, finish_attack,
                      projectile_velocity, spawn_stats, step_enemy, step_projectile)
 from game_state import Equipment, GameState, TrainingStats, normalize_loadout
 from model_config import enemy_style, mesh_config, stage_scenery
@@ -19,6 +19,7 @@ from presentation import (AvatarMotion, bolt_pose, cast_pose, cast_windup,
 from spell_data import spell_catalog, spell_power
 from standard_combat import AbilitiesState, cast_standard, damage_area, poison_record, update_poison
 from summon_combat import constrain_to_circle, push_from, summon_catalog, summon_motion, summon_pulse
+from survival import CHUNK_SIZE, endless_landforms, experience_motion, experience_reward, survival_spawn_point
 
 
 def encounter_catalog():

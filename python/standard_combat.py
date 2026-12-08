@@ -184,7 +184,7 @@ class StandardCast:
             if ticks<=0:
                 continue
             status.until-=ticks*.55
-            self.api.hurt(foe,ticks*status.strength)
+            self.api.hurt(foe,ticks*status.strength,'periodic')
             if status.drainUntil>self.time:
                 self.api.heal(ticks*2)
             if status.until<=self.time:

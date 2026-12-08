@@ -1,14 +1,17 @@
 """Game session, spell queue, equipment rules and training statistics."""
 
 import json
+from collections import deque
 
-from encounters import stages
+from encounters import stage_roster
+from survival import Survival
 
 
 class GameState:
     def __init__(self):
         self.mode = 'menu'
         self.stage = 0
+        self.difficulty = 'normal'
         self.reset('menu')
 
     def reset(self, session):
@@ -17,6 +20,7 @@ class GameState:
         self.clock = self.shield = 0
         self.cooldowns = {}
         self.releases = []
+        self.survival = Survival()
 
     def tick(self, dt):
         self.clock += dt
@@ -56,7 +60,26 @@ class GameState:
         return ''
 
     def roster(self):
-        return json.dumps(stages[self.stage]['enemies'] if self.session == 'battle' else [])
+        if self.session != 'battle':
+            return '[]'
+        return json.dumps(stage_roster(self.stage, self.difficulty))
+
+    def next_spawns(self, alive, x, z):
+        roster = self.survival.spawn(self.clock, alive, x, z, self.difficulty)
+        return json.dumps(roster) if roster else ''
+
+    def gain_experience(self, amount):
+        levels = self.survival.gain(amount)
+        if levels:
+            self.health = 100
+        return levels
+
+    def damage_multiplier(self):
+        return self.survival.damage_multiplier if self.session == 'endless' else 1
+
+    def survival_status(self):
+        state = self.survival
+        return state.level, state.xp, state.required, state.next_boss
 
     def outcome(self, foe_count):
         if self.health <= 0:
@@ -68,15 +91,51 @@ class GameState:
 
 class TrainingStats:
     def __init__(self):
+        self.saved = {}
         self.reset()
 
     def reset(self):
         self.last_damage = self.total_damage = self.hits = 0
+        self.first = self.last = None
+        self.timeline = deque(maxlen=12)
+        self.sources = {}
+        self.kinds = {}
+        self.equipment = {}
 
-    def record(self, damage):
+    def record(self, damage, clock=0, spell='unknown', kind='direct', equipment='[]'):
+        if damage <= 0:
+            return
         self.last_damage = damage
         self.total_damage += damage
         self.hits += 1
+        if self.first is None:
+            self.first = clock
+        self.last = clock
+        self.timeline.append((clock - self.first, spell, kind, damage))
+        source = self.sources.setdefault(spell, [0, 0])
+        source[0] += damage
+        source[1] += 1
+        self.kinds[kind] = self.kinds.get(kind, 0) + damage
+        if equipment not in self.equipment:
+            self.equipment[equipment] = json.loads(equipment)
+
+    def _summary(self):
+        duration = self.last - self.first if self.first is not None else 0
+        return dict(damage=self.total_damage, hits=self.hits, duration=duration,
+                    dps=self.total_damage / duration if duration else 0)
+
+    def report(self):
+        ranking = sorted(self.sources.items(), key=lambda item: -item[1][0])
+        return json.dumps(dict(self._summary(), kinds=self.kinds,
+                               sources=[(spell, *values) for spell, values in ranking],
+                               timeline=list(reversed(self.timeline))))
+
+    def save(self, slot):
+        if slot in ('A', 'B') and self.hits:
+            self.saved[slot] = dict(self._summary(), configurations=list(self.equipment.values()))
+
+    def comparison(self):
+        return json.dumps(self.saved)
 
 
 def normalize_loadout(encoded, known, defaults, limit):

@@ -142,14 +142,16 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
   const physics=terrain?.logic??python.Terrain();
   let now=0;
 
-  function spawn(id,x,z,stage,index){
+  function spawn(id,x,z,stage,index,difficulty='normal',strength=1,boss=false){
     const type=enemyTypes[id];
     const model=createEnemyModel(id,type);
     const body=model.root;
     body.position.set(x,type.height+(terrain?.heightAt(x,z)??0),z);
     scene.add(body);
-    const [hp,attack,side]=pythonTuple(python.spawn_stats(id,stage,index));
-    const foe={id,type,model,body,hp,attack,side,windup:0,slow:0,flash:0,sequence:0,plan:null,marker:null};
+    const [hp,attack,side]=pythonTuple(python.spawn_stats(id,stage,index,difficulty,strength));
+    const attackStrength=strength*(1+stage*.037);
+    const foe={id,type,model,body,hp,maxHp:hp,difficulty,strength,attackStrength,boss,phase:1,attack:now+attack,side,
+      windup:0,slow:0,flash:0,sequence:0,plan:null,marker:null};
     foes.push(foe);
     return foe;
   }
@@ -224,7 +226,8 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
   }
 
   function aim(foe,kind,direction){
-    const attack=enemyAttacks[kind];
+    const [delay,damage,spreads]=pythonTuple(python.attack_profile(kind,foe.phase,foe.difficulty,foe.attackStrength));
+    const attack={...enemyAttacks[kind],delay,damage};
     const origin=foe.body.position.clone();
     const target=player.clone();
     [origin.y,target.y]=pythonTuple(python.attack_heights(kind,origin,player,physics));
@@ -241,14 +244,14 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
       charge=t=>{uniform.charge.value=t;};
     }
     foe.marker={group,charge};
-    foe.plan={kind,attack,origin,target,direction:direction.clone()};
+    foe.plan={kind,attack,spreads,phase:foe.phase,origin,target,direction:direction.clone()};
   }
 
   function fire(foe){
     const plan=foe.plan;
     const {kind,attack,origin,target,direction}=plan;
     if(kind==='orb'||kind==='barrage'){
-      for(const spread of kind==='barrage'?[-.21,0,.21]:[0]) launch(foe,plan,spread);
+      for(const spread of plan.spreads) launch(foe,plan,spread);
       hitEffect('orb',foe.body.position,foe.type.color,1);
     }else{
       const center=kind==='storm'?target:origin;
@@ -257,13 +260,14 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
     }
     clearMarker(foe);
     foe.plan=null;
-    python.finish_attack(foe,kind,now);
+    python.finish_attack(foe,kind,now,plan.phase,foe.difficulty);
   }
 
   function updateFoe(foe,dt,selected){
     const {body,type,model}=foe;
+    if(foe.id==='warden') foe.phase=python.enemy_phase(foe.id,foe.hp,foe.maxHp);
     const [action,cancelled,yaw,dx,dz,moving,charge,frozen,turn]=pythonTuple(
-      python.step_enemy(foe,player,foes,physics,now,dt,Boolean(foe.plan),foe.plan?.attack.delay??0));
+      python.step_enemy(foe,player,foes,physics,now,dt,Boolean(foe.plan),foe.plan?.attack.delay??0,foe.difficulty));
     if(cancelled){
       clearMarker(foe);
       foe.plan=null;
@@ -277,7 +281,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
     foe.flash=Math.max(0,foe.flash-dt);
     const hit=Math.pow(foe.flash/.18,1.28);
     model.impact(hit);
-    model.shell.emissive.setHex(foe.flash?0xffffff:frozen?0xcab5ff:foe.poison?0x7bc743:type.color);
+    model.shell.emissive.setHex(foe.flash?0xffffff:frozen?0xcab5ff:foe.poison?0x7bc743:foe.phase===2?0xff305d:type.color);
     model.shell.emissiveIntensity=hit>0 ? .28+hit*2.6 : foe.plan ? 1.1 : foe===selected ? .73 : .27;
     model.aura.material.opacity=foe.plan ? .36 : foe===selected ? .28 : .16;
     const windup=foe.plan?T.MathUtils.clamp(1-(foe.windup-now)/foe.plan.attack.delay,0,1):0;
@@ -324,6 +328,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
     clear(){
       for(const {group} of [...shots,...effects]) dispose(group);
       shots.length=effects.length=0;
+      now=0;
     }
   };
 }

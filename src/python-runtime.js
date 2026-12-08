@@ -1,4 +1,4 @@
-const sources=['physics','encounters','game_state','enemies','spell_data','spell_timing','ability_casts','standard_combat','model_config','catalog_combat','summon_combat','presentation','browser_api'];
+const sources=['physics','encounters','survival','game_state','enemies','spell_data','spell_timing','ability_casts','standard_combat','model_config','catalog_combat','summon_combat','presentation','browser_api'];
 const inNode=typeof process!=='undefined'&&Boolean(process.versions?.node);
 const location=new URL('../node_modules/pyodide/',import.meta.url);
 

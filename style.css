@@ -37,6 +37,18 @@ body.play #spells .spell kbd{position:absolute;top:6px;right:5px;padding:0 4px;f
 #dummyStats dt{color:var(--muted)}
 #dummyStats dd{margin:0;font-variant-numeric:tabular-nums}
 #dummyStats button{padding:3px 9px;font-size:.8rem}
+#trainingReport{width:min(760px,94vw);max-height:86vh;overflow:auto;padding:clamp(14px,3vw,26px);color:var(--white);background:#1a1328;border:1px solid var(--line);border-radius:13px}
+#trainingReport::backdrop{background:#0e091acc;backdrop-filter:blur(5px)}
+#trainingReport h2,#trainingReport h3{margin:.35rem 0}
+#trainingReport p,#trainingReport li{font-variant-numeric:tabular-nums}
+#trainingReport ol,#trainingReport ul{padding-inline-start:1.5rem;color:#ded4ed}
+#trainingReport li{margin:.32rem 0}
+.training-report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:1rem}
+.difficulty-picker{display:flex;flex-wrap:wrap;gap:.6rem 1.4rem;margin:12px 0 0;padding:.5rem .8rem .75rem;border:1px solid var(--line);border-radius:8px}
+.difficulty-picker label{cursor:pointer;padding:.2rem}
+.difficulty-picker input{accent-color:#c7a2ff}
+#survivalHud{margin-top:.65rem;color:#bceaf9;font-size:.84rem;font-variant-numeric:tabular-nums}
+#survivalHud progress{accent-color:#77dbeb;height:7px}
 #menu button{margin-bottom:6px}
 
 #stage{font-weight:800;margin-bottom:9px;color:#f1d0ff}

@@ -25,6 +25,9 @@ class Terrain:
     def add(self, box, walkable):
         self.obstacles.append((xyz(box.min), xyz(box.max), walkable))
 
+    def remove(self, box, walkable):
+        self.obstacles.remove((xyz(box.min), xyz(box.max), walkable))
+
     def height_at(self, x, z, ceiling=inf):
         return max(
             (hi[1] for lo, hi, walkable in self.obstacles

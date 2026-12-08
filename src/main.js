@@ -1,4 +1,4 @@
-import {python} from './python-runtime.js';
+import {python,pythonTuple} from './python-runtime.js';
 import {setupCatalogCombat} from './catalog-combat.js';
 import {extendSpellRange,projectileLifetime} from './spell-range.js';
 import {setupCombatFeedback} from './combat-feedback.js';
@@ -17,6 +17,7 @@ import {usesOriginalLibraryEffect} from './library-vfx.js';
 import {setupSpellAudio} from './spell-audio.js';
 import {setupAbilities} from './abilities.js';
 import {createTrainingDummy} from './training-dummy.js';
+import {setupExperienceGems} from './experience-gems.js';
 import {setupEnemies} from './enemies.js';
 import {stages} from './encounters.js';
 import {dodgeCooldown,setupPlayerMovement} from './player-movement.js';
@@ -41,6 +42,9 @@ const look = new T.Vector3();
 const movement = new T.Vector3();
 const mobility=setupPlayerMovement(player,eyeHeight,terrain,radius);
 const game=python.GameState();
+const experienceGems=setupExperienceGems(scene);
+const difficultyNames={easy:'簡單',normal:'普通',hard:'困難'};
+let survivalHudAt=0;
 let last=performance.now(), noticeUntil=0;
 let target, lastSpellId, dummy=null;
 const damageFormat=new Intl.NumberFormat('zh-TW',{maximumFractionDigits:1});
@@ -50,6 +54,8 @@ let graphicsLost=false, frameSuspended=false, lastDrawnMode;
 let drawing=false, failedDraws=0, reducedEffects=false;
 let lockRequest=0, lockTimeout, lockSince=0, pointerPosition=null;
 const stageSelect=el('stageSelect');
+const trainingReport=el('trainingReport');
+const spellIds=new Map(Object.entries(spells).map(([id,spell])=>[spell,id]));
 const cameraInput = setupCamera({emit:cast,onPose:avatar.setPose,accept:()=>!graphicsLost&&!frameSuspended&&!document.hidden&&
   (game.mode==='play'||(game.mode==='menu'&&!loadout.open&&!stageSelect.open))});
 
@@ -65,6 +71,7 @@ const abilities=setupAbilities({scene,player,foes,hurt,groundHeight:terrain.heig
   guard:until=>game.guard(until),
   teleport:(position,hp)=>{
     mobility.teleport(position);
+    arena.syncTerrain(player);
     if(hp!==undefined) game.health=hp;
     chase.follow(player);
   }
@@ -119,7 +126,9 @@ function setMode(next,pauseText) {
     paused:dummy?['訓練暫停',pauseText??'點擊繼續以返回訓練場。','繼續訓練']:
       ['戰鬥暫停',pauseText??'點擊繼續以返回戰鬥。','繼續戰鬥'],
     win:['第 '+(game.stage+1)+' 關通過',stages[game.stage].name+' · '+stages[game.stage].setting,'重玩本關'],
-    lose:['你被守衛擊倒了','第 '+(game.stage+1)+' 關 · '+stages[game.stage].name,'重試本關']
+    lose:game.session==='endless'
+      ?['無盡模式結束','存活 '+formatClock(game.clock)+' · 等級 '+pythonTuple(game.survival_status())[0],'再次挑戰']
+      :['你被守衛擊倒了','第 '+(game.stage+1)+' 關 · '+stages[game.stage].name,'重試本關']
   }[game.mode];
   [el('overlayTitle').textContent,el('overlayText').textContent,el('resume').textContent]=copy;
   el('pickStage').hidden=Boolean(dummy)||game.mode==='paused';
@@ -136,9 +145,11 @@ function reset(session='battle') {
   dummy=null;
   loadout.endTraining();
   enemies.clear();
+  experienceGems.clear();
   mobility.reset();
   feedback.clear();
-  arena.selectStage(session==='battle'?game.stage:null);
+  arena.selectStage(session==='battle'?game.stage:session==='endless'?'endless':null);
+  mobility.setRadius(radius);
   for (const shot of shots) shot.visual.remove();
   visuals.clear();
   terrainMarks.clear();
@@ -153,6 +164,7 @@ function reset(session='battle') {
   target=null;
   lastSpellId=null;
   player.set(0,eyeHeight,14);
+  arena.syncTerrain(player);
   camera.rotation.set(-.17,0,0);
   chase.follow(player);
   avatar.update(player,0,0,0);
@@ -163,13 +175,16 @@ function reset(session='battle') {
     loadout.startTraining();
   } else if (session==='battle') {
     for (const [index,[id,x,z]] of JSON.parse(game.roster()).entries()) {
-      enemies.spawn(id,x,z,game.stage,index);
+      enemies.spawn(id,x,z,game.stage,index,game.difficulty);
     }
   }
   el('enemies').hidden=Boolean(dummy);
   el('stage').hidden=Boolean(dummy);
-  el('stage').textContent='第 '+(game.stage+1)+' / '+stages.length+' 關 · '+stages[game.stage].name;
+  el('stage').textContent=(session==='endless'?'無盡模式':
+    '第 '+(game.stage+1)+' / '+stages.length+' 關 · '+stages[game.stage].name)+' · '+difficultyNames[game.difficulty];
   el('dummyStats').hidden=!dummy;
+  el('survivalHud').hidden=session!=='endless';
+  survivalHudAt=0;
   updateTrainingStats();
   updateHud();
 }
@@ -231,9 +246,21 @@ function updateHud() {
   el('dodgeMeter').value=dodgeCooldown-remaining;
   el('dodgeStatus').textContent=remaining?'冷卻 '+remaining.toFixed(1)+' 秒':'就緒';
   if (!dummy) el('enemies').textContent='剩餘守衛 '+foes.length;
+  if(game.session==='endless'&&game.clock>=survivalHudAt){
+    const [level,xp,required,nextBoss]=pythonTuple(game.survival_status());
+    el('survivalTime').textContent='存活 '+formatClock(game.clock);
+    el('survivalLevel').textContent=`等級 ${level} · 經驗 ${xp} / ${required} · 傷害 +${(level-1)*10}%`;
+    el('survivalXP').max=required;
+    el('survivalXP').value=xp;
+    el('survivalBoss').textContent=(foes.some(foe=>foe.boss)?'首領在場 · ':'')+'下次首領 '+formatClock(Math.ceil(nextBoss-game.clock));
+    survivalHudAt=game.clock+.20;
+  }
   for (const id of loadout.ids) {
     el(id+'-cd').style.width=(game.cooldown(id)/spells[id].cooldown)*100+'%';
   }
+}
+function formatClock(seconds){
+  return Math.floor(seconds/60)+':'+String(Math.floor(seconds)%60).padStart(2,'0');
 }
 function presentSpell(step,show) {
   try {return show();}
@@ -258,20 +285,24 @@ function disposeEffect(effect) {
   effect.mesh.material.dispose();
   effect.mesh.geometry.dispose();
 }
-function hurt(foe,damage,spell) {
+function hurt(foe,damage,spell,kind='direct') {
   if (!(damage>0)||!foes.includes(foe)) return;
-  const dealt=python.damage_enemy(foe,damage,game.clock,foe===dummy);
+  const dealt=python.damage_enemy(foe,damage*game.damage_multiplier(),game.clock,foe===dummy);
   foe.flash=.18;
   feedback.hit(foe.body.position,dealt,spell);
   presentSpell('spell-contact',()=>spellAudio.contact(dealt));
   foe.model?.impact(1);
   if (foe===dummy) {
-    dummy.record(dealt);
+    dummy.record(dealt,game.clock,spellIds.get(spell)??'unknown',kind,loadout.ids);
     updateTrainingStats();
     return;
   }
   if (foe.hp<=0) {
     const position=foe.body.position;
+    if(game.session==='endless'){
+      const reward=python.experience_reward(foe.id,foe.strength,foe.difficulty);
+      experienceGems.drop(position,reward,terrain.heightAt(position.x,position.z));
+    }
     removeFoe(foe,true);
     presentSpell('guard-defeat',()=>pulse(position,0xff7797,2,.35));
   }
@@ -361,7 +392,9 @@ function update(dt) {
   game.tick(dt);
   const yaw=camera.rotation.y;
   const speed=mobility.update(game.clock,dt,readMovement(),5.8*abilities.speed(game.clock));
+  arena.syncTerrain(player);
   chase.follow(player);
+  if(game.session==='endless') spawnSurvivalEnemies();
   avatar.update(player,yaw,speed,dt);
   for(let id=game.pop_release();id;id=game.pop_release()) release(id);
   target=findTarget();
@@ -419,9 +452,34 @@ function update(dt) {
   }
   visuals.update(dt);
   terrainMarks.update(dt);
+  if(game.session==='endless'&&game.health>0){
+    const collected=experienceGems.update(player,game.clock,dt);
+    if(collected){
+      if(game.gain_experience(collected)){
+        notify('升級！生命全滿 · 傷害提升');
+        presentSpell('level-up',()=>pulse(player,0x81eaff,3,.55));
+      }
+      survivalHudAt=0;
+    }
+  }
   updateHud();
   const result=game.outcome(foes.length);
   if(result) finish(result);
+}
+
+function spawnSurvivalEnemies(){
+  for(let i=foes.length-1;i>=0;i--){
+    const foe=foes[i];
+    if(!foe.boss&&foe.body.position.distanceToSquared(player)>72**2) removeFoe(foe);
+  }
+  const roster=game.next_spawns(foes.length,player.x,player.z);
+  if(!roster) return;
+  for(const [index,[id,x,z,strength,boss]] of JSON.parse(roster).entries()){
+    const [spawnX,spawnZ]=pythonTuple(python.survival_spawn_point(x,z,terrain.logic));
+    enemies.spawn(id,spawnX,spawnZ,0,index,game.difficulty,strength,boss);
+    if(boss) notify('首領現身 · 裂隙領主');
+  }
+  survivalHudAt=0;
 }
 
 const stageList=el('stageList');
@@ -437,16 +495,32 @@ for(const [index,stage] of stages.entries()){
     spellAudio.unlock();
     stageSelect.close();
     game.stage=index;
+    game.difficulty=selectedDifficulty();
     reset();
     enterBattle();
   };
   stageList.append(button);
 }
-function openStageSelect(){
+function selectedDifficulty(){
+  return stageSelect.querySelector('input[name="difficulty"]:checked').value;
+}
+function openStageSelect(endless=false){
   cameraInput.reset();
+  stageList.hidden=endless;
+  el('stageSelectTitle').textContent=endless?'無盡模式':'選擇關卡';
+  el('endlessDescription').hidden=el('beginEndless').hidden=!endless;
   stageSelect.showModal();
 }
-el('start').onclick=openStageSelect;
+el('start').onclick=()=>openStageSelect();
+el('endlessStart').onclick=()=>openStageSelect(true);
+el('beginEndless').onclick=()=>{
+  if(graphicsLost) return;
+  spellAudio.unlock();
+  game.difficulty=selectedDifficulty();
+  stageSelect.close();
+  reset('endless');
+  enterBattle();
+};
 el('pickStage').onclick=()=>{
   reset('menu');
   setMode('menu');
@@ -457,6 +531,51 @@ el('resetDamage').onclick=()=>{
   if (!dummy) return;
   dummy.resetDamage();
   updateTrainingStats();
+};
+const damageKinds={direct:'技能命中',periodic:'毒傷',summon:'召喚物'};
+const number=value=>damageFormat.format(value);
+const spellName=id=>spells[id]?.name??'未歸類技能';
+function reportRows(id,rows,empty){
+  el(id).replaceChildren(...(rows.length?rows:[empty]).map(line=>{
+    const item=document.createElement('li');
+    item.textContent=line;
+    return item;
+  }));
+}
+function drawTrainingReport(){
+  const report=dummy.report();
+  el('trainingSummary').textContent=
+    `總傷害 ${number(report.damage)} · 命中 ${report.hits} 次 · 平均 DPS ${report.duration?number(report.dps):'—'}（首末次命中相隔 ${number(report.duration)} 秒）`;
+  el('trainingDamageKinds').textContent=Object.entries(damageKinds)
+    .map(([kind,name])=>name+' '+number(report.kinds[kind]??0)).join(' · ');
+  reportRows('trainingSources',report.sources.map(([id,damage,hits])=>
+    `${spellName(id)} · ${number(damage)} 傷害 · ${hits} 次`),'尚無命中紀錄');
+  reportRows('trainingTimeline',report.timeline.map(([time,id,kind,damage])=>
+    `+${number(time)} 秒 · ${spellName(id)} · ${damageKinds[kind]} · ${number(damage)} 傷害`),'尚無命中紀錄');
+  const comparison=dummy.comparison();
+  reportRows('trainingComparison',['A','B'].map(slot=>{
+    const run=comparison[slot];
+    if(!run) return slot+' 尚未儲存';
+    const equipment=run.configurations.length===1?run.configurations[0].map(spellName).join('、'):'混合配置';
+    return `${slot} · ${equipment} · ${number(run.damage)} 傷害 · ${run.hits} 次 · DPS ${run.duration?number(run.dps):'—'}`;
+  }), '');
+  el('saveTrainingA').disabled=el('saveTrainingB').disabled=!report.hits;
+}
+function openTrainingReport(){
+  if(!dummy||game.mode!=='play') return;
+  keys.clear();
+  setMode('paused');
+  if(document.pointerLockElement===surface) document.exitPointerLock();
+  drawTrainingReport();
+  trainingReport.showModal();
+}
+el('openTrainingReport').onclick=openTrainingReport;
+trainingReport.addEventListener('close',()=>{
+  if(dummy&&game.mode==='paused') setMode(graphicsLost||document.hidden?'paused':'play');
+});
+for(const slot of ['A','B']) el('saveTraining'+slot).onclick=()=>{
+  dummy.saveRun(slot);
+  drawTrainingReport();
 };
 function openTrainingEquipment() {
   if (!dummy||game.mode!=='play') return;
@@ -470,7 +589,7 @@ function openTrainingEquipment() {
 el('trainingEquip').onclick=openTrainingEquipment;
 el('resume').onclick=()=>{
   spellAudio.unlock();
-  if(game.mode!=='paused') reset();
+  if(game.mode!=='paused') reset(game.session==='endless'?'endless':'battle');
   enterBattle();
 };
 el('relock').onclick=requestMouseLock;
@@ -503,7 +622,7 @@ surface.addEventListener('webglcontextlost',event=>{
   pointerPosition=null;
   cancelLockRequest();
   updatePointerStatus();
-  el('trainingStart').disabled=el('start').disabled=el('resume').disabled=true;
+  el('trainingStart').disabled=el('start').disabled=el('endlessStart').disabled=el('resume').disabled=true;
   el('graphicsStatus').textContent='3D 畫面暫時中斷，恢復後會接續戰鬥。';
 });
 surface.addEventListener('webglcontextrestored',()=>{
@@ -511,7 +630,7 @@ surface.addEventListener('webglcontextrestored',()=>{
   failedDraws=0;
   frameSuspended=false;
   lastDrawnMode=undefined;
-  el('trainingStart').disabled=el('start').disabled=el('resume').disabled=false;
+  el('trainingStart').disabled=el('start').disabled=el('endlessStart').disabled=el('resume').disabled=false;
   el('graphicsStatus').textContent='';
   updatePointerStatus();
   notify('3D 畫面已恢復');
@@ -555,6 +674,10 @@ surface.addEventListener('pointerdown',event=>{
 });
 addEventListener('keydown',event=>{
   if(game.mode!=='play') return;
+  if(event.code==='KeyY'&&dummy){
+    if(!event.repeat) openTrainingReport();
+    return;
+  }
   if (event.code==='KeyT'&&dummy) {
     if (!event.repeat) openTrainingEquipment();
     return;

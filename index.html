@@ -18,6 +18,7 @@
   <p>裂隙已開啟。用手勢施法，擊退競技場裡的守衛。</p>
   <button id="start">選擇關卡 <span>↗</span></button>
   <button id="trainingStart">進入訓練場</button>
+  <button id="endlessStart">無盡模式</button>
   <button id="enable">開啟攝影機練習</button>
   <button id="equipment">技能裝備</button>
   <div class="controls"><kbd>W A S D</kbd> 移動　 <kbd>滑鼠</kbd> 視角　 <kbd>空白鍵 ×2</kbd> 二段跳　 <kbd>Shift</kbd> 閃避　 <kbd>P</kbd> 暫停</div>
@@ -25,6 +26,12 @@
 </main>
 <section id="overlay" hidden><h2 id="overlayTitle"></h2><p id="overlayText"></p><button id="resume"></button><button id="pickStage" hidden>選擇關卡</button><button id="home">返回首頁</button></section>
 <div id="hud" hidden><div id="stage"></div><div class="health-label">生命 <b id="hp">100</b></div><progress id="health" max="100" value="100"></progress><div id="enemies"></div>
+  <section id="survivalHud" hidden aria-label="無盡模式進度">
+    <div id="survivalTime"></div>
+    <div id="survivalLevel"></div>
+    <progress id="survivalXP" max="50" value="0" aria-label="升級經驗"></progress>
+    <div id="survivalBoss"></div>
+  </section>
   <div id="dodgeHud"><div>閃避 <kbd>Shift</kbd> <span id="dodgeStatus">就緒</span></div>
     <progress id="dodgeMeter" max=".88" value=".88" aria-label="閃避冷卻"></progress></div>
   <section id="dummyStats" hidden aria-label="測試木樁傷害">
@@ -33,6 +40,7 @@
     <div><dt>累計傷害</dt><dd id="totalDamage">0</dd></div>
     <div><dt>命中次數</dt><dd id="hitCount">0</dd></div></dl>
     <button id="resetDamage" type="button">清除統計</button>
+    <button id="openTrainingReport" type="button">傷害分析 <kbd>Y</kbd></button>
   </section></div>
 <p id="lookMode" hidden>移動滑鼠轉向 · 點擊遊戲畫面可鎖定滑鼠</p>
 <div id="aim" hidden>✛</div>
@@ -45,11 +53,37 @@
   <div id="sequence"></div>
 </aside>
 <footer id="spells" aria-label="已裝備技能"></footer>
+<dialog id="trainingReport" aria-labelledby="trainingReportTitle">
+  <div class="loadout-head">
+    <h2 id="trainingReportTitle">訓練場傷害分析</h2>
+    <form method="dialog"><button>返回訓練</button></form>
+  </div>
+  <p id="trainingSummary"></p>
+  <p id="trainingDamageKinds"></p>
+  <div class="training-report-grid">
+    <section><h3>技能傷害</h3><ol id="trainingSources"></ol></section>
+    <section><h3>最近 12 次命中</h3><ol id="trainingTimeline"></ol></section>
+  </div>
+  <section aria-labelledby="trainingCompareTitle">
+    <h3 id="trainingCompareTitle">配置比較</h3>
+    <button id="saveTrainingA" type="button">儲存為 A</button>
+    <button id="saveTrainingB" type="button">儲存為 B</button>
+    <ul id="trainingComparison"></ul>
+  </section>
+</dialog>
 <dialog id="stageSelect" aria-labelledby="stageSelectTitle">
   <div class="loadout-head">
     <h2 id="stageSelectTitle">選擇關卡</h2>
     <form method="dialog"><button>返回</button></form>
   </div>
+  <fieldset class="difficulty-picker">
+    <legend>難度</legend>
+    <label><input type="radio" name="difficulty" value="easy"> 簡單</label>
+    <label><input type="radio" name="difficulty" value="normal" checked> 普通</label>
+    <label><input type="radio" name="difficulty" value="hard"> 困難</label>
+  </fieldset>
+  <p id="endlessDescription" hidden>敵人會持續出現，每五分鐘出現一名首領。靠近擊敗敵人留下的經驗結晶，即可吸收並升級。</p>
+  <button id="beginEndless" type="button" hidden>開始無盡</button>
   <div id="stageList"></div>
 </dialog>
 <dialog id="loadout" aria-labelledby="loadoutTitle">

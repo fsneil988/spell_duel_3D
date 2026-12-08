@@ -140,8 +140,8 @@ test('player mobility caps jumps at two until landing and gates directional dodg
   assert.ok(player.z<0);
 });
 
-test('five encounters add pressure and each enemy has a defined attack',()=>{
-  assert.equal(stages.length,5);
+test('ten encounters add pressure and each enemy has a defined attack',()=>{
+  assert.equal(stages.length,10);
   let previous=0;
   for(const stage of stages){
     const hp=stage.enemies.reduce((sum,[id])=>sum+enemyTypes[id].hp,0);
