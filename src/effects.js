@@ -1,3 +1,4 @@
+import {python,pythonTuple} from './python-runtime.js';
 import {makeRockBurst,makeStoneShot} from './spell-objects.js';
 import {attachLibraryEffect,disposeLibraryEffect,usesOriginalLibraryEffect} from './library-vfx.js';
 import {chaosImpact} from './chaos-effects.js';
@@ -10,7 +11,6 @@ const TAU=Math.PI*2;
 const up=new T.Vector3(0,1,0);
 const forward=new T.Vector3(0,0,1);
 const white=0xfff3df;
-const clampProgress=value=>Math.max(0,Math.min(1,value));
 const textureLoader=new T.TextureLoader();
 const flameTexture=textureLoader.load('/assets/flame_04.png');
 
@@ -43,14 +43,7 @@ function scatter(group,count,color,geometry,spread,gravity=3) {
     const speed=spread*(.4+Math.random()*.65);
     return {piece,x:Math.cos(angle)*speed,z:Math.sin(angle)*speed,y:.65+Math.random()*2.4};
   });
-  return (t,visible=true)=>{
-    for (const {piece,x,y,z} of pieces) {
-      piece.visible=visible;
-      piece.position.set(x*t,Math.max(-.08,y*t-gravity*t*t),z*t);
-      piece.rotation.set(t*5,t*7,0);
-      piece.scale.setScalar(1-.65*t);
-    }
-  };
+  return (t,visible=true)=>python.scatter_frame(pieces,gravity,t,visible);
 }
 function dispose(group) {
   const geometries=new Set();
@@ -67,43 +60,23 @@ const impacts={
   shield(group,{color}) {
     const shell=mesh(group,new T.IcosahedronGeometry(1.85,1),color,.37,true);
     const bands=[arc(group,color,1.65,.032),arc(group,white,1.79,.018)];
-    return {duration:1.8,animate:t=>{
-      shell.rotation.y=t*1.2;
-      bands.forEach((band,i)=>band.rotation.set(.65+i*1.25,t*2+i,0));
-      group.scale.setScalar(.7+.3*Math.min(1,t*12));
-    }};
+    return {duration:1.8,animate:t=>python.impact_frame('shield',t,shell,bands,group)};
   },
   fire(group,{layers,size}) {
     const flash=flame(group,0xffad55);
     const embers=scatter(group,8*layers,0xff953d,new T.OctahedronGeometry(.105),2.2*size);
-    return {duration:.94,animate:t=>{
-      flash.position.y=t*.6;
-      flash.scale.setScalar(size*(.6+3*t));
-      flash.material.rotation=t*.65;
-      embers(t);
-    }};
+    return {duration:.94,animate:t=>{python.impact_frame('fire',t,flash,size);embers(t);}};
   },
   ice(group,{range,layers,size}) {
     const spikes=Array.from({length:layers*5},(_,i)=>{
       const crystal=mesh(group,new T.OctahedronGeometry(1),i%3===0?white:0x8beaff,.82);
       return {crystal,dist:range*(.22+.76*i/(layers*5-1)),angle:i*2.39996};
     });
-    return {duration:.98,animate:t=>{
-      for (const {crystal,dist,angle} of spikes) {
-        const rise=Math.max(0,Math.min(1,(t-dist/range*.45)*8));
-        crystal.position.set(Math.cos(angle)*dist,rise*.55,Math.sin(angle)*dist);
-        crystal.scale.set(.24*rise,size*rise,.26*rise);
-        crystal.rotation.z=Math.sin(angle)*.3;
-      }
-    }};
+    return {duration:.98,animate:t=>python.impact_frame('ice',t,spikes,range,size)};
   },
   gust(group,{color,size,layers}) {
     const blades=Array.from({length:layers},()=>crescent(group,color));
-    return {duration:.43,animate:t=>blades.forEach((blade,i)=>{
-      blade.rotation.set(t*.7,.35*i,t*3+i*Math.PI);
-      blade.position.z=-t*2.4;
-      blade.scale.setScalar(size*(.55+t));
-    })};
+    return {duration:.43,animate:t=>python.impact_frame('gust',t,blades,size)};
   },
   spark(group,{color,layers,range}) {
     for (let branch=0;branch<layers;branch++) {
@@ -122,10 +95,7 @@ const impacts={
     }
     const flash=arc(group,color,1,.09);
     flash.rotation.x=Math.PI/2;
-    return {duration:.36,animate:t=>{
-      flash.scale.setScalar(.3+range*t);
-      group.rotation.y=Math.floor(t*6)*.3;
-    }};
+    return {duration:.36,animate:t=>python.impact_frame('spark',t,flash,group,range)};
   },
   nova(group,{range,layers}) {
     const count=layers*6;
@@ -177,7 +147,7 @@ const impacts={
     // The shader places the quads around the center, outside their base geometry.
     ring.frustumCulled=false;
     group.add(ring);
-    return {duration:1.25,animate:t=>{uniforms.age.value=clampProgress((t-.21)*1.7);}};
+    return {duration:1.25,animate:t=>python.impact_frame('nova',t,uniforms.age)};
   },
   stone(group,{color,layers,size}) {
     const chunks=scatter(group,5*layers,color,new T.DodecahedronGeometry(.28),3.5*size,4);
@@ -200,12 +170,7 @@ const impacts={
       group.add(vine);
       return vine;
     });
-    return {duration:1.05,animate:t=>vines.forEach((vine,i)=>{
-      const rise=Math.min(1,Math.max(0,t*5-i*.1));
-      vine.visible=rise>.02;
-      vine.scale.y=Math.max(.02,rise);
-      vine.rotation.z=Math.sin(t*9+i)*.12;
-    })};
+    return {duration:1.05,animate:t=>python.impact_frame('snare',t,vines)};
   },
   meteor(group,{color,range,layers,size,onLand}) {
     const incoming=new T.Group();
@@ -219,14 +184,8 @@ const impacts={
     const debris=scatter(group,layers*6,color,new T.IcosahedronGeometry(.16),range,5);
     let landed=false;
     return {duration:1.31,animate:t=>{
-      const flight=Math.min(1,t/.27);
-      incoming.visible=flight<1;
-      incoming.position.set((1-flight)*3,(1-flight)*9,flight-1);
-      rock.rotation.set(t*6,t*9,0);
-      shock.visible=flight===1;
-      if (flight===1&&!landed) {landed=true;onLand();}
-      const blast=Math.max(0,(t-.27)/.73);
-      shock.scale.setScalar(.01+range*blast);
+      const [arrived,blast]=pythonTuple(python.impact_frame('meteor',t,incoming,rock,shock,range));
+      if(arrived&&!landed){landed=true;onLand();}
       debris(blast,landed);
     }};
   },
@@ -245,25 +204,7 @@ const impacts={
     stones.frustumCulled=false;
     stones.instanceMatrix.setUsage(T.DynamicDrawUsage);
     group.add(stones);
-    return {duration:1.92,animate:t=>{
-      core.rotation.set(t*4,t*7,0);
-      for(let i=0;i<stones.count;i++) {
-        const sweep=Math.max(0,Math.min(1,(t-i*.008)*1.16));
-        const theta=i*2.399+sweep*(3.6+i%3*.2);
-        const radial=range*(.89-sweep*.55)*(1-i%4*.047);
-        const altitude=Math.sin(sweep*Math.PI*.84)*(2.8+i%5*.89);
-        piece.position.set(Math.cos(theta)*radial,altitude,Math.sin(theta)*radial);
-        piece.rotation.set(i+sweep*8,sweep*6+i*.2,i*.6-sweep*5);
-        piece.scale.setScalar(.001+Math.min(1,sweep*12)*(.19+i%4*.095));
-        piece.updateMatrix();
-        stones.setMatrixAt(i,piece.matrix);
-      }
-      stones.instanceMatrix.needsUpdate=true;
-      arms.forEach((arm,i)=>{
-        arm.rotation.y=i*TAU/arms.length+t*6;
-        arm.scale.setScalar(.15+.85*Math.min(1,t*2.1));
-      });
-    }};
+    return {duration:1.92,animate:t=>python.impact_frame('storm',t,core,stones,piece,arms,range)};
   }
 };
 
@@ -358,18 +299,18 @@ export function setupEffects(scene,light) {
       const tail=flame(group,0xff7d35);
       tail.position.z=-.4;
       tail.scale.set(.95,1.55,1);
-      animate=t=>{tail.material.rotation=t*10;tail.scale.x=.9+Math.sin(t*35)*.22;};
+      animate=t=>python.impact_frame('fire_projectile',t,tail);
     } else if (id==='gust') {
       const blade=crescent(group,0xb7ffd8);
       blade.rotation.x=-.55;
       const wake=crescent(group,0xf4fff7);
       wake.position.z=-.46;
       wake.scale.setScalar(.74);
-      animate=t=>{blade.rotation.z=t*2;wake.rotation.z=t*2;};
+      animate=t=>python.impact_frame('gust_projectile',t,blade,wake);
     } else {
       const boulder=mesh(group,new T.DodecahedronGeometry(.38),0x9a714d);
       const grain=mesh(group,new T.IcosahedronGeometry(.43,0),0xdcb286,.8,true);
-      animate=t=>{boulder.rotation.set(t*6,t*10,0);grain.rotation.copy(boulder.rotation);};
+      animate=t=>python.impact_frame('stone_projectile',t,boulder,grain);
     }
     scene.add(group);
     const trail=attachLibraryEffect(group,id,spells[id],{projectile:true})??finishProjectile(group,id);
@@ -414,7 +355,9 @@ export function setupEffects(scene,light) {
         continue;
       }
       const t=Math.min(1,effect.age/effect.duration);
-      if (effect.id==='storm') stormIntensity=Math.max(stormIntensity,Math.sin(t*Math.PI)**.7);
+      const power=spellPower(spells[effect.id]);
+      const [brightness,opacityScale,storm]=pythonTuple(python.impact_lighting(effect.id,t,power.layers));
+      stormIntensity=Math.max(stormIntensity,storm);
       try {
         effect.animate(t);
         effect.animateFinish?.(t);
@@ -427,22 +370,13 @@ export function setupEffects(scene,light) {
         effect.finishLanding();
         continue;
       }
-      const start=effect.id==='meteor'?.27:0;
-      const phase=Math.max(0,(t-start)/(1-start));
-      const power=spellPower(spells[effect.id]);
-      const glow=Math.min(1,phase*22)*(1-phase)**2*power.layers;
-      const pulse=power.layers>=4 ? Math.max(0,1-Math.abs(phase-.18)*7)*1.45 : 0;
-      const brightness=glow+pulse;
       if (light && brightness>brightest) {
         brightest=brightness;
         light.position.copy(effect.group.position);
         light.position.y+=1.15;
         light.color.setHex(spells[effect.id].color);
       }
-      for (const [material,opacity] of effect.materials) {
-        const fade=effect.id==='spark'?.55+Math.sin(t*55)*.39:1;
-        material.opacity=opacity*fade*Math.min(1,(1-t)*2.4);
-      }
+      for(const [material,opacity] of effect.materials) material.opacity=opacity*opacityScale;
       if (t>=1) {remove(effect.group);active.splice(i,1);}
     }
     if (light) light.intensity=brightest*18;

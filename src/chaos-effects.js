@@ -1,3 +1,4 @@
+import {python} from './python-runtime.js';
 import {vfxTexture} from './vfx-textures.js';
 import * as T from 'three';
 
@@ -197,53 +198,5 @@ export function chaosImpact(group,id,{color,range}) {
   const flecks=particleCloud(group,accent,tint,style===3?9:16);
   const darkCore=style===5?sprite(group,'flash',0x080315,true):null;
 
-  return {duration,animate(t){
-    const rise=1-Math.pow(1-t,3);
-    const fade=1-t;
-    const pulse=Math.sin(Math.PI*t);
-    ground.material.uniforms.time.value=t;
-    for (const [index,sheet] of sheets.entries()) {
-      sheet.material.uniforms.time.value=Math.max(0,t-index*(style===3?.045:.023));
-      sheet.position.y=range*(style===6?.59:.34);
-      const size=range*(.75+rise*.25);
-      sheet.scale.set(size*width,size*height,1);
-      sheet.rotation.y=index*Math.PI/3+t*(style===1?1.32:style===9?.68:.12);
-      sheet.rotation.z=style===3?(index%2?-.58:.46):0;
-      if (style===7) {
-        const angle=index*Math.PI/3;
-        sheet.position.set(Math.cos(angle)*range*.58*rise,.75,Math.sin(angle)*range*.58*rise);
-        sheet.scale.set(range*.36,range*.65,1);
-        sheet.rotation.z=(index%2?-.23:.23)*rise;
-      }
-    }
-    flash.position.y=range*.31;
-    flash.scale.setScalar(range*(.58+rise*1.1));
-    flash.material.opacity=Math.min(1,t*17)*Math.pow(fade,9)*1.45;
-
-    for (const [i,cloud] of fog.entries()) {
-      const a=i*Math.PI/2+t*.55;
-      const radius=range*(.16+rise*.38);
-      cloud.position.set(Math.cos(a)*radius,.33+range*.13*t,Math.sin(a)*radius);
-      cloud.scale.setScalar(range*(.65+t*.52));
-      cloud.material.rotation=a;
-      cloud.material.opacity=Math.sin(Math.PI*Math.pow(t,.85))*.26;
-    }
-    for (const {item,angle,seed} of flecks) {
-      const age=Math.max(0,(t-seed*.22)/(1-seed*.22));
-      const inward=style===5;
-      const spin=angle+age*(style===1?5.2:inward?3.8:style===9?2:.43);
-      const distance=range*(.34+seed*.70)*(inward?1-age:Math.sqrt(age));
-      const lift=style===6?age*range*1.8:style===4||style===8?.17:Math.sin(Math.PI*age*.9)*range*(.10+seed*.42);
-      item.position.set(Math.cos(spin)*distance,.12+lift,Math.sin(spin)*distance);
-      const size=range*(.086+seed*.10)*(1-age*.68);
-      item.scale.set(size*(style===3?3.6:1),size*(style===6?4.8:style===2?1.4:2),1);
-      item.material.rotation=style===6?0:-spin+age*.4;
-      item.material.opacity=Math.min(1,age*16)*(1-age)**1.5;
-    }
-    if (darkCore) {
-      darkCore.position.y=range*.38;
-      darkCore.scale.setScalar(range*(.28+.63*pulse));
-      darkCore.material.opacity=pulse*.94;
-    }
-  }};
+  return {duration,animate:t=>python.chaos_frame(t,style,range,width,height,ground,sheets,flash,fog,flecks,darkCore)};
 }

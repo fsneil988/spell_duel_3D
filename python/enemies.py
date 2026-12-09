@@ -3,7 +3,25 @@
 from math import atan2, cos, floor, hypot, sin, sqrt
 
 from encounters import DIFFICULTIES, enemyAttacks, enemyTypes
-from physics import segment_gap_squared, xyz
+from physics import PLAYER_HEIGHT, PLAYER_RADIUS, cylinder_blocks, segment_gap_squared, xyz
+
+
+def enemy_footprint(kind):
+    scale = enemyTypes[kind]['scale']
+    radius, height = {
+        'blade': (.65, 1.93), 'shooter': (.63, 2.04), 'brute': (.87, 2.03),
+        'oracle': (.63, 2.40), 'warden': (.83, 2.29),
+    }[kind]
+    return radius * scale, height * scale
+
+
+def enemy_spawn_position(terrain, kind, x, z, arena_radius, foes, player):
+    radius, _ = enemy_footprint(kind)
+    occupied = [(player.x, player.z, PLAYER_RADIUS)]
+    for foe in foes:
+        pos = foe.body.position
+        occupied.append((pos.x, pos.z, getattr(foe, 'collisionRadius', .45)))
+    return terrain.spawn_position(x, z, radius, arena_radius, occupied=occupied)
 
 
 def spawn_stats(enemy_id, stage, index, difficulty='normal', strength=1):
@@ -69,7 +87,7 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
     x, _, z = xyz(pos)
     kind = enemyTypes[foe.id]
     base = terrain.height_at(x, z)
-    radius = .58 * kind['scale']
+    radius, height = enemy_footprint(foe.id)
     if not terrain.free_at(x, z, base, radius, 0):
         safe = terrain.spawn_position(x, z, radius)
         if safe is not None:
@@ -114,17 +132,26 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
                     movement = 1
             length = hypot(mx, mz) or 1
             speed = kind['speed'] * (.35 if foe.slow > now else 1) * DIFFICULTIES[difficulty]['speed']
-            terrain.steer_xz(pos, mx / length, mz / length, dt * movement * speed, base, radius, foe.side)
+            player_base = player.y - 1.65
+            def clears_player(x, z, nx, nz, feet):
+                return not cylinder_blocks(x, z, nx, nz, feet, height,
+                                           player.x, player.z, player_base,
+                                           player_base + PLAYER_HEIGHT, radius + PLAYER_RADIUS)
+            terrain.steer_xz(pos, mx / length, mz / length, dt * movement * speed, base, radius, foe.side, clears_player)
             for other in foes:
                 if other == foe:
                     continue
                 other_pos = other.body.position
                 ox, oz = pos.x - other_pos.x, pos.z - other_pos.z
                 gap = hypot(ox, oz)
-                if .001 < gap < 1.24:
-                    push = dt * (1.24 - gap) * 2 / gap
-                    terrain.move_xz(pos, ox * push, oz * push, base, radius, .48)
+                minimum_gap = radius + getattr(other, 'collisionRadius', .45)
+                if .001 < gap < minimum_gap:
+                    push = dt * (minimum_gap - gap) * 3 / gap
+                    terrain.move_xz(pos, ox * push, oz * push, base, radius, .48, clears_player)
 
+    base = terrain.supports_at(pos.x, pos.z, base + .48, radius)
+    pos.y = base + kind['height'] + sin(now * 4 + pos.x) * .055
+    foe.collisionBase = base
     return action, cancelled, yaw, dx, dz, abs(movement), charge, frozen, not planned
 
 

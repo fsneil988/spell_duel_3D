@@ -13,6 +13,7 @@ export function setupPlayerMovement(player,eyeHeight,terrain,arenaRadius=Infinit
     dodge:(time,direction,yaw)=>movement.dodge(time,direction,yaw),
     dodging:time=>movement.dodging(time),
     dodgeRemaining:time=>movement.dodge_remaining(time),
-    update:(time,dt,direction,speed)=>movement.update(player,physics,time,dt,direction,speed)
+    get airborne(){return movement.airborne;},
+    update:(time,dt,direction,speed,foes=[])=>movement.update(player,physics,time,dt,direction,speed,foes)
   };
 }

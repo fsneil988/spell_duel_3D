@@ -51,6 +51,20 @@ class GameStateTests(unittest.TestCase):
 
 
 class PhysicsAndEnemyTests(unittest.TestCase):
+    def test_player_stops_at_enemy_body_but_can_pass_above_it(self):
+        terrain = Terrain()
+        movement = PlayerMovement(1.65, 29)
+        player = vector(0, 1.65)
+        enemy = Point(body=Point(position=vector(2, .75)), collisionBase=0,
+                      collisionHeight=1.2, collisionRadius=.6)
+        movement.update(player, terrain, .45, .45, vector(1), 5.8, [enemy])
+        self.assertLessEqual(player.x, .97)
+        player.y = 3.45
+        movement.update(player, terrain, .60, .15, vector(1), 5.8, [enemy])
+        self.assertGreater(player.x, 1.60)
+        movement.update(player, terrain, .80, .20, vector(), 0, [enemy])
+        self.assertAlmostEqual(player.y, 2.85)
+
     def test_player_lands_on_solid_cover_after_jump(self):
         terrain = Terrain()
         terrain.add(Point(min=vector(-1, 0, -1), max=vector(1, 2, 1)), False)

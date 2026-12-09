@@ -2,6 +2,9 @@
 
 from math import ceil, cos, hypot, inf, isfinite, sin, sqrt, tau
 
+PLAYER_RADIUS = .44
+PLAYER_HEIGHT = 1.82
+
 
 def xyz(point):
     return point.x, point.y, point.z
@@ -57,9 +60,12 @@ class Terrain:
     def can_occupy(self, point, feet, radius, step):
         return self.free_at(point.x, point.z, feet, radius, step)
 
-    def spawn_position(self, x, z, radius, arena_radius=inf, fixed_feet=None):
+    def spawn_position(self, x, z, radius, arena_radius=inf, fixed_feet=None, occupied=()):
         def check(px, pz):
             if hypot(px, pz) > arena_radius - radius:
+                return None
+            if any((px - cx) ** 2 + (pz - cz) ** 2 < (radius + width) ** 2
+                   for cx, cz, width in occupied):
                 return None
             floor = self.height_at(px, pz) if fixed_feet is None else fixed_feet
             if self.free_at(px, pz, floor, radius, 0):
@@ -87,15 +93,19 @@ class Terrain:
                     return safe
         return None
 
-    def move_xz(self, point, dx, dz, feet, radius, step=.24):
+    def move_xz(self, point, dx, dz, feet, radius, step=.24, can_move=None):
         count = max(1, ceil(hypot(dx, dz) / .25))
         dx, dz = dx / count, dz / count
         x, z = point.x, point.z
         for _ in range(count):
-            if self.free_at(x + dx, z, feet, radius, step):
+            if self.free_at(x + dx, z, feet, radius, step) and (
+                can_move is None or can_move(x, z, x + dx, z, feet)
+            ):
                 x += dx
                 feet = max(feet, self.supports_at(x, z, feet + step, radius))
-            if self.free_at(x, z + dz, feet, radius, step):
+            if self.free_at(x, z + dz, feet, radius, step) and (
+                can_move is None or can_move(x, z, x, z + dz, feet)
+            ):
                 z += dz
             feet = max(feet, self.supports_at(x, z, feet + step, radius))
         point.x, point.z = x, z
@@ -104,7 +114,7 @@ class Terrain:
     def move(self, point, offset, feet, radius, step=.24):
         self.move_xz(point, offset.x, offset.z, feet, radius, step)
 
-    def steer_xz(self, point, dx, dz, distance, feet, radius, side):
+    def steer_xz(self, point, dx, dz, distance, feet, radius, side, can_move=None):
         distance_ahead = min(1.15, abs(distance) + .66) * (1 if distance >= 0 else -1)
         if distance and not self.free_at(
             point.x + dx * distance_ahead, point.z + dz * distance_ahead, feet, radius, .48
@@ -113,7 +123,7 @@ class Terrain:
             if not self.free_at(point.x + dx * .78, point.z + dz * .78, feet, radius, .48):
                 dx, dz = -dx, -dz
             distance = abs(distance)
-        self.move_xz(point, dx * distance, dz * distance, feet, radius, .48)
+        self.move_xz(point, dx * distance, dz * distance, feet, radius, .48, can_move)
 
     def steer(self, point, direction, distance, feet, radius, side):
         self.steer_xz(point, direction.x, direction.z, distance, feet, radius, side)
@@ -172,8 +182,16 @@ class Terrain:
 DODGE_COOLDOWN = .88
 
 
+def cylinder_blocks(x, z, next_x, next_z, feet, height, center_x, center_z, base, top, radius):
+    if feet >= top or feet + height <= base:
+        return False
+    next_gap = (next_x - center_x) ** 2 + (next_z - center_z) ** 2
+    old_gap = (x - center_x) ** 2 + (z - center_z) ** 2
+    return next_gap < radius ** 2 and next_gap < old_gap
+
+
 class PlayerMovement:
-    body_radius = .30
+    body_radius = PLAYER_RADIUS
     dodge_duration = .22
     dodge_speed = 19
 
@@ -185,6 +203,7 @@ class PlayerMovement:
     def reset(self):
         self.vertical_speed = self.jumps = self.dodge_until = self.dodge_ready = 0
         self.dash_x = self.dash_z = 0
+        self.airborne = False
 
     def on_teleport(self, player, terrain):
         self.vertical_speed = 0
@@ -228,20 +247,38 @@ class PlayerMovement:
     def dodge_remaining(self, time):
         return max(0, self.dodge_ready - time)
 
-    def update(self, player, terrain, time, dt, movement, speed):
+    def update(self, player, terrain, time, dt, movement, speed, foes=()):
         dash_time = min(dt, max(0, self.dodge_until - time + dt))
         walk = speed * (dt - dash_time)
         dash = self.dodge_speed * dash_time
         feet = player.y - self.eye_height
+        bodies = []
+        reach = dash + walk + 3
+        for foe in foes:
+            position = foe.body.position
+            if abs(position.x - player.x) > reach or abs(position.z - player.z) > reach:
+                continue
+            body_radius = getattr(foe, 'collisionRadius', .45)
+            base = getattr(foe, 'collisionBase', 0)
+            top = base + getattr(foe, 'collisionHeight', 1.65)
+            bodies.append((position.x, position.z, base, top, body_radius + self.body_radius))
+
+        def clears_foes(x, z, nx, nz, height):
+            return not any(cylinder_blocks(x, z, nx, nz, height, PLAYER_HEIGHT, *body) for body in bodies)
+
         if not terrain.free_at(player.x, player.z, feet, self.body_radius, .24):
             safe = terrain.spawn_position(player.x, player.z, self.body_radius, self.radius, feet)
             if safe is not None:
                 player.x, _, player.z = safe
         stepped_feet = terrain.move_xz(player, self.dash_x * dash + movement.x * walk,
-                                       self.dash_z * dash + movement.z * walk, feet, self.body_radius)
+                                       self.dash_z * dash + movement.z * walk, feet, self.body_radius,
+                                       can_move=clears_foes if bodies else None)
         x, z = player.x, player.z
         floor = max(terrain.supports_at(x, z, stepped_feet, self.body_radius),
                     terrain.supports_at(x, z, feet + .015, self.body_radius, True))
+        for cx, cz, _, top, extent in bodies:
+            if feet >= top - .015 and (x - cx) ** 2 + (z - cz) ** 2 < extent ** 2:
+                floor = max(floor, top)
         grounded = floor + self.eye_height
         height = player.y
         if self.vertical_speed or height > grounded + .001:
@@ -251,6 +288,7 @@ class PlayerMovement:
             height = grounded
             self.jumps = self.vertical_speed = 0
         player.y = height
+        self.airborne = height > grounded + .015
         flat_limit(player, self.radius)
         return self.dodge_speed if dash_time else hypot(movement.x, movement.z) * speed
 

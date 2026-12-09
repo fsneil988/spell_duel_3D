@@ -391,11 +391,12 @@ function readMovement() {
 function update(dt) {
   game.tick(dt);
   const yaw=camera.rotation.y;
-  const speed=mobility.update(game.clock,dt,readMovement(),5.8*abilities.speed(game.clock));
+  const speed=mobility.update(game.clock,dt,readMovement(),5.8*abilities.speed(game.clock),foes);
   arena.syncTerrain(player);
   chase.follow(player);
   if(game.session==='endless') spawnSurvivalEnemies();
-  avatar.update(player,yaw,speed,dt);
+  avatar.update(player,yaw,speed,dt,mobility.airborne);
+  avatar.setCameraDistance(camera,player);
   for(let id=game.pop_release();id;id=game.pop_release()) release(id);
   target=findTarget();
   abilities.update(game.clock,dt,game.health,target);

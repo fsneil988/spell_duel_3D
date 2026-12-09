@@ -144,7 +144,8 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
 
   function spawn(id,x,z,stage,index,difficulty='normal',strength=1,boss=false){
     const type=enemyTypes[id];
-    const point=physics.spawn_position(x,z,.58*type.scale,radius-1);
+    const [collisionRadius,collisionHeight]=pythonTuple(python.enemy_footprint(id));
+    const point=python.enemy_spawn_position(physics,id,x,z,radius-1,foes,player);
     if(!point) return null;
     const [spawnX,ground,spawnZ]=pythonTuple(point);
     const model=createEnemyModel(id,type);
@@ -154,6 +155,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
     const [hp,attack,side]=pythonTuple(python.spawn_stats(id,stage,index,difficulty,strength));
     const attackStrength=strength*(1+stage*.037);
     const foe={id,type,model,body,hp,maxHp:hp,difficulty,strength,attackStrength,boss,phase:1,attack:now+attack,side,
+      collisionRadius,collisionHeight,collisionBase:ground,
       windup:0,slow:0,flash:0,sequence:0,plan:null,marker:null};
     foes.push(foe);
     return foe;
@@ -288,7 +290,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
     model.shell.emissiveIntensity=hit>0 ? .28+hit*2.6 : foe.plan ? 1.1 : foe===selected ? .73 : .27;
     model.aura.material.opacity=foe.plan ? .36 : foe===selected ? .28 : .16;
     const windup=foe.plan?T.MathUtils.clamp(1-(foe.windup-now)/foe.plan.attack.delay,0,1):0;
-    model.draw(now,moving,windup);
+    model.draw(now,moving,windup,foe.collisionBase);
   }
 
   function updateShots(dt){

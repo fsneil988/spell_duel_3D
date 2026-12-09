@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {PerspectiveCamera,Scene,Vector3} from 'three';
+import {createEnemyModel} from '../src/enemy-models.js';
+import {setupAvatar} from '../src/player-avatar.js';
 import {setupCombatFeedback} from '../src/combat-feedback.js';
 import {castPose,castWindup} from '../src/cast-motion.js';
 import {libraryTemplate,attachLibraryEffect,disposeLibraryEffect,usesOriginalLibraryEffect} from '../src/library-vfx.js';
@@ -12,6 +14,34 @@ import {categories,spellPower,spells} from '../src/spells.js';
 import {setupPlayerMovement} from '../src/player-movement.js';
 import {setupEnemies} from '../src/enemies.js';
 import {enemyAttacks,enemyTypes,stages} from '../src/encounters.js';
+
+test('character boots follow the collision floor during motion',()=>{
+  const scene=new Scene();
+  const avatar=setupAvatar(scene,1.65);
+  const lowestContact=root=>{
+    const contacts=[];
+    root.traverse(part=>{
+      if(part.name==='sole-contact') contacts.push(part.getWorldPosition(new Vector3()).y);
+    });
+    return Math.min(...contacts);
+  };
+  for(const airborne of [false,true]){
+    const floor=airborne?2.4:.65;
+    for(let frame=0;frame<30;frame++){
+      avatar.update(new Vector3(0,1.65+floor,0),frame*.03,4,.016,airborne);
+      assert.ok(Math.abs(lowestContact(scene.getObjectByName('player-avatar'))-floor)<1e-6);
+    }
+  }
+  for(const [id,type] of Object.entries(enemyTypes)){
+    if(id==='oracle') continue;
+    const model=createEnemyModel(id,type);
+    model.root.position.y=type.height+.8;
+    for(let frame=0;frame<30;frame++){
+      model.draw(frame*.04,1,.8,.8);
+      assert.ok(Math.abs(lowestContact(model.root)-.8)<1e-6,id);
+    }
+  }
+});
 
 function battle() {
   const scene=new Scene();
