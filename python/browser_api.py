@@ -35,3 +35,13 @@ def encounter_catalog():
 def spell_clocks():
     return json.dumps({name: value for name, value in vars(spell_timing).items()
                        if not name.startswith('_')})
+
+
+def open_vfx(name, dependencies):
+    from vfx_bridge import open_vfx as configure
+    return configure(name, dependencies)
+
+
+def vfx_export(module, name, args):
+    from vfx_bridge import vfx_export as call
+    return call(module, name, args)

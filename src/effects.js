@@ -1,3 +1,4 @@
+import {bindVfx} from './vfx-python.js';
 import {python,pythonTuple} from './python-runtime.js';
 import {makeRockBurst,makeStoneShot} from './spell-objects.js';
 import {attachLibraryEffect,disposeLibraryEffect,usesOriginalLibraryEffect} from './library-vfx.js';
@@ -7,44 +8,10 @@ import {stageFinish,finishProjectile} from './spell-finish.js';
 import * as T from 'three';
 import {spells,spellPower} from './spells.js';
 
-const TAU=Math.PI*2;
-const up=new T.Vector3(0,1,0);
 const forward=new T.Vector3(0,0,1);
-const white=0xfff3df;
-const textureLoader=new T.TextureLoader();
-const flameTexture=textureLoader.load('/assets/flame_04.png');
+const flameTexture=new T.TextureLoader().load('/assets/flame_04.png');
+const run=bindVfx('vfx_effects',{T,flameTexture});
 
-function mesh(group,geometry,color,opacity=1,wireframe=false) {
-  const material=new T.MeshBasicMaterial({color,opacity,transparent:true,depthWrite:false,side:T.DoubleSide,wireframe});
-  const object=new T.Mesh(geometry,material);
-  group.add(object);
-  return object;
-}
-function flame(group,color) {
-  const material=new T.SpriteMaterial({map:flameTexture,color,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
-  const sprite=new T.Sprite(material);
-  group.add(sprite);
-  return sprite;
-}
-function arc(group,color,radius,width,fraction=1) {
-  return mesh(group,new T.TorusGeometry(radius,width,6,48*fraction,TAU*fraction),color);
-}
-function crescent(group,color) {
-  const shape=new T.Shape();
-  shape.moveTo(-1.3,0);
-  shape.quadraticCurveTo(0,1.05,1.3,0);
-  shape.quadraticCurveTo(0,.36,-1.3,0);
-  return mesh(group,new T.ShapeGeometry(shape,20),color);
-}
-function scatter(group,count,color,geometry,spread,gravity=3) {
-  const pieces=Array.from({length:count},(_,i)=>{
-    const piece=mesh(group,geometry,color);
-    const angle=i*TAU/count+Math.random()*.3;
-    const speed=spread*(.4+Math.random()*.65);
-    return {piece,x:Math.cos(angle)*speed,z:Math.sin(angle)*speed,y:.65+Math.random()*2.4};
-  });
-  return (t,visible=true)=>python.scatter_frame(pieces,gravity,t,visible);
-}
 function dispose(group) {
   const geometries=new Set();
   group.traverse(object=>{
@@ -55,158 +22,6 @@ function dispose(group) {
   });
   for (const geometry of geometries) geometry.dispose();
 }
-
-const impacts={
-  shield(group,{color}) {
-    const shell=mesh(group,new T.IcosahedronGeometry(1.85,1),color,.37,true);
-    const bands=[arc(group,color,1.65,.032),arc(group,white,1.79,.018)];
-    return {duration:1.8,animate:t=>python.impact_frame('shield',t,shell,bands,group)};
-  },
-  fire(group,{layers,size}) {
-    const flash=flame(group,0xffad55);
-    const embers=scatter(group,8*layers,0xff953d,new T.OctahedronGeometry(.105),2.2*size);
-    return {duration:.94,animate:t=>{python.impact_frame('fire',t,flash,size);embers(t);}};
-  },
-  ice(group,{range,layers,size}) {
-    const spikes=Array.from({length:layers*5},(_,i)=>{
-      const crystal=mesh(group,new T.OctahedronGeometry(1),i%3===0?white:0x8beaff,.82);
-      return {crystal,dist:range*(.22+.76*i/(layers*5-1)),angle:i*2.39996};
-    });
-    return {duration:.98,animate:t=>python.impact_frame('ice',t,spikes,range,size)};
-  },
-  gust(group,{color,size,layers}) {
-    const blades=Array.from({length:layers},()=>crescent(group,color));
-    return {duration:.43,animate:t=>python.impact_frame('gust',t,blades,size)};
-  },
-  spark(group,{color,layers,range}) {
-    for (let branch=0;branch<layers;branch++) {
-      const points=[];
-      for (let i=0;i<=8;i++) {
-        const bend=(Math.random()-.5)*(i===0||i===8?0:1);
-        points.push(new T.Vector3(branch*bend*.6,(8-i)*.82,bend));
-      }
-      for (let i=1;i<points.length;i++) {
-        const end=points[i],start=points[i-1];
-        const axis=end.clone().sub(start);
-        const bolt=mesh(group,new T.CylinderGeometry(.04,.075,axis.length(),5),branch?color:white);
-        bolt.position.copy(start).lerp(end,.5);
-        bolt.quaternion.setFromUnitVectors(up,axis.normalize());
-      }
-    }
-    const flash=arc(group,color,1,.09);
-    flash.rotation.x=Math.PI/2;
-    return {duration:.36,animate:t=>python.impact_frame('spark',t,flash,group,range)};
-  },
-  nova(group,{range,layers}) {
-    const count=layers*6;
-    const geometry=new T.InstancedBufferGeometry();
-    geometry.setAttribute('position',new T.Float32BufferAttribute([
-      -.5,-.5,0, .5,-.5,0, .5,.5,0, -.5,.5,0
-    ],3));
-    geometry.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1,0,1],2));
-    geometry.setIndex([0,1,2,0,2,3]);
-    geometry.setAttribute('phase',new T.InstancedBufferAttribute(
-      Float32Array.from({length:count},(_,index)=>index),1));
-    geometry.instanceCount=count;
-    const uniforms={age:{value:0},range:{value:range},count:{value:count},flame:{value:flameTexture}};
-    const material=new T.ShaderMaterial({
-      uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-      vertexShader:`
-        attribute float phase;
-        uniform float age,range,count;
-        varying vec2 vUv;
-        varying float fade;
-        void main(){
-          float angle=phase*6.283185/count;
-          float radius=range*(.22+.78*age);
-          float height=1.05+sin(age*3.141593)*1.6;
-          vec3 center=vec3(cos(angle)*radius,height*.48+sin(phase*2.+age*7.)*.18,sin(angle)*radius);
-          vec4 view=modelViewMatrix*vec4(center,1.);
-          float depth=-view.z;
-          fade=smoothstep(.62,1.55,depth)*smoothstep(0.,.09,age)*(1.-smoothstep(.44,1.,age));
-          vec2 size=vec2(1.25+.2*sin(phase),height);
-          view.xy+=position.xy*size*clamp(depth,0.,1.);
-          gl_Position=projectionMatrix*view;
-          vUv=uv;
-        }
-      `,
-      fragmentShader:`
-        uniform sampler2D flame;
-        varying vec2 vUv;
-        varying float fade;
-        void main(){
-          float mask=texture2D(flame,vUv).a;
-          float alpha=mask*fade;
-          if(alpha<.015) discard;
-          vec3 color=mix(vec3(1.,.25,.07),vec3(1.,.88,.54),mask*mask);
-          gl_FragColor=vec4(color,alpha);
-        }
-      `
-    });
-    const ring=new T.Mesh(geometry,material);
-    // The shader places the quads around the center, outside their base geometry.
-    ring.frustumCulled=false;
-    group.add(ring);
-    return {duration:1.25,animate:t=>python.impact_frame('nova',t,uniforms.age)};
-  },
-  stone(group,{color,layers,size}) {
-    const chunks=scatter(group,5*layers,color,new T.DodecahedronGeometry(.28),3.5*size,4);
-    return {duration:.66,animate:chunks};
-  },
-  snare(group,{color,layers,range}) {
-    const vines=Array.from({length:layers*3},(_,i)=>{
-      const vine=new T.Group();
-      const angle=i*TAU/(layers*3);
-      const curve=new T.CatmullRomCurve3([new T.Vector3(),new T.Vector3(.24,.55,0),
-        new T.Vector3(-.12,1.1,0),new T.Vector3(.46,1.58,0)]);
-      mesh(vine,new T.TubeGeometry(curve,12,.065,5,false),color);
-      for (let j=1;j<=3;j++) {
-        const thorn=mesh(vine,new T.ConeGeometry(.12,.38,4),0x86be47);
-        thorn.position.copy(curve.getPoint(j/4));
-        thorn.rotation.z=j%2===0?-.95:.95;
-      }
-      vine.position.set(Math.cos(angle)*range*.72,0,Math.sin(angle)*range*.72);
-      vine.rotation.y=angle;
-      group.add(vine);
-      return vine;
-    });
-    return {duration:1.05,animate:t=>python.impact_frame('snare',t,vines)};
-  },
-  meteor(group,{color,range,layers,size,onLand}) {
-    const incoming=new T.Group();
-    group.add(incoming);
-    const rock=mesh(incoming,new T.DodecahedronGeometry(size*.65),0x514039);
-    const fire=flame(incoming,color);
-    fire.scale.set(2.6,4.6,1);
-    fire.position.y=1;
-    const shock=arc(group,color,1,.1);
-    shock.rotation.x=Math.PI/2;
-    const debris=scatter(group,layers*6,color,new T.IcosahedronGeometry(.16),range,5);
-    let landed=false;
-    return {duration:1.31,animate:t=>{
-      const [arrived,blast]=pythonTuple(python.impact_frame('meteor',t,incoming,rock,shock,range));
-      if(arrived&&!landed){landed=true;onLand();}
-      debris(blast,landed);
-    }};
-  },
-  storm(group,{color,range,layers}) {
-    const arms=Array.from({length:layers},(_,i)=>{
-      const spiral=new T.CatmullRomCurve3(Array.from({length:36},(_,j)=>{
-        const p=j/35,angle=p*TAU*.72;
-        return new T.Vector3(Math.cos(angle)*p*range,Math.sin(p*Math.PI)*1.25+i*.38,Math.sin(angle)*p*range);
-      }));
-      return mesh(group,new T.TubeGeometry(spiral,35,.07,5,false),i%2?color:0x9760ff,.9);
-    });
-    const core=mesh(group,new T.IcosahedronGeometry(.86,0),0x362058);
-    const stones=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),
-      new T.MeshStandardMaterial({color:0x292333,emissive:0x57349b,emissiveIntensity:.55,flatShading:true,transparent:true,depthWrite:false}),15);
-    const piece=new T.Object3D();
-    stones.frustumCulled=false;
-    stones.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    group.add(stones);
-    return {duration:1.92,animate:t=>python.impact_frame('storm',t,core,stones,piece,arms,range)};
-  }
-};
 
 export function setupEffects(scene,light) {
   const active=[];
@@ -237,7 +52,7 @@ export function setupEffects(scene,light) {
       const power=spellPower(spell);
       const spec={...spell,...power,range,onLand:finishLanding};
       const chaos=spell.category==='chaos';
-      const {duration,animate}=chaos?chaosImpact(group,id,spec):impacts[id](group,spec);
+      const {duration,animate}=chaos?chaosImpact(group,id,spec):run('built_in_impact',id,group,spec);
       const libraryGroup=new T.Group();
       libraryGroup.position.y=spell.type==='bolt'?0:floor+.095-group.position.y;
       group.add(libraryGroup);
@@ -293,25 +108,7 @@ export function setupEffects(scene,light) {
         active.push({group,age,id,library,landingDelay:0,rockStart:age,rocks,finishLanding(){}});
       },remove(){remove(group);}};
     }
-    let animate;
-    if (id==='fire') {
-      mesh(group,new T.IcosahedronGeometry(.26,1),0xffb73a);
-      const tail=flame(group,0xff7d35);
-      tail.position.z=-.4;
-      tail.scale.set(.95,1.55,1);
-      animate=t=>python.impact_frame('fire_projectile',t,tail);
-    } else if (id==='gust') {
-      const blade=crescent(group,0xb7ffd8);
-      blade.rotation.x=-.55;
-      const wake=crescent(group,0xf4fff7);
-      wake.position.z=-.46;
-      wake.scale.setScalar(.74);
-      animate=t=>python.impact_frame('gust_projectile',t,blade,wake);
-    } else {
-      const boulder=mesh(group,new T.DodecahedronGeometry(.38),0x9a714d);
-      const grain=mesh(group,new T.IcosahedronGeometry(.43,0),0xdcb286,.8,true);
-      animate=t=>python.impact_frame('stone_projectile',t,boulder,grain);
-    }
+    const animate=run('built_in_projectile',id,group);
     scene.add(group);
     const trail=attachLibraryEffect(group,id,spells[id],{projectile:true})??finishProjectile(group,id);
     trail(0);

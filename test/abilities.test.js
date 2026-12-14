@@ -8,12 +8,32 @@ import {castPose,castWindup} from '../src/cast-motion.js';
 import {libraryTemplate,attachLibraryEffect,disposeLibraryEffect,usesOriginalLibraryEffect} from '../src/library-vfx.js';
 import {originalExports} from '../src/00gamedevs-imports.js';
 import {setupAbilities} from '../src/abilities.js';
+import {layeredCue,layeredSmallMagic} from '../src/smallmagic-scenes.js';
 import {setupCatalogCombat} from '../src/catalog-combat.js';
 import {catalogEffects} from '../src/catalog-exports.js';
 import {categories,spellPower,spells} from '../src/spells.js';
 import {setupPlayerMovement} from '../src/player-movement.js';
 import {setupEnemies} from '../src/enemies.js';
 import {enemyAttacks,enemyTypes,stages} from '../src/encounters.js';
+
+test('authored spell effects produce finite transforms and camera cues',()=>{
+  const forms=['funnel','cloud','cruelSun','requiem','sagittarius','dismantle'];
+  for(const form of forms){
+    const spell=Object.values(spells).find(candidate=>candidate.form===form);
+    assert.ok(spell,form);
+    const root=new Scene();
+    const draw=layeredSmallMagic(root,spell,3,new Vector3(0,1.65,5));
+    for(const progress of [0,.19,.37,.62,1]){
+      draw(progress);
+      root.traverse(node=>{
+        assert.ok(node.position.toArray().every(Number.isFinite),form);
+        assert.ok(node.scale.toArray().every(Number.isFinite),form);
+      });
+      const cue=layeredCue(spell,progress*3,root);
+      assert.ok(cue&&Object.values(cue).every(Number.isFinite),form);
+    }
+  }
+});
 
 test('character boots follow the collision floor during motion',()=>{
   const scene=new Scene();
