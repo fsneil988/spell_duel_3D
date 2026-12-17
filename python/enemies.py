@@ -124,7 +124,8 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
             attack = 'barrage' if foe.sequence % 2 == 0 else 'storm'
         if attack and (clear or attack == 'storm'):
             foe.sequence += 1
-            foe.windup = now + attack_profile(attack, phase, difficulty)[0]
+            boss_windup = .78 if getattr(foe, 'boss', False) else 1
+            foe.windup = now + attack_profile(attack, phase, difficulty)[0] * boss_windup
             action = attack
         else:
             mx, mz, movement = tactical_motion(foe.id, dx, dz, distance, clear, kind['near'], foe.side)
@@ -163,7 +164,8 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
 
 def finish_attack(foe, kind, now, phase=1, difficulty='normal'):
     foe.windup = 0
-    foe.attack = now + enemyAttacks[kind]['cooldown'] * (.78 if phase == 2 else 1) * DIFFICULTIES[difficulty]['tempo']
+    boss_tempo = .68 if getattr(foe, 'boss', False) else 1
+    foe.attack = now + enemyAttacks[kind]['cooldown'] * (.78 if phase == 2 else 1) * DIFFICULTIES[difficulty]['tempo'] * boss_tempo
 
 
 def attack_hits(kind, origin, center, direction, player, terrain):

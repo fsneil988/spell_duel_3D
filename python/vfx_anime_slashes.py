@@ -155,7 +155,7 @@ def dismantleArt(group):
         streak = ribbon(group, lambda u, side, *_unused: [(u - 0.5) * 2.6, 0.12 + u * 0.8 + side * 0.17, 0], 1)
         dust = glow(group, 'smoke', 0xc8d8db)
         return Record({'streak': streak, 'dust': dust})
-    cuts = array_from(Record({'length': 6}), animate_7)
+    cuts = array_from(Record({'length': 5}), animate_7)
 
     def animate_8(t):
         progress = T.MathUtils.clamp((t - launch) / travel, 0, 1)
@@ -164,18 +164,18 @@ def dismantleArt(group):
         tail.position.z = sliver.position.z + 0.43
         draw(sliver, t, alpha)
         draw(tail, t, alpha * 0.9)
-        strikes = coalesce(get(group.userData, 'slashContacts'), lambda: [])
         for _entry in enumerate(cuts):
             _value_9 = _entry
             i = get(_value_9, 0)
             _value_10 = get(_value_9, 1)
             streak = get(_value_10, 'streak')
             dust = get(_value_10, 'dust')
-            contact = get(strikes, i)
-            age = t - contact.time if contact else -1
-            if contact:
-                streak.position.set(contact.x, 0.65, -contact.distance)
-                dust.position.set(contact.x, 0.55 + max(0, age) * 0.75, -contact.distance)
+            slashTime = launch + travel * (i + 1) / 5
+            age = t - slashTime
+            distance = reach * (i + 1) / 5
+            offset = -0.36 if i % 2 else 0.36
+            streak.position.set(offset, 0.65, -distance)
+            dust.position.set(offset, 0.55 + max(0, age) * 0.75, -distance)
             draw(streak, t, span(age, -0.012, 0.025, 0.049, 0.17))
             dust.scale.setScalar(0.8 + max(0, age) * 4)
             dust.material.opacity = span(age, 0, 0.04, 0.12, 0.37) * 0.52

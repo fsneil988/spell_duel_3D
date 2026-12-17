@@ -299,7 +299,7 @@ class Choreography:
         self.traveling_wave(cue.mugetsuTiming,10,'mugetsu')
 
     def cast_dismantle(self):
-        self.traveling_wave(cue.slashTiming['dismantle'],9,'dismantle')
+        self.traveling_wave(cue.slashTiming['dismantle'],5,'dismantle')
 
     def cast_excalibur(self):
         self.traveling_wave(cue.excalibur,8,'excalibur')

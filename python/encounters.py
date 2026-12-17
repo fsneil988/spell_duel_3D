@@ -69,9 +69,10 @@ stages.extend([
 
 
 def stage_roster(index, difficulty):
-    roster = stages[index]['enemies']
+    # Stage wardens are held back for the dedicated post-wave boss encounter.
+    roster = [enemy for enemy in stages[index]['enemies'] if enemy[0] != 'warden']
     if difficulty == 'easy':
-        # Every encounter keeps its signature enemies, including the final boss.
+        # Keep each encounter's signature minion types while reducing one duplicate.
         reduction = next_reduction(roster)
         return [enemy for slot, enemy in enumerate(roster) if slot != reduction]
     if difficulty == 'hard':

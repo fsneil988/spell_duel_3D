@@ -52,6 +52,7 @@ const deathNote=setupDeathNote(scene,camera,renderer);
 const experienceGems=setupExperienceGems(scene);
 const difficultyNames={easy:'簡單',normal:'普通',hard:'困難'};
 let survivalHudAt=0;
+let stageBossSpawned=false;
 let last=performance.now(), noticeUntil=0;
 const lock=createGroupLock(camera,arena.cameraObstacles),markerPoint=new T.Vector3();
 let locked=null, facingYaw=0;
@@ -159,6 +160,7 @@ function removeFoe(foe,defeated=false) {
 function reset(session='battle') {
   deathNote.clear();
   lock.reset();
+  stageBossSpawned=false;
   locked=null;
   for (const foe of [...foes]) removeFoe(foe);
   dummy=null;
@@ -268,7 +270,19 @@ function updateHud() {
   const remaining=mobility.dodgeRemaining(game.clock);
   el('dodgeMeter').value=dodgeCooldown-remaining;
   el('dodgeStatus').textContent=remaining?'冷卻 '+remaining.toFixed(1)+' 秒':'就緒';
-  if (!dummy) el('enemies').textContent='剩餘守衛 '+foes.length;
+  if (!dummy) {
+    const boss=foes.find(foe=>foe.boss);
+    el('bossBar').hidden=!boss;
+    if(boss){
+      el('bossName').textContent=boss.type.name;
+      el('bossHp').textContent=Math.max(0,Math.ceil(boss.hp))+' / '+boss.maxHp;
+      el('bossHealth').max=boss.maxHp;
+      el('bossHealth').value=Math.max(0,boss.hp);
+    }
+    el('enemies').textContent=boss
+      ?'首領 '+boss.type.name+' · '+Math.max(0,Math.ceil(boss.hp))+' / '+boss.maxHp
+      :'剩餘守衛 '+foes.length;
+  }
   if(game.session==='endless'&&game.clock>=survivalHudAt){
     const [level,xp,required,nextBoss]=pythonTuple(game.survival_status());
     el('survivalTime').textContent='存活 '+formatClock(game.clock);
@@ -528,8 +542,16 @@ function update(dt) {
       survivalHudAt=0;
     }
   }
+  if(game.session==='battle'&&!foes.length&&!stageBossSpawned){
+    const strength=1.9+game.stage*.11;
+    const boss=enemies.spawn('warden',0,-11,game.stage,0,game.difficulty,strength,true);
+    if(boss){
+      stageBossSpawned=true;
+      notify('首領現身 · 裂隙領主');
+    }
+  }
   updateHud();
-  const result=game.outcome(foes.length);
+  const result=game.outcome(game.session==='battle'&&!stageBossSpawned?1:foes.length);
   if(result) finish(result);
 }
 
