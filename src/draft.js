@@ -1,0 +1,95 @@
+import {types} from './campaign.js';
+import {spells,categories,spellPower} from './spells.js';
+
+const colors={metal:'#ffd570',wood:'#77e0a0',water:'#77caff',fire:'#ff826b',earth:'#d7a274',otherworld:'#c89aff'};
+const color=key=>colors[key]??'#b9bdc8';
+const label=key=>categories[key].replace(/類$/,'');
+const dialog=document.createElement('dialog');
+dialog.id='draft';
+dialog.setAttribute('aria-labelledby','draftTitle');
+document.body.append(dialog);
+dialog.oncancel=e=>e.preventDefault();
+
+export function draft(run,stage,ready,quit){
+  function button(parent,title,action,disabled=false,key){
+    const b=document.createElement('button');
+    b.textContent=title;
+    b.onclick=action;
+    b.disabled=disabled;
+    if(key) b.style.setProperty('--tone',color(key));
+    parent.append(b);
+    return b;
+  }
+  function show(title){
+    dialog.innerHTML='<div class="draft-top"><small></small><b></b></div><h2 id="draftTitle"></h2>'+
+      '<div class="choices"></div><div class="draft-actions"></div><div class="deck"></div>';
+    dialog.querySelector('small').textContent='第 '+(run.stage+1)+' / 10 關　'+stage.name;
+    dialog.querySelector('b').textContent='◆ '+run.points+' 點';
+    dialog.querySelector('h2').textContent=title;
+    const grid=dialog.querySelector('.choices'), actions=dialog.querySelector('.draft-actions');
+    const deck=dialog.querySelector('.deck');
+    for(const [i,id] of run.held.entries()){
+      const item=document.createElement('span'), s=spells[id];
+      item.style.color=color(s.category);
+      item.textContent=(i+1)+' · '+s.name;
+      deck.append(item);
+    }
+    dialog.scrollTop=0;
+    return {grid,actions};
+  }
+  function commit(id,slot,paid){
+    if(!run.choose(id,slot,paid)) return;
+    if(run.remaining) offer();
+    else {dialog.close();ready();}
+  }
+  function select(id,paid,back){
+    if(run.held.length<6 && !paid) return commit(id,-1,false);
+    const {grid,actions}=show((paid?'花費 7 點 · ':'')+'取得「'+spells[id].name+'」');
+    if(run.held.length===6){
+      run.held.forEach((old,i)=>{
+        const s=spells[old];
+        button(grid,'永久丟棄 '+(i+1)+' · '+s.name,()=>commit(id,i,paid),false,s.category);
+      });
+    }else button(grid,'確認取得',()=>commit(id,-1,true));
+    button(actions,'取消',back);
+  }
+  function cards(grid,ids,paid,back){
+    for(const id of ids){
+      const s=spells[id], key=s.category;
+      const card=button(grid,'',()=>select(id,paid,back),false,key);
+      const stats=(s.type==='ability'?'':'傷害 '+spellPower(s).damage+'　')+'冷卻 '+s.cooldown+' 秒';
+      for(const [tag,value] of [['small',label(key)],['strong',s.name],['span',s.description],['small',stats]]){
+        const node=document.createElement(tag);
+        node.textContent=value;
+        card.append(node);
+      }
+    }
+  }
+  function browse(key){
+    const {grid,actions}=show(label(key)+' · 自選招式');
+    cards(grid,run.available().filter(id=>spells[id].category===key),true,()=>browse(key));
+    button(actions,'返回分類',library);
+  }
+  function library(){
+    const {grid,actions}=show('自選招式 · 選擇類型');
+    for(const key of types){
+      const n=run.available().filter(id=>spells[id].category===key).length;
+      button(grid,label(key)+' · '+n,()=>browse(key),!n,key);
+    }
+    button(actions,'返回四選一',offer);
+  }
+  function offer(){
+    const {grid,actions}=show('選擇招式'+(run.stage===0?'　'+(4-run.remaining)+' / 3':''));
+    cards(grid,run.offer,false,offer);
+    button(actions,'刷新 · '+run.price+' 點',()=>{if(run.refresh()) offer();},run.points<run.price);
+    button(actions,'自選 · 7 點',library,run.points<7);
+    if(run.held.length===6) button(actions,'跳過',()=>commit(null,-1,false));
+    button(actions,'放棄闖關',()=>{
+      const {actions}=show('確定放棄本輪進度？');
+      button(actions,'繼續選招',offer);
+      button(actions,'返回首頁',()=>{dialog.close();quit();});
+    });
+  }
+  offer();
+  dialog.showModal();
+}

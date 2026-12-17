@@ -15,7 +15,7 @@ const location=new URL('../node_modules/pyodide/',import.meta.url);
 async function initialize(){
   const {loadPyodide}=inNode?await import('pyodide'):await import(new URL('pyodide.mjs',location));
   const [runtime,files]=await Promise.all([
-    loadPyodide({indexURL:inNode?decodeURIComponent(location.pathname):location.href}),
+    loadPyodide({indexURL:inNode?(await import('node:url')).fileURLToPath(location):location.href}),
     Promise.all(sources.map(async module=>{
       const url=new URL('../python/'+module+'.py',import.meta.url);
       if(inNode) return (await import('node:fs/promises')).readFile(url,'utf8');

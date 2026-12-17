@@ -15,6 +15,7 @@ export function setupLoadout(onChange) {
   const tabs=document.getElementById('skillCategories');
   const bar=document.getElementById('spells');
   const options=new Map();
+  let campaignIds=null;
   let ids=normalizeLoadout();
 
   let category=Object.keys(categories)[0];
@@ -40,7 +41,7 @@ export function setupLoadout(onChange) {
       button.setAttribute('aria-pressed',String(slot!==-1));
       button.querySelector('small').textContent=spells[id].type==='ultimate'?(slot===-1?'替換大招':'已裝備 · 7'):(slot===-1?'未裝備':'欄位 '+(slot+1));
     }
-    bar.replaceChildren(...ids.map((id,index)=>{
+    bar.replaceChildren(...(campaignIds?.slice(0,-1)??ids).map((id,index)=>{
       const spell=spells[id];
       const card=document.createElement('div');
       const ultimate=spell.type==='ultimate';
@@ -87,7 +88,27 @@ export function setupLoadout(onChange) {
   dialog.addEventListener('close',onChange);
   refresh();
   return {
-    get ids(){return ids;},
+    get ids(){return campaignIds??ids;},
+    campaign(run){
+      if(!run && !campaignIds) return;
+      // Keep slot 7 reserved, even before a four-piece bonus is unlocked.
+      campaignIds=run?[...run.held,run.ultimate]:null;
+      refresh();
+      if(!run) return;
+      const meter=document.createElement('div');
+      meter.id='ultMeter';
+      meter.innerHTML='<strong></strong><span></span>';
+      meter.querySelector('strong').textContent=run.ultimate?spells[run.ultimate].name:'未解鎖';
+      meter.title=run.ultimate?'7 · '+gestureLabel(spells[run.ultimate],6):'金木水火土任一流派集齊四招';
+      bar.append(meter);
+      this.meter(run);
+    },
+    meter(run){
+      const meter=document.getElementById('ultMeter');
+      meter.style.setProperty('--fill',(run.ultimate?run.charge*60:0)+'deg');
+      meter.classList.toggle('ready',Boolean(run.ultimate)&&run.charge===6);
+      meter.querySelector('span').textContent=run.ultimate?'7 · '+run.charge+'/6':'四件套';
+    },
     get open(){return dialog.open;},
     startTraining(){equipment.start_training();refresh();},
     endTraining(){

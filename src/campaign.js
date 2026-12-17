@@ -1,0 +1,105 @@
+export const schools = ['metal','wood','water','fire','earth','otherworld'];
+export const types = [...schools,'time','space'];
+const finishers = {metal:'lances',wood:'slashes',water:'rainbow',fire:'godblade',earth:'doom'};
+
+export class Campaign {
+  constructor(spells, random=Math.random) {
+    this.spells=spells;
+    this.random=random;
+    this.pool=Object.keys(spells).filter(id=>types.includes(spells[id].category) && spells[id].type!=='ultimate');
+    this.held=[];
+    this.blockedUntil=new Map();
+    this.discarded=new Set();
+    this.points=0;
+    this.stage=0;
+    this.beginDraft();
+  }
+  counts() {
+    const counts=Object.fromEntries(schools.map(key=>[key,0]));
+    for(const id of this.held){
+      const key=this.spells[id].category;
+      if(schools.includes(key)) counts[key]++;
+    }
+    return counts;
+  }
+  weight(key) {
+    const counts=this.counts();
+    return this.stage>0 && counts[key]>0 && counts[key]===Math.max(...Object.values(counts)) ? 2.5 : 1;
+  }
+  available() {
+    return this.pool.filter(id=>!this.held.includes(id) && !this.discarded.has(id));
+  }
+  draw() {
+    const pool=this.available().filter(id=>!(this.blockedUntil.get(id)>=this.stage));
+    // Draw categories first so a larger catalogue doesn't confer extra weight.
+    const groups=types.map(key=>({
+      weight:this.weight(key), ids:pool.filter(id=>this.spells[id].category===key)
+    })).filter(group=>group.ids.length);
+    if(groups.length<4) return null;
+    const offer=[];
+    while(offer.length<4){
+      let ticket=this.random()*groups.reduce((sum,g)=>sum+g.weight,0);
+      const index=groups.findIndex(g=>(ticket-=g.weight)<0);
+      const [group]=groups.splice(index,1);
+      offer.push(group.ids[Math.floor(this.random()*group.ids.length)]);
+    }
+    return offer;
+  }
+  beginDraft() {
+    this.remaining=this.stage===0?3:1;
+    this.price=1;
+    this.charge=0;
+    this.offer=this.draw();
+  }
+  excludeOffer() {
+    for(const id of this.offer) this.blockedUntil.set(id,this.stage+3);
+  }
+  refresh() {
+    if(!this.remaining || this.points<this.price) return false;
+    const previous=new Map(this.blockedUntil);
+    this.excludeOffer();
+    const next=this.draw();
+    if(!next){this.blockedUntil=previous;return false;}
+    this.points-=this.price++;
+    this.offer=next;
+    return true;
+  }
+  choose(id,slot=-1,paid=false) {
+    if(!this.remaining) return false;
+    if(id===null){
+      if(paid || this.held.length!==6) return false;
+    }else{
+      if(paid ? this.points<7 || !this.available().includes(id) : !this.offer.includes(id)) return false;
+      if(this.held.length===6){
+        if(!Number.isInteger(slot)||slot<0||slot>=6) return false;
+        this.discarded.add(this.held[slot]);
+        this.held[slot]=id;
+      }else this.held.push(id);
+      if(paid) this.points-=7;
+    }
+    this.excludeOffer();
+    this.blockedUntil.delete(id);
+    this.offer=--this.remaining ? this.draw() : [];
+    if(!this.remaining){
+      const counts=this.counts();
+      this.ultimate=finishers[schools.find(key=>counts[key]>=4)];
+      const full=Object.values(counts).includes(6);
+      this.speed=full?1.2:1;
+      this.incoming=full?0.8:1;
+      this.damage=(100+this.points+(full?20:0))/100;
+    }
+    return true;
+  }
+  cast(id) {
+    if(this.held.includes(id)) this.charge=Math.min(6,this.charge+1);
+    else if(this.ultimate && id===this.ultimate && this.charge===6) this.charge=0;
+    else return false;
+    return true;
+  }
+  clearStage() {
+    if(this.remaining || this.stage>=10) return;
+    this.points++;
+    this.stage++;
+    if(this.stage<10) this.beginDraft();
+  }
+}

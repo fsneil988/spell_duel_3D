@@ -1,3 +1,6 @@
+import {Campaign} from './campaign.js';
+import {draft} from './draft.js';
+let run=null;
 import {slotSpell} from './gestures.js';
 import {python,pythonTuple} from './python-runtime.js';
 import {setupUltimates} from './ultimates.js';
@@ -61,7 +64,7 @@ const stageSelect=el('stageSelect');
 const trainingReport=el('trainingReport');
 const spellIds=new Map(Object.entries(spells).map(([id,spell])=>[spell,id]));
 const cameraInput = setupCamera({emit:castSlot,onPose:avatar.setPose,accept:()=>!graphicsLost&&!frameSuspended&&!document.hidden&&
-  (game.mode==='play'||(game.mode==='menu'&&!loadout.open&&!stageSelect.open))});
+  (game.mode==='play'||(game.mode==='menu'&&!loadout.open&&!stageSelect.open&&!el("draft").open))});
 
 const loadout=setupLoadout(cameraInput.reset);
 const abilities=setupAbilities({scene,player,foes,hurt,groundHeight:terrain.heightAt,distanceToCover:terrain.distanceToCover,
@@ -98,6 +101,7 @@ function receiveDamage(damage,attacker) {
     notify('護盾擋下攻擊');
     return;
   }
+  if(run) damage=Number((damage*run.incoming).toFixed(2));
   feedback.hit(player.clone().add(new T.Vector3(0,-.46,0)),damage,{color:0xff6584});
   avatar.struck();
   presentSpell('enemy-contact',()=>spellAudio.contact(damage));
@@ -136,7 +140,12 @@ function setMode(next,pauseText) {
       :['你被守衛擊倒了','第 '+(game.stage+1)+' 關 · '+stages[game.stage].name,'重試本關']
   }[game.mode];
   [el('overlayTitle').textContent,el('overlayText').textContent,el('resume').textContent]=copy;
-  el('pickStage').hidden=Boolean(dummy)||game.mode==='paused';
+  if(run && game.mode!=='paused'){
+    const won=game.mode==='win', done=run.stage===stages.length;
+    if(done) el('overlayTitle').textContent='十關全破';
+    if(won) el('overlayText').textContent+=' · +1 點（共 '+run.points+' 點）';
+    el('resume').textContent=won&&!done?'下一關 · 選招':'重新闖關';
+  }
 }
 function removeFoe(foe,defeated=false) {
   if (foe===dummy) {
@@ -151,6 +160,8 @@ function reset(session='battle') {
   for (const foe of [...foes]) removeFoe(foe);
   dummy=null;
   loadout.endTraining();
+  if(session!=='battle') run=null;
+  loadout.campaign(run);
   enemies.clear();
   experienceGems.clear();
   mobility.reset();
@@ -237,6 +248,7 @@ function enterBattle() {
   requestMouseLock();
 }
 function finish(result) {
+  if(run && result==='win') run.clearStage();
   abilities.clearCeremonies();
   setMode(result);
   if (document.pointerLockElement) document.exitPointerLock();
@@ -249,7 +261,7 @@ function updateTrainingStats() {
 }
 function updateHud() {
   el('health').value=game.health;
-  el('hp').textContent=game.health;
+  el('hp').textContent=damageFormat.format(game.health);
   const remaining=mobility.dodgeRemaining(game.clock);
   el('dodgeMeter').value=dodgeCooldown-remaining;
   el('dodgeStatus').textContent=remaining?'冷卻 '+remaining.toFixed(1)+' 秒':'就緒';
@@ -263,7 +275,7 @@ function updateHud() {
     el('survivalBoss').textContent=(foes.some(foe=>foe.boss)?'首領在場 · ':'')+'下次首領 '+formatClock(Math.ceil(nextBoss-game.clock));
     survivalHudAt=game.clock+.20;
   }
-  for (const id of loadout.ids) {
+  for (const id of (run ? run.held : loadout.ids)) {
     el(id+'-cd').style.width=(game.cooldown(id)/spells[id].cooldown)*100+'%';
   }
 }
@@ -295,7 +307,7 @@ function disposeEffect(effect) {
 }
 function hurt(foe,damage,spell,kind='direct') {
   if (!(damage>0)||!foes.includes(foe)) return;
-  const dealt=python.damage_enemy(foe,damage*game.damage_multiplier(),game.clock,foe===dummy);
+  const dealt=python.damage_enemy(foe,damage*(run ? run.damage : game.damage_multiplier()),game.clock,foe===dummy);
   foe.flash=.18;
   feedback.hit(foe.body.position,dealt,spell);
   presentSpell('spell-contact',()=>spellAudio.contact(dealt));
@@ -356,10 +368,13 @@ function cast(id) {
   if (game.mode!=='play') return;
   if (!loadout.ids.includes(id)) {notify(spell.name+'未裝備');return;}
   const buildup=castWindup(spell);
-  if(!game.queue_cast(id,spell.cooldown,buildup)){
+  const ultimate=run && id===run.ultimate;
+  if(ultimate && run.charge<6){notify('大招充能 '+run.charge+'/6');return;}
+  if(!game.queue_cast(id,ultimate?0:spell.cooldown,buildup)){
     notify(spell.name+'冷卻中');
     return;
   }
+  if(run){run.cast(id);loadout.meter(run);}
   notify(spell.name);
   lastSpellId=id;
   presentSpell('cast-pose',()=>avatar.cast(id,buildup));
@@ -421,7 +436,7 @@ function readMovement() {
 }
 function update(dt) {
   game.tick(dt);
-  const speed=mobility.update(game.clock,dt,readMovement(),5.8*abilities.speed(game.clock),foes);
+  const speed=mobility.update(game.clock,dt,readMovement(),5.8*abilities.speed(game.clock)*(run?.speed??1),foes);
   arena.syncTerrain(player);
   if(game.session==='endless') spawnSurvivalEnemies();
   trackEnemy();
@@ -516,31 +531,28 @@ function spawnSurvivalEnemies(){
 }
 
 const stageList=el('stageList');
-for(const [index,stage] of stages.entries()){
-  const button=document.createElement('button');
-  button.type='button';
-  button.className='stage-choice';
-  button.style.setProperty('--stage-accent',stage.accent);
-  button.innerHTML='<span class="stage-number">第 '+(index+1)+' 關</span><strong>'+stage.name+
-    '</strong><span>'+stage.setting+'</span><small>'+stage.detail+'</small>';
-  button.onclick=()=>{
-    if(graphicsLost) return;
-    spellAudio.unlock();
-    stageSelect.close();
-    game.stage=index;
-    game.difficulty=selectedDifficulty();
+function chooseStage(){
+  draft(run,stages[run.stage],()=>{
+    game.stage=run.stage;
     reset();
     enterBattle();
-  };
-  stageList.append(button);
+  },()=>{reset('menu');setMode('menu');});
 }
+el('beginCampaign').onclick=()=>{
+  if(graphicsLost) return;
+  spellAudio.unlock();
+  game.difficulty=selectedDifficulty();
+  stageSelect.close();
+  run=new Campaign(spells);
+  chooseStage();
+};
 function selectedDifficulty(){
   return stageSelect.querySelector('input[name="difficulty"]:checked').value;
 }
 function openStageSelect(endless=false){
   cameraInput.reset();
   stageList.hidden=endless;
-  el('stageSelectTitle').textContent=endless?'無盡模式':'選擇關卡';
+  el('stageSelectTitle').textContent=endless?'無盡模式':'開始闖關';
   el('endlessDescription').hidden=el('beginEndless').hidden=!endless;
   stageSelect.showModal();
 }
@@ -553,11 +565,6 @@ el('beginEndless').onclick=()=>{
   stageSelect.close();
   reset('endless');
   enterBattle();
-};
-el('pickStage').onclick=()=>{
-  reset('menu');
-  setMode('menu');
-  openStageSelect();
 };
 el('trainingStart').onclick=()=>{spellAudio.unlock();reset('training');enterBattle();};
 el('resetDamage').onclick=()=>{
@@ -622,7 +629,12 @@ function openTrainingEquipment() {
 el('trainingEquip').onclick=openTrainingEquipment;
 el('resume').onclick=()=>{
   spellAudio.unlock();
-  if(game.mode!=='paused') reset(game.session==='endless'?'endless':'battle');
+  if(run && game.mode!=='paused'){
+    if(game.mode==='lose'||run.stage===stages.length) run=new Campaign(spells);
+    chooseStage();
+    return;
+  }
+  if(game.mode!=='paused') reset('endless');
   enterBattle();
 };
 el('relock').onclick=requestMouseLock;
