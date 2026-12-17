@@ -56,7 +56,7 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
       group.visible=false;
       return {group,draw(){}};
     }
-    if(usesOriginalLibraryEffect(spell)){
+    if(usesOriginalLibraryEffect(spell,id)){
       // Keep the exported beam's native length and point it toward the selected target.
       const aim=group.position.clone().sub(source??player).setY(0);
       if(aim.lengthSq()<.001) aim.set(0,0,-1);
@@ -209,7 +209,7 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
     const spell=spells[id];
     const group=new T.Group();
     group.userData.transientSpell=true;
-    if(usesOriginalLibraryEffect(spell)){
+    if(usesOriginalLibraryEffect(spell,id)){
       const template=originalTrails[id];
       if(!template) return;
       const projectile=template==='fireball';

@@ -68,6 +68,17 @@ export function setupLoadout(onChange) {
       onChange();
     };
   }
+  document.getElementById('clearLoadout').onclick=()=>{
+    for(const id of [...ids]) equipment.toggle(id);
+    ids=JSON.parse(equipment.choices());
+    if (!equipment.training) {
+      try {localStorage.setItem(storageKey,JSON.stringify(ids));}
+      catch {}
+    }
+    refresh();
+    status.textContent='已清除所有已裝備技能。';
+    onChange();
+  };
   document.getElementById('equipment').onclick=()=>{dialog.showModal();onChange();};
   dialog.addEventListener('close',onChange);
   refresh();

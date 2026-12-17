@@ -63,7 +63,7 @@ const loadout=setupLoadout(cameraInput.reset);
 const abilities=setupAbilities({scene,player,foes,hurt,groundHeight:terrain.heightAt,distanceToCover:terrain.distanceToCover,
   onCeremonyImpact:(id,point)=>{
     presentSpell('ceremony-impact-audio',()=>spellAudio.play(id,true));
-    if(!usesOriginalLibraryEffect(spells[id]))
+    if(!usesOriginalLibraryEffect(spells[id],id))
       presentSpell('ceremony-impact-mark',()=>terrainMarks.add(id,point,0,terrain.heightAt(point.x,point.z)));
   },
   heal:amount=>game.heal(amount),
@@ -377,7 +377,7 @@ function release(id) {
     heading:spell.type==='wave'?camera.getWorldDirection(new T.Vector3()):null
   });
   damageArea(center,spell.range,spell);
-  if(!usesOriginalLibraryEffect(spell))
+  if(!usesOriginalLibraryEffect(spell,id))
     presentSpell('impact-mark',()=>terrainMarks.add(id,center,0,floor));
   presentSpell('impact-audio',()=>spellAudio.play(id,true));
 }
@@ -438,7 +438,7 @@ function update(dt) {
     }
     if(blocked) feedback.hit(position,6,spell,false);
     if (hit) {
-      if(!usesOriginalLibraryEffect(spell))
+      if(!usesOriginalLibraryEffect(spell,id))
         presentSpell('impact-mark',()=>terrainMarks.add(id,position,-Math.atan2(velocity.z,velocity.x),terrain.heightAt(position.x,position.z)));
       presentSpell('impact-audio',()=>spellAudio.play(id,true));
     }
