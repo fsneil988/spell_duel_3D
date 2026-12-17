@@ -40,7 +40,7 @@ export function setupEffects(scene,light) {
       onLand?.();
     }
     try {
-      if(usesOriginalLibraryEffect(spell)){
+      if(usesOriginalLibraryEffect(spell,id)){
         if(spell.type!=='bolt') group.position.y=floor+.095;
         const landingDelay=id==='meteor'?1:0;
         const library=attachLibraryEffect(group,id,spell,{heading,impact:true});
@@ -87,7 +87,7 @@ export function setupEffects(scene,light) {
     const group=new T.Group();
     group.userData.transientSpell=true;
     group.quaternion.setFromUnitVectors(forward,velocity.clone().normalize());
-    if(usesOriginalLibraryEffect(spells[id])){
+    if(usesOriginalLibraryEffect(spells[id],id)){
       const library=attachLibraryEffect(group,id,spells[id],{projectile:true});
       const stone=id==='stone'?makeStoneShot(group):null;
       const animate=age=>{stone?.(age);library(age);};

@@ -72,6 +72,17 @@ export function setupLoadout(onChange) {
       onChange();
     };
   }
+  document.getElementById('clearLoadout').onclick=()=>{
+    for(const id of ids.slice(0,-1)) equipment.toggle(id);
+    ids=JSON.parse(equipment.choices());
+    if (!equipment.training) {
+      try {localStorage.setItem(storageKey,JSON.stringify(ids));}
+      catch {}
+    }
+    refresh();
+    status.textContent='已清除普通技能，保留大招。';
+    onChange();
+  };
   document.getElementById('equipment').onclick=()=>{dialog.showModal();onChange();};
   dialog.addEventListener('close',onChange);
   refresh();

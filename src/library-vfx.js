@@ -63,8 +63,8 @@ export function libraryTemplate(id){
   return spells[id]?.template??effects.get(id);
 }
 
-export function usesOriginalLibraryEffect(spell){
-  return spell.originalEffect===true;
+export function usesOriginalLibraryEffect(spell,id){
+  return spell.originalEffect===true||id==='sm_helios';
 }
 
 export function attachLibraryEffect(parent,id,spell,placement={}){
@@ -81,8 +81,8 @@ export function attachLibraryEffect(parent,id,spell,placement={}){
 }
 
 function mountTemplate(parent,id,template,spell,{projectile=false,impact=false,heading,duration=1,beam,options,stopAfter}={}){
-  if(spell.category==='otherworld'||!template) return null;
-  const original=usesOriginalLibraryEffect(spell);
+  if((spell.category==='otherworld'&&id!=='sm_helios')||!template) return null;
+  const original=usesOriginalLibraryEffect(spell,id);
   const scale=spell.range??spell.blast??2.3;
   const size=projectile?.67:Math.max(.65,Math.min(1.48,scale*.27));
   const fx=original?originalExports[template](options):createLibraryEffect(template,{
