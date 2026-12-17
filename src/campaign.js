@@ -1,6 +1,6 @@
 export const schools = ['metal','wood','water','fire','earth','otherworld'];
 export const types = [...schools,'time','space'];
-const finishers = {metal:'lances',wood:'slashes',water:'rainbow',fire:'godblade',earth:'doom'};
+const finishers = {metal:'lances',wood:'slashes',water:'rainbow',fire:'godblade',earth:'doom',otherworld:'death_note'};
 
 export class Campaign {
   constructor(spells, random=Math.random) {
@@ -90,9 +90,12 @@ export class Campaign {
     }
     return true;
   }
+  get chargeLimit() {
+    return this.ultimate==='death_note'?10:6;
+  }
   cast(id) {
-    if(this.held.includes(id)) this.charge=Math.min(6,this.charge+1);
-    else if(this.ultimate && id===this.ultimate && this.charge===6) this.charge=0;
+    if(this.held.includes(id)) this.charge=Math.min(this.chargeLimit,this.charge+1);
+    else if(this.ultimate && id===this.ultimate && this.charge===this.chargeLimit) this.charge=0;
     else return false;
     return true;
   }

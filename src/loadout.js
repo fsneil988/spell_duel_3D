@@ -99,15 +99,15 @@ export function setupLoadout(onChange) {
       meter.id='ultMeter';
       meter.innerHTML='<strong></strong><span></span>';
       meter.querySelector('strong').textContent=run.ultimate?spells[run.ultimate].name:'未解鎖';
-      meter.title=run.ultimate?'7 · '+gestureLabel(spells[run.ultimate],6):'金木水火土任一流派集齊四招';
+      meter.title=run.ultimate?'7 · '+gestureLabel(spells[run.ultimate],6):'任一流派集齊四招';
       bar.append(meter);
       this.meter(run);
     },
     meter(run){
       const meter=document.getElementById('ultMeter');
-      meter.style.setProperty('--fill',(run.ultimate?run.charge*60:0)+'deg');
-      meter.classList.toggle('ready',Boolean(run.ultimate)&&run.charge===6);
-      meter.querySelector('span').textContent=run.ultimate?'7 · '+run.charge+'/6':'四件套';
+      meter.style.setProperty('--fill',(run.ultimate?run.charge*360/run.chargeLimit:0)+'deg');
+      meter.classList.toggle('ready',Boolean(run.ultimate)&&run.charge===run.chargeLimit);
+      meter.querySelector('span').textContent=run.ultimate?'7 · '+run.charge+'/'+run.chargeLimit:'四件套';
     },
     get open(){return dialog.open;},
     startTraining(){equipment.start_training();refresh();},

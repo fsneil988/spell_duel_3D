@@ -385,10 +385,15 @@ function cast(id) {
   if (game.mode!=='play') return;
   if (!loadout.ids.includes(id)) {notify(spell.name+'未裝備');return;}
   if(deathNote.active) return;
+  const ultimate=run && id===run.ultimate;
+  if(ultimate && run.charge<run.chargeLimit){
+    notify('大招充能 '+run.charge+'/'+run.chargeLimit);
+    return;
+  }
   if(spell.execution){
     if(!locked||!foes.includes(locked)) return notify('請先鎖定敵人');
     if(!deathNote.ready) return notify(deathNote.retry()?'正在重新載入 Ryuk，請稍後再施放':'模型載入中');
-    if(!game.begin_cast(id,spell.cooldown)) return notify('死亡筆記本冷卻中');
+    if(!game.begin_cast(id,ultimate?0:spell.cooldown)) return notify('死亡筆記本冷卻中');
     const victim=locked;
     keys.clear();
     cameraInput.reset();
@@ -396,11 +401,10 @@ function cast(id) {
       presentSpell('execution-audio',()=>spellAudio.play(id,true));
       hurt(victim,victim===dummy?720:Math.max(1,victim.hp),spell);
     });
+    if(ultimate){run.cast(id);loadout.meter(run);}
     return;
   }
   const buildup=castWindup(spell);
-  const ultimate=run && id===run.ultimate;
-  if(ultimate && run.charge<6){notify('大招充能 '+run.charge+'/6');return;}
   if(!game.queue_cast(id,ultimate?0:spell.cooldown,buildup)){
     notify(spell.name+'冷卻中');
     return;

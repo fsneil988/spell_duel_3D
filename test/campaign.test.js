@@ -51,11 +51,16 @@ for(const [i,key] of schools.entries()){
   assert.equal(r.damage,1.25);
   assert.equal(r.speed,1.2);
   assert.equal(r.incoming,0.8);
-  assert.equal(r.ultimate,['lances','slashes','rainbow','godblade','doom',undefined][i]);
+  assert.equal(r.ultimate,['lances','slashes','rainbow','godblade','doom','death_note'][i]);
   if(r.ultimate){
     assert(!r.cast(r.ultimate));
-    for(let j=0;j<8;j++) assert(r.cast(r.held[0]));
-    assert.equal(r.charge,6);
+    const limit=key==='otherworld'?10:6;
+    for(let j=0;j<limit-1;j++) assert(r.cast(r.held[0]));
+    assert(!r.cast(r.ultimate));
+    assert.equal(r.charge,limit-1);
+    assert(r.cast(r.held[0]));
+    assert(r.cast(r.held[0]));
+    assert.equal(r.charge,limit);
     assert(r.cast(r.ultimate));
     assert.equal(r.charge,0);
     assert(!r.cast(r.ultimate));
@@ -64,6 +69,18 @@ for(const [i,key] of schools.entries()){
     assert.equal(r.charge,0);
   }
 }
+const mixed=new Campaign(spells,random);
+mixed.stage=3;
+mixed.held=[...group('otherworld').slice(0,4),...group('fire').slice(0,2)];
+mixed.beginDraft();
+assert(mixed.choose(null));
+assert.equal(mixed.ultimate,'death_note');
+assert.equal(mixed.damage,1);
+assert(!mixed.available().includes('death_note'));
+mixed.clearStage();
+assert(mixed.choose(mixed.offer.find(id=>spells[id].category!=='otherworld'),0));
+assert.equal(mixed.ultimate,undefined);
+assert(!mixed.cast('death_note'));
 for(let n=0;n<300;n++){
   const r=new Campaign(spells,random);
   for(let stage=0;stage<10;stage++){
