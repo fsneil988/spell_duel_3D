@@ -16,7 +16,7 @@ import {setupEnemies} from '../src/enemies.js';
 import {enemyAttacks,enemyTypes,stages} from '../src/encounters.js';
 
 test('authored spell effects produce finite transforms and camera cues',()=>{
-  const forms=['funnel','cloud','cruelSun','requiem','sagittarius','dismantle'];
+  const forms=['funnel','sagittarius','dismantle'];
   for(const form of forms){
     const spell=Object.values(spells).find(candidate=>candidate.form===form);
     assert.ok(spell,form);
@@ -78,7 +78,7 @@ function battle() {
 }
 
 test('every category has its declared spell count and every special spell advances and cleans up',()=>{
-  const counts={metal:10,wood:10,water:10,fire:10,earth:10,time:11,space:27,otherworld:29,ultimate:5};
+  const counts={metal:10,wood:10,water:10,fire:10,earth:10,time:11,space:27,otherworld:14,ultimate:6};
   assert.deepEqual(Object.keys(categories).sort(),Object.keys(counts).sort());
   for(const [category,count] of Object.entries(counts)){
     assert.equal(Object.values(spells).filter(spell=>spell.category===category).length,count);
@@ -260,28 +260,15 @@ test('delayed ability impacts retain the spell that caused them',()=>{
 });
 
 
-test('the redistributed spells keep their saved IDs, and the new category spans thirteen inspirations',()=>{
+test('the redistributed spells keep their saved IDs, and remaining inspirations match the roster',()=>{
   assert.equal(Object.keys(spells).filter(id=>id.startsWith('sm_')).length,19);
   assert.equal(spells.sm_helios.category,'fire');
   assert.equal(spells.sm_still.category,'time');
   const otherworld=Object.values(spells).filter(spell=>spell.category==='otherworld');
-  for(const [inspiration,count] of Object.entries({'咒術迴戰':9,'鬼滅之刃':2,'七大罪':1,'獵人':1,'海賊王':5,'七龍珠超':1,'火影忍者':2,'Fate/Zero':1,'BLEACH':2,'JOJO':2,'聖鬥士星矢':1,'刀劍神域':1,'東京喰種':1})){
+  for(const [inspiration,count] of Object.entries({'咒術迴戰':5,'鬼滅之刃':2,'七龍珠超':1,'火影忍者':1,'Fate/Zero':1,'BLEACH':2,'聖鬥士星矢':1,'東京喰種':1})){
     assert.equal(otherworld.filter(spell=>spell.inspiration===inspiration).length,count);
   }
 });
-
-test('otherworld attacks respect their own release beats and apply area control',()=>{
-  const state=battle();
-  state.abilities.cast('ow_parallax',state.enemy.body.position,0,80);
-  state.abilities.update(.82,.02,80);
-  assert.equal(state.enemy.hp,200);
-  state.abilities.update(.85,.03,80);
-  assert.ok(state.enemy.hp<200);
-  state.abilities.cast('ow_silent',state.enemy.body.position,1,80);
-  state.abilities.update(1.42,.02,80);
-  assert.ok(state.enemy.frozenUntil>2.8);
-});
-
 
 test('虛式 waits for fusion, then strikes the flight path and the landing area',()=>{
   const scene=new Scene(),player=new Vector3(0,1.65,0);
@@ -391,12 +378,9 @@ test('龜派氣功 charges, pierces five times, and ends with knockback',()=>{
   assert.equal(scene.children.length,0);
 });
 
-test('the three anime strikes use distinct timing, range, and hit patterns',()=>{
+test('Rasenshuriken hits five times at range',()=>{
   for(const [id,distance,times,hits,knockback] of [
-    ['ow_king_kong',9,[.85],1,true],
     ['ow_rasenshuriken',12,[1.20,1.42,1.64,1.86,2.06],5,false],
-    ['ow_rasengan',2,[.56,.69,.85],3,true],
-    ['ow_rasengan',7,[.56,.69,.85],0,false]
   ]){
     const scene=new Scene(),player=new Vector3(0,1.65,0);
     const target={body:{position:new Vector3(0,1,-distance)},slow:0};
@@ -504,30 +488,6 @@ test('black coffin confines its square and Mugetsu travels along its lane',()=>{
   assert.equal(scene.children.length,0);
 });
 
-test('Cruel Sun explodes at range and Guanyin lands three separate palms',()=>{
-  for(const [id,distance,beats] of [
-    ['ow_cruel_sun',16,[1.25,1.58,1.96]],
-    ['ow_guanyin',8,[.86,1.18,1.56]]
-  ]){
-    const {scene,enemy,foes,abilities}=battle();
-    enemy.body.position.z=-distance;
-    enemy.immovable=true;
-    const side={hp:500,body:{position:new Vector3(7,1,-distance)}};
-    foes.push(side);
-    abilities.cast(id,enemy.body.position,0,100);
-    abilities.update(beats[0]-.13,.02,100);
-    assert.equal(enemy.hp,200);
-    for(const time of beats){
-      const hp=enemy.hp;
-      abilities.update(time,.02,100);
-      assert.ok(enemy.hp<hp,id);
-    }
-    assert.equal(side.hp,500);
-    abilities.update(4,.02,100);
-    assert.equal(scene.children.length,0);
-  }
-});
-
 test('Compass Needle stays at the aim point and counters each new windup only once',()=>{
   const {scene,player,enemy,abilities}=battle();
   const aim=new Vector3(0,0,-10);
@@ -559,32 +519,6 @@ test('Compass Needle stays at the aim point and counters each new windup only on
   assert.equal(scene.children.length,0);
 });
 
-test('Star Platinum rushes seven times and Requiem resets a captured action once',()=>{
-  const {enemy,abilities}=battle();
-  enemy.immovable=true;
-  enemy.hp=900;
-  abilities.cast('ow_star_platinum',enemy.body.position,0,100);
-  const damage=spellPower(spells.ow_star_platinum).damage;
-  for(const at of [.35,.47,.59,.71,.83,.95,1.14]) abilities.update(at,.016,100);
-  assert.equal(enemy.hp,900-6*Math.round(damage*.19)-Math.round(damage*.61));
-  abilities.update(2,.016,100);
-
-  enemy.immovable=false;
-  const before=enemy.body.position.clone();
-  abilities.cast('ow_requiem',before,2,100);
-  abilities.update(2.46,.016,100);
-  enemy.body.position.x+=1.25;
-  enemy.plan={};
-  enemy.windup=3.4;
-  abilities.update(3.10,.016,100);
-  assert.ok(enemy.body.position.equals(before));
-  assert.equal(enemy.windup,0);
-  assert.ok(enemy.attack>3.10);
-  const afterReset=enemy.hp;
-  abilities.update(3.35,.016,100);
-  assert.ok(enemy.hp<afterReset);
-});
-
 test('Sagittarius hits the nearest aligned foe and stops at solid cover',()=>{
   for(const blocked of [false,true]){
     const scene=new Scene(),player=new Vector3(0,1.65,0);
@@ -604,10 +538,9 @@ test('Sagittarius hits the nearest aligned foe and stops at solid cover',()=>{
   }
 });
 
-test('Eclipse counts all 27 cuts and Kagune strikes four times at its chosen reach',()=>{
-  const eclipse=[...Array.from({length:26},(_,i)=>.43+i*.054),1.91];
+test('Kagune strikes four times at its chosen reach',()=>{
   for(const [id,distance,beats] of [
-    ['ow_eclipse',5.6,eclipse],['ow_kagune',8,[.58,.84,1.12,1.52]]
+    ['ow_kagune',8,[.58,.84,1.12,1.52]]
   ]){
     const {scene,enemy,foes,abilities}=battle();
     enemy.body.position.z=-distance;
@@ -777,7 +710,7 @@ test('ultimates strike every living target across the map and clean up',()=>{
   const totals=new Map();
   const combat=setupUltimates({scene,foes,terrain:{heightAt:()=>0},
     hurt:(foe,damage)=>totals.set(foe,(totals.get(foe)??0)+damage)});
-  for(const spell of Object.values(spells).filter(s=>s.type==='ultimate')){
+  for(const spell of Object.values(spells).filter(s=>s.type==='ultimate'&&!s.execution)){
     assert.equal(spell.beats.length,spell.hits.length);
     assert.ok(spellPower(spell).damage>=600);
     // The sword builds canvas textures in the browser.

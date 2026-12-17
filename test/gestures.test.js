@@ -107,3 +107,9 @@ test('legacy loadouts drop retired spells and keep the order of reclassified spe
   assert.equal(spells.fracture.category,spells.gravity.category);
   assert.ok(spells.fracture.chaosEffect);
 });
+
+test('retired otherworld spells are removed from saved loadouts',()=>{
+  const retired=['ow_eclipse', 'ow_star_platinum', 'ow_requiem', 'ow_cruel_sun', 'ow_guanyin', 'ow_king_kong', 'ow_rasengan', 'ow_parallax', 'ow_fractured', 'ow_silent', 'ow_lattice', 'ow_spring', 'ow_triplet', 'ow_cloud', 'ow_heel'];
+  for(const id of retired) assert.equal(spells[id],undefined);
+  assert.deepEqual(normalizeLoadout([...retired,'ow_void','sm_helios','slashes']),['ow_void','sm_helios','slashes']);
+});

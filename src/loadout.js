@@ -58,7 +58,7 @@ export function setupLoadout(onChange) {
     button.style.setProperty('--accent',colorHex(spell.color));
     button.innerHTML='<strong><b>'+spell.icon+'</b>'+spell.name+'</strong><small></small>'+
       '<span class="skill-detail gesture"></span>'+
-      '<span class="skill-detail">'+(spell.type==='ability'?'':spell.type==='ultimate'?'全場傷害 '+spellPower(spell).damage+' · 冷卻 '+spell.cooldown+' 秒 · ':('傷害 '+spellPower(spell).damage+' · '))+spell.description+'</span>'+
+      '<span class="skill-detail">'+(spell.type==='ability'?'':spell.execution?'單體即死 · 冷卻 '+spell.cooldown+' 秒 · ':spell.type==='ultimate'?'全場傷害 '+spellPower(spell).damage+' · 冷卻 '+spell.cooldown+' 秒 · ':('傷害 '+spellPower(spell).damage+' · '))+spell.description+'</span>'+
       (spell.inspiration?'<span class="skill-detail">靈感 · '+spell.inspiration+'</span>':'');
     options.set(id,button);
     grid.append(button);

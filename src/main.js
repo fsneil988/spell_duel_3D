@@ -3,6 +3,7 @@ import {draft} from './draft.js';
 let run=null;
 import {slotSpell} from './gestures.js';
 import {python,pythonTuple} from './python-runtime.js';
+import {setupDeathNote} from './death-note.js';
 import {setupUltimates} from './ultimates.js';
 import {extendSpellRange,projectileLifetime} from './spell-range.js';
 import {setupCombatFeedback} from './combat-feedback.js';
@@ -47,6 +48,7 @@ const look = new T.Vector3();
 const movement = new T.Vector3();
 const mobility=setupPlayerMovement(player,eyeHeight,terrain,radius);
 const game=python.GameState();
+const deathNote=setupDeathNote(scene,camera,renderer);
 const experienceGems=setupExperienceGems(scene);
 const difficultyNames={easy:'簡單',normal:'普通',hard:'困難'};
 let survivalHudAt=0;
@@ -63,7 +65,7 @@ let lockRequest=0, lockTimeout, lockSince=0, pointerPosition=null;
 const stageSelect=el('stageSelect');
 const trainingReport=el('trainingReport');
 const spellIds=new Map(Object.entries(spells).map(([id,spell])=>[spell,id]));
-const cameraInput = setupCamera({emit:castSlot,onPose:avatar.setPose,accept:()=>!graphicsLost&&!frameSuspended&&!document.hidden&&
+const cameraInput = setupCamera({emit:castSlot,onPose:avatar.setPose,accept:()=>!deathNote.active&&!graphicsLost&&!frameSuspended&&!document.hidden&&
   (game.mode==='play'||(game.mode==='menu'&&!loadout.open&&!stageSelect.open&&!el("draft").open))});
 
 const loadout=setupLoadout(cameraInput.reset);
@@ -155,6 +157,7 @@ function removeFoe(foe,defeated=false) {
   foes.splice(foes.indexOf(foe),1);
 }
 function reset(session='battle') {
+  deathNote.clear();
   lock.reset();
   locked=null;
   for (const foe of [...foes]) removeFoe(foe);
@@ -367,6 +370,20 @@ function cast(id) {
   if (game.mode==='menu') {notify('辨識成功 · '+spell.name);return;}
   if (game.mode!=='play') return;
   if (!loadout.ids.includes(id)) {notify(spell.name+'未裝備');return;}
+  if(deathNote.active) return;
+  if(spell.execution){
+    if(!locked||!foes.includes(locked)) return notify('請先鎖定敵人');
+    if(!deathNote.ready) return notify(deathNote.retry()?'正在重新載入 Ryuk，請稍後再施放':'模型載入中');
+    if(!game.begin_cast(id,spell.cooldown)) return notify('死亡筆記本冷卻中');
+    const victim=locked;
+    keys.clear();
+    cameraInput.reset();
+    deathNote.start(victim,()=>{
+      presentSpell('execution-audio',()=>spellAudio.play(id,true));
+      hurt(victim,victim===dummy?720:Math.max(1,victim.hp),spell);
+    });
+    return;
+  }
   const buildup=castWindup(spell);
   const ultimate=run && id===run.ultimate;
   if(ultimate && run.charge<6){notify('大招充能 '+run.charge+'/6');return;}
@@ -694,6 +711,7 @@ document.addEventListener('pointerlockerror',()=>{
   updatePointerStatus();
 });
 function turnView(dx,dy) {
+  if(deathNote.active) return;
   if(locked) return;
   camera.rotation.y-=dx*.0021;
   camera.rotation.x=T.MathUtils.clamp(camera.rotation.x-dy*.0021,-1.18,.78);
@@ -719,6 +737,7 @@ surface.addEventListener('pointerdown',event=>{
   if (event.button===0) requestMouseLock();
 });
 addEventListener('keydown',event=>{
+  if(deathNote.active) return;
   if(game.mode!=='play') return;
   if(event.code==='KeyY'&&dummy){
     if(!event.repeat) openTrainingReport();
@@ -768,6 +787,15 @@ document.addEventListener('visibilitychange',()=>{
 function animate(now) {
   const dt=Math.min(.12,(now-last)/1000);
   last=now;
+  if(deathNote.active){
+    try{deathNote.update(dt);}
+    catch(error){
+      deathNote.clear();
+      console.error('Death Note failed',error);
+      notify('演出中斷');
+    }
+    return;
+  }
   if(game.mode==='menu') {
     camera.position.set(9+Math.sin(now*.00025)*2,6.0,17.5);
     camera.lookAt(-2,1,-6);

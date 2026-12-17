@@ -43,11 +43,16 @@ class GameState:
     def cooldown(self, spell_id):
         return max(0, self.cooldowns.get(spell_id, 0) - self.clock)
 
-    def queue_cast(self, spell_id, cooldown, buildup):
+    def begin_cast(self, spell_id, cooldown):
         if self.session != 'training':
             if self.cooldown(spell_id):
                 return False
             self.cooldowns[spell_id] = self.clock + cooldown
+        return True
+
+    def queue_cast(self, spell_id, cooldown, buildup):
+        if not self.begin_cast(spell_id, cooldown):
+            return False
         self.releases.append((spell_id, self.clock + buildup))
         return True
 

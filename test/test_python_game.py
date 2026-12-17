@@ -12,6 +12,19 @@ def vector(x=0, y=0, z=0):
 
 
 class GameStateTests(unittest.TestCase):
+    def test_execution_has_one_cooldown_and_no_queued_release(self):
+        game = GameState()
+        game.reset('battle')
+        self.assertTrue(game.begin_cast('death_note', 60))
+        self.assertFalse(game.begin_cast('death_note', 60))
+        self.assertEqual(game.cooldown('death_note'), 60)
+        self.assertFalse(game.casting)
+        game.reset('training')
+        self.assertTrue(game.begin_cast('death_note', 60))
+        self.assertTrue(game.begin_cast('death_note', 60))
+        self.assertEqual(game.cooldown('death_note'), 0)
+
+
     def test_battle_roster_cooldown_and_outcome(self):
         game = GameState()
         game.stage = 4
@@ -167,7 +180,7 @@ class PythonSpellAndPresentationTests(unittest.TestCase):
         from spell_data import SPELLS, spell_power
         from spell_timing import eclipseTiming, shrineWaves
 
-        self.assertEqual(len([spell for spell in SPELLS.values() if spell['category'] == 'ultimate']), 5)
+        self.assertEqual(len([spell for spell in SPELLS.values() if spell['category'] == 'ultimate']), 6)
         self.assertNotIn('vfx_86', SPELLS)
         self.assertEqual(spell_power(2, 0), (26, 2, 1.25))
         self.assertEqual(len(eclipseTiming['beats']), 27)
