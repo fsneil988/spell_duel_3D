@@ -1,3 +1,4 @@
+import {loadDuelist} from './duelist.js';
 import {Campaign} from './campaign.js';
 import {draft} from './draft.js';
 let run=null;
@@ -52,7 +53,7 @@ const deathNote=setupDeathNote(scene,camera,renderer);
 const experienceGems=setupExperienceGems(scene);
 const difficultyNames={easy:'簡單',normal:'普通',hard:'困難'};
 let survivalHudAt=0;
-let stageBossSpawned=false;
+let stageBossSpawned=false,duelistAsset=null,duelistLoading=false;
 let last=performance.now(), noticeUntil=0;
 const lock=createGroupLock(camera,arena.cameraObstacles),markerPoint=new T.Vector3();
 let locked=null, facingYaw=0;
@@ -546,12 +547,12 @@ function update(dt) {
       survivalHudAt=0;
     }
   }
-  if(game.session==='battle'&&!foes.length&&!stageBossSpawned){
+  if(game.session==='battle'&&!foes.length&&!stageBossSpawned&&!(game.stage===0&&duelistLoading)){
     const strength=1.9+game.stage*.11;
-    const boss=enemies.spawn('warden',0,-11,game.stage,0,game.difficulty,strength,true);
+    const boss=enemies.spawn('warden',0,-11,game.stage,0,game.difficulty,strength,true,game.stage===0?duelistAsset:null);
     if(boss){
       stageBossSpawned=true;
-      notify('首領現身 · 裂隙領主');
+      notify('首領現身 · '+boss.type.name);
     }
   }
   updateHud();
@@ -586,6 +587,11 @@ el('beginCampaign').onclick=()=>{
   spellAudio.unlock();
   game.difficulty=selectedDifficulty();
   stageSelect.close();
+  duelistLoading=true;
+  loadDuelist().then(asset=>{duelistAsset=asset;}).catch(error=>{
+    console.error('Duelist load failed',error);
+    notify('第一關首領模型載入失敗，暫時使用裂隙領主');
+  }).finally(()=>{duelistLoading=false;});
   run=new Campaign(spells);
   chooseStage();
 };
