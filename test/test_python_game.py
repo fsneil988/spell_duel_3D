@@ -29,7 +29,9 @@ class GameStateTests(unittest.TestCase):
         game = GameState()
         game.stage = 4
         game.reset('battle')
-        self.assertEqual(json.loads(game.roster())[0][0], 'warden')
+        wave = json.loads(game.roster())
+        self.assertTrue(wave)
+        self.assertNotIn('warden', [enemy[0] for enemy in wave])  # Spawned separately after the wave.
         self.assertTrue(game.queue_cast('fire', 1.5, .25))
         self.assertFalse(game.queue_cast('fire', 1.5, .25))
         self.assertEqual(game.pop_release(), '')

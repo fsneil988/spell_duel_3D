@@ -107,7 +107,7 @@ export function setupLoadout(onChange) {
       const meter=document.getElementById('ultMeter');
       meter.style.setProperty('--fill',(run.ultimate?run.charge*360/run.chargeLimit:0)+'deg');
       meter.classList.toggle('ready',Boolean(run.ultimate)&&run.charge===run.chargeLimit);
-      meter.querySelector('span').textContent=run.ultimate?'7 · '+run.charge+'/'+run.chargeLimit:'四件套';
+      meter.querySelector('span').textContent=run.ultimate?run.charge+'/'+run.chargeLimit:'四件套';
     },
     get open(){return dialog.open;},
     startTraining(){equipment.start_training();refresh();},

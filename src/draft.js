@@ -1,5 +1,6 @@
 import {types} from './campaign.js';
-import {spells,categories,spellPower} from './spells.js';
+import {cardDamage} from './card-damage.js';
+import {spells,categories} from './spells.js';
 
 const colors={metal:'#ffd570',wood:'#77e0a0',water:'#77caff',fire:'#ff826b',earth:'#d7a274',otherworld:'#c89aff'};
 const color=key=>colors[key]??'#b9bdc8';
@@ -57,8 +58,12 @@ export function draft(run,stage,ready,quit){
     for(const id of ids){
       const s=spells[id], key=s.category;
       const card=button(grid,'',()=>select(id,paid,back),false,key);
-      const stats=(s.type==='ability'?'':'傷害 '+spellPower(s).damage+'　')+'冷卻 '+s.cooldown+' 秒';
-      for(const [tag,value] of [['small',label(key)],['strong',s.name],['span',s.description],['small',stats]]){
+      const damage=cardDamage(id);
+      card.classList.add('draft-card');
+      const rows=[['small',label(key)],['small','冷卻 '+s.cooldown+' 秒'],
+        ['strong',s.name],['span',s.description]];
+      if(damage) rows.push(['small','傷害 '+damage]);
+      for(const [tag,value] of rows){
         const node=document.createElement(tag);
         node.textContent=value;
         card.append(node);

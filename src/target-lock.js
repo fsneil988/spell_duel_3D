@@ -125,11 +125,41 @@ export function createGroupLock(camera,obstacles,random=Math.random){
     return target;
   }
   const focus=createTargetLock(acquire);
+  let reveal=null;
+  function revealBoss(boss,now){
+    reset();
+    const forward=camera.getWorldDirection(new Vector3());
+    const yaw=Math.atan2(forward.x,-forward.z);
+    reveal={boss,now,yaw,arc:0,pitch:Math.asin(forward.y)};
+  }
+  function pan(player,now){
+    const end=reveal.boss.body.position;
+    const dx=end.x-player.x,dz=end.z-player.z;
+    const radius=Math.max(1.5,Math.hypot(dx,dz));
+    const t=Math.min(1,(now-reveal.now)/.4);
+    const ease=t*t*(3-2*t);
+    const delta=Math.atan2(dx,-dz)-reveal.yaw-reveal.arc;
+    reveal.arc+=Math.atan2(Math.sin(delta),Math.cos(delta));
+    const yaw=reveal.yaw+ease*reveal.arc;
+    const startHeight=player.y+.75+radius*Math.tan(reveal.pitch);
+    focus.aim.set(player.x+radius*Math.sin(yaw),startHeight+(end.y-startHeight)*ease,
+      player.z-radius*Math.cos(yaw));
+    return reveal.boss;
+  }
   function reset(){
+    reveal=null;
     focus.reset();
     emerging=false;
   }
-  return {aim:focus.aim,reset,update(player,foes,now,_blocked,casting=false,direction=0){
+  return {aim:focus.aim,reset,revealBoss,update(player,foes,now,_blocked,casting=false,direction=0){
+    // Bypass the viewport filter only during the single spawn transition.
+    if(reveal && foes.includes(reveal.boss)){
+      if(now-reveal.now<.4) return pan(player,now);
+      const target=reveal.boss;
+      reveal=null;
+      return focus.update(player,[target],now,()=>false);
+    }
+    reveal=null;
     camera.updateMatrixWorld();
     const visible=foes.filter(foe=>{
       const p=foe.body.position;

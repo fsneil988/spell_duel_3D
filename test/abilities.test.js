@@ -1,4 +1,7 @@
 import {test} from 'node:test';
+import {cardDamage} from '../src/card-damage.js';
+import {createGroupLock} from '../src/target-lock.js';
+import {setupChaseCamera} from '../src/chase-camera.js';
 import assert from 'node:assert/strict';
 import {PerspectiveCamera,Scene,Vector3} from 'three';
 import {createEnemyModel} from '../src/enemy-models.js';
@@ -78,7 +81,7 @@ function battle() {
 }
 
 test('every category has its declared spell count and every special spell advances and cleans up',()=>{
-  const counts={metal:10,wood:10,water:10,fire:10,earth:10,time:11,space:27,otherworld:14,ultimate:6};
+  const counts={metal:10,wood:10,water:10,fire:9,earth:10,time:11,space:27,otherworld:15,ultimate:6};
   assert.deepEqual(Object.keys(categories).sort(),Object.keys(counts).sort());
   for(const [category,count] of Object.entries(counts)){
     assert.equal(Object.values(spells).filter(spell=>spell.category===category).length,count);
@@ -262,10 +265,10 @@ test('delayed ability impacts retain the spell that caused them',()=>{
 
 test('the redistributed spells keep their saved IDs, and remaining inspirations match the roster',()=>{
   assert.equal(Object.keys(spells).filter(id=>id.startsWith('sm_')).length,19);
-  assert.equal(spells.sm_helios.category,'fire');
+  assert.equal(spells.sm_helios.category,'otherworld');
   assert.equal(spells.sm_still.category,'time');
   const otherworld=Object.values(spells).filter(spell=>spell.category==='otherworld');
-  for(const [inspiration,count] of Object.entries({'咒術迴戰':5,'鬼滅之刃':2,'七龍珠超':1,'火影忍者':1,'Fate/Zero':1,'BLEACH':2,'聖鬥士星矢':1,'東京喰種':1})){
+  for(const [inspiration,count] of Object.entries({'七大罪':1,'咒術迴戰':5,'鬼滅之刃':2,'七龍珠超':1,'火影忍者':1,'Fate/Zero':1,'BLEACH':2,'聖鬥士星矢':1,'東京喰種':1})){
     assert.equal(otherworld.filter(spell=>spell.inspiration===inspiration).length,count);
   }
 });
@@ -565,7 +568,7 @@ test('Kagune strikes four times at its chosen reach',()=>{
 test('existing standard spells use a library visual and the standalone categories own their effects',()=>{
   const scene=new Scene();
   for(const [id,spell] of Object.entries(spells)){
-    if(spell.category==='otherworld'||spell.category==='ultimate'){
+    if(id.startsWith('ow_')||spell.category==='ultimate'){
       assert.equal(libraryTemplate(id),undefined);
       assert.equal(attachLibraryEffect(scene,id,spell),null);
       continue;
@@ -764,4 +767,40 @@ test('elemental bursts apply control and protection independently of damage',()=
     if(id==='brass') assert.equal(state.guarded,2);
     abilities.clear();
   }
+});
+
+test('draft cards show base hits and omit non-damaging abilities',()=>{
+  const utility=new Set(['stasis','rewind','haste','dilation','borrow','afterimage',
+    'sm_still','sm_bulwark','blink','swap']);
+  for(const [id,spell] of Object.entries(spells)){
+    if(spell.type==='ultimate') continue;
+    assert.equal(Boolean(cardDamage(id)),!utility.has(id),id);
+  }
+  assert.equal(cardDamage('quake'),'14 × 3');
+  assert.equal(cardDamage('ow_kagura'),'12 × 2 + 28');
+  assert.equal(cardDamage('ow_shrine'),'12 × 6 + 13 + 25');
+  assert.equal(cardDamage('venom'),'13 + 7 × 5');
+  assert.equal(cardDamage('fire'),String(spellPower(spells.fire).damage));
+});
+
+test('boss reveal turns to a rear spawn once, then restores viewport filtering',()=>{
+  const camera=new PerspectiveCamera(60,1.6,.1,100);
+  camera.rotation.order='YXZ';
+  const player=new Vector3(0,1.65,0);
+  const boss={body:{position:new Vector3(0,1,15)}};
+  const lock=createGroupLock(camera,[]),chase=setupChaseCamera(camera,[]);
+  chase.follow(player);
+  assert.equal(lock.update(player,[boss],0),null);
+  lock.revealBoss(boss,0);
+  for(const time of [0,.2,.4,.5]){
+    const target=lock.update(player,[boss],time);
+    assert.equal(target,boss);
+    chase.follow(player,lock.aim,target);
+    const z=camera.getWorldDirection(new Vector3()).z;
+    if(time===0) assert(z<-.95);
+    else if(time===.2) assert(Math.abs(z)<.15);
+    else assert(z>.95);
+  }
+  boss.body.position.z=-15;
+  assert.equal(lock.update(player,[boss],.6),null);
 });

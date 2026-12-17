@@ -552,6 +552,9 @@ function update(dt) {
     const boss=enemies.spawn('warden',0,-11,game.stage,0,game.difficulty,strength,true,game.stage===0?duelistAsset:null);
     if(boss){
       stageBossSpawned=true;
+      chase.follow(player);
+      lock.revealBoss(boss,game.clock);
+      trackEnemy();
       notify('首領現身 · '+boss.type.name);
     }
   }

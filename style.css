@@ -111,3 +111,12 @@ body.death-note::after{display:none}
   body.play #spells:has(#ultMeter) i{display:none}
   .draft-actions button{font-size:.8rem;padding:7px}
 }
+
+.choices .draft-card{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto 1fr auto;align-content:start;align-items:start}
+.draft-card>:nth-child(n+3){grid-column:1/-1}
+.draft-card>:nth-child(2){text-align:right;font-variant-numeric:tabular-nums;color:#e0d6f3}
+.choices .draft-card small:last-child{color:var(--tone);font-variant-numeric:tabular-nums}
+@media(max-width:540px){
+  .choices .draft-card{grid-template-columns:1fr;grid-template-rows:auto auto auto 1fr auto}
+  .draft-card>:nth-child(2){text-align:left}
+}
