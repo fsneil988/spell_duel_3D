@@ -60,9 +60,9 @@ test('damage and effect layers scale with gesture count and pinch complexity',()
 
 test('loaded equipment removes duplicates and unknown skills and respects the limit',()=>{
   const ids=Object.keys(spells);
-  assert.deepEqual(normalizeLoadout(['unknown',ids[0],...ids]),ids.slice(0,6));
-  assert.deepEqual(normalizeLoadout([]),[]);
-  assert.deepEqual(normalizeLoadout(['vfx_86','vfx_91']),['vfx_91']);
+  assert.deepEqual(normalizeLoadout(['unknown',ids[0],...ids]),[...ids.slice(0,6),'doom']);
+  assert.deepEqual(normalizeLoadout([]),['doom']);
+  assert.deepEqual(normalizeLoadout(['vfx_86','vfx_91']),['doom']);
 });
 
 function hand({extended=0,thumb=false}={}){
@@ -106,4 +106,12 @@ test('an unrecognized pose cannot rearm the last held sign',()=>{
   assert.equal(gesture(sequence,'peace',0),'shield');
   assert.equal(gesture(sequence,'other',260),undefined);
   assert.equal(gesture(sequence,'peace',520),undefined);
+});
+
+test('legacy loadouts drop retired spells and keep the order of reclassified spells',()=>{
+  assert.deepEqual(normalizeLoadout(['wolf','gust','sm_bloom','venom','fracture','gravity']),
+    ['gust','venom','fracture','gravity','doom']);
+  for(const id of ['gust','sm_gale','sm_twister','venom','plague']) assert.equal(spells[id].category,'wood');
+  assert.equal(spells.fracture.category,spells.gravity.category);
+  assert.ok(spells.fracture.chaosEffect);
 });

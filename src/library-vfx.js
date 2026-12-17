@@ -1,3 +1,4 @@
+import {spells} from './spells.js';
 import {addTimeRefraction} from './time-refraction.js';
 import * as T from 'three';
 import {createLibraryEffect,libraryPresetDuration} from './00gamedevs-effects.js';
@@ -17,30 +18,26 @@ const assignments={
   'steam-jet':'sm_rime',
   'tidal-surge':'tidal deluge',
   'shockwave':'quake repulse aftershock sm_plunge',
-  'binding-curse':'paralytic prison sm_weight',
+  'binding-curse':'prison sm_weight',
   'energy-vortex':'storm vortex sm_umbra borrow',
-  'astral-convergence':'turret familiar prism echo orbit sm_starfall',
+  'astral-convergence':'echo orbit',
   'astral-gate':'blink gate swap rewind afterimage tunnel',
-  'prism-guard':'guardian sm_bulwark',
-  'prism-parry':'knight',
-  'revival-bloom':'healer sm_bloom',
-  'flame-surge':'wyrm',
-  'magma-fissure':'beetle fracture sm_obelisks sm_anchor',
-  'smoke-puff':'rupture',
+  'prism-guard':'sm_bulwark',
+  'magma-fissure':'fracture sm_obelisks sm_anchor',
   'thorn-crown':'thorns snare',
   'electric-magic-arrow-strike':'sm_javelin',
   'wind-vortex':'sm_twister haste',
   'dust-devil':'sm_gale',
-  'venom-pool':'jelly venom sporemine venomrain',
+  'venom-pool':'venom sporemine',
   'ground-fog':'miasma plague',
   'venom-stream':'acid',
   'soul-siphon':'siphon',
   'quicksand-seal':'sandfall dilation',
   'healing-field':'prophecy',
   'ice-shatter':'shatter',
-  'azure-sweep':'wolf sever sm_part',
+  'azure-sweep':'sever sm_part',
   'black-hole':'singularity gravity sm_infall',
-  'energy-burst':'verdict fasttick sm_avenger',
+  'energy-burst':'verdict fasttick',
   'arc-ray':'mirror sm_fork'
 };
 
@@ -53,7 +50,6 @@ const extraTemplates={
   sm_plunge:['ice-shatter'],
   sm_anchor:['shockwave'],
   venom:['thorn-crown'],
-  paralytic:['venom-pool'],
   plague:['smoke-puff']
 };
 const sigils=new Set(['frost-field','venom-pool','healing-field','burning-ground','binding-curse',
@@ -64,17 +60,15 @@ const renderEffects=new Set();
 const forward=new T.Vector3(1,0,0);
 
 export function libraryTemplate(id){
-  return effects.get(id);
+  return spells[id]?.template??effects.get(id);
 }
 
-const originalCategories=new Set(['element','summon','poison']);
-
 export function usesOriginalLibraryEffect(spell){
-  return originalCategories.has(spell.category);
+  return spell.originalEffect===true;
 }
 
 export function attachLibraryEffect(parent,id,spell,placement={}){
-  const primary=mountTemplate(parent,id,placement.template??effects.get(id),spell,placement);
+  const primary=mountTemplate(parent,id,placement.template??libraryTemplate(id),spell,placement);
   const extras=placement.template?[]:(extraTemplates[id]??[]).map(template=>
     mountTemplate(parent,id,template,spell,placement));
   if(!extras.length) return primary;

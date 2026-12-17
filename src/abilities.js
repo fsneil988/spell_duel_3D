@@ -1,4 +1,4 @@
-import {makeRockBurst,makeStarBolt,makeTargetMist,makeLifeDrainPulse,makeDrainRay} from './spell-objects.js';
+import {makeRockBurst,makeTargetMist,makeLifeDrainPulse,makeDrainRay} from './spell-objects.js';
 import {attachLibraryEffect,disposeLibraryEffect,usesOriginalLibraryEffect} from './library-vfx.js';
 import {ceremonyCue,ceremonyForms,createCeremony} from './ceremony-effects.js';
 import {python,pythonTuple} from './python-runtime.js';
@@ -8,20 +8,16 @@ import * as T from 'three';
 import {radius} from './arena.js';
 import {spellPower,spells} from './spells.js';
 import {abilityTrail,setupAbilityScene} from './ability-scenes.js';
-import {createSummonModel} from './summon-models.js';
 import {stageFinish} from './spell-finish.js';
 
 const originalTrails={
-  turret:'arc-ray', familiar:'arc-ray', prism:'arc-ray', wyrm:'venom-stream',
-  wolf:'azure-sweep', knight:'azure-sweep', beetle:'shockwave', jelly:'arc-ray',
-  sm_starfall:'arc-ray', sm_fork:'arc-ray', sm_javelin:'arc-ray',
+  sm_fork:'arc-ray', sm_javelin:'arc-ray',
   sm_cinder:'fireball', siphon:'soul-siphon', plague:'venom-stream'
 };
 
 const drainOffset=new T.Vector3(0,-.55,0);
 const mistColors={sm_rime:0xa7dbff,miasma:0x7abb60,plague:0x9fcc70};
 
-const summons=JSON.parse(python.summon_catalog());
 function flatDistance(a,b){return Math.hypot(a.x-b.x,a.z-b.z);}
 function clampFloor(position){
   python.flat_limit(position,radius-.15);
@@ -86,40 +82,34 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
       }
       drawLibrary.finished=library.finished;
       const authored=id==='sm_helios'||id==='sm_detonate'?createCeremony(group,spell,duration,source):
-        id==='sm_anchor'||id==='sm_bloom'?layeredSmallMagic(group,spell,duration,source):null;
+        id==='sm_anchor'?layeredSmallMagic(group,spell,duration,source):null;
       authored?.(0);
       const eruptions=id==='sm_obelisks'?makeRockBurst(group,range*.82,{count:16,groundHeight}):null;
-      const giant=id==='sm_avenger'?createSummonModel('knight'):null;
-      let move;
-      if(giant){
-        const direction=new T.Vector3();
-        const position=new T.Vector3();
-        giant.root.name='sm_avenger-summon';
-        giant.root.scale.setScalar(3.15);
-        giant.root.position.addScaledVector(aim,-2.1);
-        giant.aim(aim);
-        group.add(giant.root);
-        move=(_time,_dt,locked)=>{
-          const targets=nearby(center,range);
-          if(!targets.length) return;
-          position.copy(giant.root.position).add(group.position);
-          const victim=targets.includes(locked)?locked:targets.reduce((closest,foe)=>
-            flatDistance(foe.body.position,position)<flatDistance(closest.body.position,position)?foe:closest);
-          direction.subVectors(victim.body.position,position).setY(0);
-          if(direction.lengthSq()>.001) giant.aim(direction);
-        };
-      }
       scene.add(group);
-      return {group,library:drawLibrary,model:giant?.root,move,draw:t=>{
+      return {group,library:drawLibrary,draw:t=>{
         const elapsed=t*duration;
         drawLibrary(elapsed);
         authored?.(t);
         mist?.(t);
         eruptions?.draw(elapsed);
-        if(giant){
-          giant.root.position.y=-1.8*Math.max(0,1-elapsed*2);
-          giant.draw(elapsed,Math.max(0,1-Math.abs(elapsed-1.32)*3),false);
-        }
+      }};
+    }
+    if(spell.pulses){
+      const library=attachLibraryEffect(group,id,spell,{duration});
+      const ring=new T.Mesh(new T.RingGeometry(.94,1,64),new T.MeshBasicMaterial({
+        color:spell.color,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending
+      }));
+      ring.rotation.x=-Math.PI/2;
+      group.add(ring);
+      scene.add(group);
+      return {group,draw(t){
+        const elapsed=t*duration;
+        library(elapsed);
+        const next=spell.pulses.find(beat=>beat>elapsed)??duration;
+        const last=spell.pulses.findLast(beat=>beat<=elapsed)??0;
+        const phase=(elapsed-last)/(next-last);
+        ring.scale.setScalar(range*(spell.effect==='pull'?1-phase:phase));
+        ring.material.opacity=.8*(1-phase);
       }};
     }
     const color=spell.color;
@@ -129,7 +119,7 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
       isLayered?layeredSmallMagic(group,spell,duration,source):setupAbilityScene(group,id,color,range);
     const library=attachLibraryEffect(group,id,spell,{duration});
     const persistent=duration>=2;
-    const extent=summons[id]?Math.min(range,2.35):range;
+    const extent=range;
     const drawFinish=isLayered||library?null:stageFinish(group,id,color,extent,duration,{persistent});
     function draw(t) {
       drawShape(t);
@@ -167,12 +157,6 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
     const item={...visual,id,start:time,until:time+duration,next:time,pulse,interval,end};
     active.push(item);
     return item;
-  }
-  function followPlayerEffect(id,time,duration){
-    const effect=field(id,player,time,duration);
-    effect.followEffect=()=>{
-      effect.group.position.set(player.x,groundHeight(player.x,player.z)+.09,player.z);
-    };
   }
   function trackMist(item,center,foe){
     if(!foe) return;
@@ -220,16 +204,13 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
         group.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),heading.clone().normalize());
       }
       const beam={start:new T.Vector3(0,.5,0),end:heading.clone()};
-      const options=['turret','wyrm','plague'].includes(id)?{color:'#'+spell.color.toString(16).padStart(6,'0')}:undefined;
+      const options=id==='plague'?{color:'#'+spell.color.toString(16).padStart(6,'0')}:undefined;
       const library=attachLibraryEffect(group,id,spell,{template,heading,beam,options,projectile,stopAfter:duration+.14});
       if(!projectile&&!['arc-ray','venom-stream','soul-siphon'].includes(template)) group.position.copy(to);
-      const drawBolt=id==='sm_starfall'?makeStarBolt(group,from,to):null;
       const drawRay=id==='siphon'?makeDrainRay(group):null;
-      drawBolt?.(0);
       scene.add(group);
       const item={group,start:now,until:now+duration,library,draw:t=>{
         library(t*duration);
-        drawBolt?.(t);
         drawRay?.(t,beam.end);
       }};
       if(drawRay){
@@ -260,47 +241,9 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
     scene.add(group);
     active.push({group,start:now,until:now+duration,draw});
   }
-  function summon(id,spell,center,time) {
-    const behavior=summons[id];
-    const follow=behavior.follow;
-    const accompaniesPlayer=follow==='float'||follow==='escort';
-    const item=field(id,accompaniesPlayer?player:center,time,spell.duration);
-    const model=createSummonModel(id);
-    model.root.name=id+'-summon';
-    model.root.scale.setScalar(behavior.scale);
-    item.group.add(model.root);
-    item.model=model.root;
-    let lastAttack=-Infinity;
-    let lockedEnemy=null;
-    const aimDirection=new T.Vector3();
-    function face(foe){
-      aimDirection.subVectors(foe.body.position,item.group.position).setY(0);
-      if(aimDirection.lengthSq()<.0001) return;
-      if(model.aim) model.aim(aimDirection);
-      else if(accompaniesPlayer) model.root.rotation.y=Math.atan2(-aimDirection.x,-aimDirection.z);
-    }
-    item.move=(now,dt,aimTarget)=>{
-      const origin=item.group.position;
-      lockedEnemy=accompaniesPlayer&&foes.includes(aimTarget)?aimTarget:null;
-      const moving=python.summon_motion(id,origin,model.root,player,foes,now,dt,time,radius-.15,
-        groundHeight,direction=>model.aim?.(direction));
-      if(lockedEnemy) face(lockedEnemy);
-      const kick=Math.max(0,1-(now-lastAttack)*4);
-      model.draw(now,kick,moving);
-    };
-    item.interval=behavior.interval;
-    item.next=time+.42;
-    const api={heal,guard,face,hurt:(foe,damage)=>hurt(foe,damage,'summon'),push:pushFrom,
-      follow:(time,duration)=>followPlayerEffect(id,time,duration),
-      trail:(foe,time,duration)=>trail(id,item.group.position,foe.body.position,time,duration)};
-    item.pulse=now=>{
-      const location=item.group.position;
-      if(python.summon_pulse(id,location,player,now,nearby(location,spell.range),lockedEnemy,
-        spellPower(spell).damage,api)) lastAttack=now;
-    };
-  }
   function cast(id,aim,time,health) {
     const spell=spells[id];
+    if(!spell) return;
     const power=spellPower(spell).damage;
     if(spell.form){
       const mistTarget=id==='sm_rime'?closestTo(aim,nearby(aim,spell.range)):null;
@@ -319,7 +262,6 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
       });
       return;
     }
-    if(summons[id]) {summon(id,spell,aim,time);return;}
     python.cast_standard(state,id,spell,aim,time,player,health,power,{
       field:(center,start,duration,pulse,interval,end)=>{
         const item=field(id,center,start,duration,null,interval);
@@ -327,7 +269,7 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
         item.end=ownCallback(item.group,end);
         return item;
       },
-      hurt,heal,teleport,nearby,poison,alive:foe=>foes.includes(foe),foes:()=>[...foes],
+      hurt,heal,guard,teleport,nearby,poison,alive:foe=>foes.includes(foe),foes:()=>[...foes],
       push:pushFrom,track:trackMist,clamp:clampFloor,shorten:shortenCooldowns,
       trail:(from,to,start,duration)=>trail(id,from,to,start,duration),
       bind:(item,center,range)=>{
@@ -420,7 +362,7 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
       item.draw((time-item.start)/(item.until-item.start));
     }
   }
-  return {cast:(id,aim,time,health)=>asSpell(id,()=>cast(id,aim,time,health)),update,poison,ceremony(time){
+  return {cast:(id,aim,time,health)=>asSpell(id,()=>cast(id,aim,time,health)),update,poison,casting:()=>active.some(item=>item.ceremony),ceremony(time){
     let frame=null,score=0;
     for(const item of active){
       if(!item.ceremony||!item.group.visible||time<item.start||time>=item.until) continue;

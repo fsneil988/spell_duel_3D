@@ -1,6 +1,6 @@
 import {python} from './python-runtime.js';
 import {names} from './gestures.js';
-import {categories,maxEquipped,normalizeLoadout,spellPower,spells} from './spells.js';
+import {categories,maxEquipped,ultimateIds,normalizeLoadout,spellPower,spells} from './spells.js';
 
 export const colorHex = color => '#'+color.toString(16).padStart(6,'0');
 const gestureLabel = spell => spell.poses.map(pose=>names[pose]).join(' → ');
@@ -15,7 +15,7 @@ export function setupLoadout(onChange) {
   const options=new Map();
   let ids=normalizeLoadout();
 
-  let category='element';
+  let category=Object.keys(categories)[0];
   for(const [id,label] of Object.entries(categories)) {
     const tab=document.createElement('button');
     const count=Object.values(spells).filter(spell=>spell.category===id).length;
@@ -27,23 +27,24 @@ export function setupLoadout(onChange) {
   }
   try {ids=normalizeLoadout(JSON.parse(localStorage.getItem(storageKey)));}
   catch {}
-  const equipment=python.Equipment(JSON.stringify(ids),maxEquipped);
+  const equipment=python.Equipment(JSON.stringify(ids),maxEquipped,ultimateIds);
   function refresh() {
-    status.textContent='已裝備 '+ids.length+' / '+maxEquipped;
+    status.textContent='普通技能 '+(ids.length-1)+' / '+maxEquipped+'　大招 · '+spells[ids.at(-1)].name;
     for (const tab of tabs.children) tab.setAttribute('aria-pressed',String(tab.dataset.category===category));
     for (const [id,button] of options) {
       button.hidden=spells[id].category!==category;
       const slot=ids.indexOf(id);
       button.setAttribute('aria-pressed',String(slot!==-1));
-      button.querySelector('small').textContent=slot===-1?'未裝備':'欄位 '+(slot+1);
+      button.querySelector('small').textContent=spells[id].type==='ultimate'?(slot===-1?'替換大招':'已裝備 · 7'):(slot===-1?'未裝備':'欄位 '+(slot+1));
     }
     bar.replaceChildren(...ids.map((id,index)=>{
       const spell=spells[id];
       const card=document.createElement('div');
-      card.className='spell';
+      const ultimate=spell.type==='ultimate';
+      card.className=ultimate?'spell ultimate':'spell';
       card.style.setProperty('--accent',colorHex(spell.color));
       card.innerHTML='<i>'+spell.icon+'</i><div><strong>'+spell.name+'</strong><span>'+
-        gestureLabel(spell)+'</span></div><kbd>'+(index+1)+'</kbd><em id="'+id+'-cd"></em>';
+        gestureLabel(spell)+'</span></div><kbd>'+(ultimate?7:index+1)+'</kbd><em id="'+id+'-cd"></em>';
       return card;
     }));
   }
@@ -53,12 +54,12 @@ export function setupLoadout(onChange) {
     button.style.setProperty('--accent',colorHex(spell.color));
     button.innerHTML='<strong><b>'+spell.icon+'</b>'+spell.name+'</strong><small></small>'+
       '<span class="skill-detail">'+gestureLabel(spell)+'</span>'+
-      '<span class="skill-detail">'+(spell.type==='ability'?'':('傷害 '+spellPower(spell).damage+' · '))+spell.description+'</span>'+
+      '<span class="skill-detail">'+(spell.type==='ability'?'':spell.type==='ultimate'?'全場傷害 '+spellPower(spell).damage+' · 冷卻 '+spell.cooldown+' 秒 · ':('傷害 '+spellPower(spell).damage+' · '))+spell.description+'</span>'+
       (spell.inspiration?'<span class="skill-detail">靈感 · '+spell.inspiration+'</span>':'');
     options.set(id,button);
     grid.append(button);
     button.onclick=()=>{
-      if(!equipment.toggle(id)){status.textContent='已裝備六個技能，請先卸下一個。';return;}
+      if(!equipment.toggle(id)){status.textContent='已裝備六個普通技能，請先卸下一個。';return;}
       ids=JSON.parse(equipment.choices());
       if (!equipment.training) {
         try {localStorage.setItem(storageKey,JSON.stringify(ids));}

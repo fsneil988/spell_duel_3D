@@ -33,14 +33,16 @@ const sounds={
 };
 
 const categorySounds={
-  element:['triangle',405,110,.34,166,46],
-  summon:['triangle',360,630,.32,480,240],
-  poison:['triangle',195,118,.29,145,65],
+  metal:['triangle',880,340,.26,650,180],
+  water:['sine',490,175,.45,290,90],
+  fire:['triangle',405,110,.34,166,46],
+  earth:['triangle',360,630,.32,480,240],
+  wood:['triangle',195,118,.29,145,65],
   time:['sine',520,880,.46,700,260],
   space:['sine',260,130,.36,140,48],
   otherworld:['triangle',560,152,.53,296,43],
   chaos:['triangle',690,164,.4,280,53],
-  catalog:['triangle',515,164,.45,224,48]
+  ultimate:['triangle',515,164,.45,224,48]
 };
 
 export function setupSpellAudio() {
@@ -61,7 +63,7 @@ export function setupSpellAudio() {
   }
   function play(id,impact=false) {
     if (muted||context?.state!=='running') return;
-    const [wave,from,to,length,hitFrom,hitTo]=sounds[id]??categorySounds[spells[id].category];
+    const [wave,from,to,length,hitFrom,hitTo]=sounds[id]??categorySounds[spells[id].chaosEffect?'chaos':spells[id].category];
     const time=context.currentTime;
     const duration=length*(impact?.92:.68);
     const gain=context.createGain();

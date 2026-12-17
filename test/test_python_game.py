@@ -50,6 +50,20 @@ class GameStateTests(unittest.TestCase):
         self.assertEqual(json.loads(equipment.choices()), ['ice', 'fire'])
 
 
+    def test_ultimate_slot_is_independent_and_restored_after_training(self):
+        regular = ['shield', 'fire', 'ice', 'gust', 'spark', 'meteor']
+        ultimates = json.dumps(['doom', 'lances'])
+        equipment = Equipment(json.dumps(regular + ['doom']), 6, ultimates)
+        equipment.start_training()
+        self.assertTrue(equipment.toggle('lances'))
+        self.assertFalse(equipment.toggle('quake'))
+        self.assertTrue(equipment.toggle('meteor'))
+        self.assertTrue(equipment.toggle('quake'))
+        self.assertEqual(equipment.ids, regular[:-1] + ['quake', 'lances'])
+        equipment.end_training()
+        self.assertEqual(equipment.ids, regular + ['doom'])
+
+
 class PhysicsAndEnemyTests(unittest.TestCase):
     def test_player_stops_at_enemy_body_but_can_pass_above_it(self):
         terrain = Terrain()
@@ -126,7 +140,7 @@ class PythonSpellAndPresentationTests(unittest.TestCase):
         from spell_data import SPELLS, spell_power
         from spell_timing import eclipseTiming, shrineWaves
 
-        self.assertEqual(len([spell for spell in SPELLS.values() if spell['category'] == 'catalog']), 22)
+        self.assertEqual(len([spell for spell in SPELLS.values() if spell['category'] == 'ultimate']), 5)
         self.assertNotIn('vfx_86', SPELLS)
         self.assertEqual(spell_power(2, 0), (26, 2, 1.25))
         self.assertEqual(len(eclipseTiming['beats']), 27)

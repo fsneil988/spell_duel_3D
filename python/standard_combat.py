@@ -84,6 +84,7 @@ class StandardCast:
         self.center,self.player,self.health=aim.clone(),player,health
         self.time,self.power=time,power
         self.range,self.duration=spell.range,spell.duration
+        self.spell=spell
 
     def targets(self):
         return self.api.nearby(self.center,self.range)
@@ -96,7 +97,35 @@ class StandardCast:
                               self.duration if duration is None else duration,pulse,interval,end)
 
     def run(self):
-        getattr(self,'cast_'+self.id)()
+        if getattr(self.spell,'pulses',None):
+            self.cast_elemental()
+        else:
+            getattr(self,'cast_'+self.id)()
+
+    def cast_elemental(self):
+        spell = self.spell
+        beats = deque(spell.pulses)
+        if spell.effect == 'guard':
+            self.api.guard(self.time + 2)
+
+        def pulse(now):
+            while beats and now >= self.time + beats[0]:
+                beats.popleft()
+                for foe in self.targets():
+                    if spell.effect == 'pull':
+                        distance = flat_distance(foe.body.position, self.center)
+                        self.api.push(foe, self.center, -min(distance, 1.25))
+                    elif spell.effect == 'repel':
+                        self.api.push(foe, self.center, 1.6)
+                    elif spell.effect == 'slow':
+                        foe.slow = max(foe.slow, now + 1.4)
+                    elif spell.effect == 'stun':
+                        foe.frozenUntil = max(getattr(foe, 'frozenUntil', 0) or 0, now + 1.1)
+                    elif spell.effect == 'pierce':
+                        foe.vulnerableUntil = max(getattr(foe, 'vulnerableUntil', 0) or 0, now + 2.5)
+                    self.hit(foe, spell.factor)
+
+        self.field(pulse=pulse)
 
     def cast_tidal(self):
         self.field()

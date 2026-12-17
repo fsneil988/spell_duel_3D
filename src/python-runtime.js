@@ -1,6 +1,6 @@
 const sources=[
   'physics', 'encounters', 'survival', 'game_state', 'enemies', 'spell_data', 'spell_timing',
-  'ability_casts', 'standard_combat', 'model_config', 'catalog_combat', 'summon_combat', 'presentation',
+  'ability_casts', 'standard_combat', 'enemy_models', 'model_config', 'summon_combat', 'presentation',
   'effect_swarms', 'ability_frames', 'smallmagic_frames', 'otherworld_frames', 'impact_frames',
   'browser_api', 'vfx_effects', 'vfx_ability_scenes', 'vfx_smallmagic_scenes', 'vfx_anime_rituals', 'vfx_anime_slashes', 'vfx_anime_strikes', 'vfx_bleach_effects',
   'vfx_bridge', 'vfx_chaos_effects', 'vfx_otherworld_accents', 'vfx_otherworld_scenes',

@@ -71,3 +71,6 @@ body.play #spells .spell kbd{position:absolute;top:6px;right:5px;padding:0 4px;f
 
 #ceremonyOverlay{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;
   background:radial-gradient(ellipse at 50% 45%,transparent 17%,color-mix(in srgb,var(--ceremony-tint,#442044) 15%,transparent) 46%,#08030ce6 100%)}
+#spells .spell.ultimate{border:1px solid #ffd076;background:linear-gradient(125deg,#553626ed,#241636ed);box-shadow:0 0 12px #ffbd4930}
+#spells .ultimate kbd,#skillCategories [data-category="ultimate"]{color:#ffdb90;border-color:#dfad61}
+#lockMarker{position:fixed;pointer-events:none;z-index:4;width:24px;height:24px;transform:translate(-50%,-50%) rotate(45deg);border:2px solid #ffe097;border-radius:4px;box-shadow:0 0 6px #261222,inset 0 0 5px #261222}

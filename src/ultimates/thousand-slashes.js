@@ -1530,5 +1530,5 @@ const derivePaletteFromBase = __vfxModule.derivePaletteFromBase;
 const normalizeThousandSlashesOptions = __vfxModule.normalizeThousandSlashesOptions;
 
 export {ThousandSlashesVFX,derivePaletteFromBase};
-export const defaultOptions={"color":"#ff5514","size":1,"speed":1,"detail":2,"density":1,"duration":2.5};
+export const defaultOptions={"color":"#86e9b2","size":1,"speed":1,"detail":2,"density":1,"duration":2.5};
 export default function createVFX(options={}){return createThousandSlashesEffect({"id":"thousand-slashes","seed":202611,"lifecycle":{"start":0.05,"end":0.36}},{...defaultOptions,...options});}

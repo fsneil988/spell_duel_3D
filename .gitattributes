@@ -1,2 +1,5 @@
 # 00GameDevs effect bundle and its import registry.
 /src/00gamedevs* linguist-vendored
+
+# Imported ultimate effects, kept verbatim.
+/src/ultimates/*.js linguist-vendored

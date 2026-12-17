@@ -217,12 +217,3 @@ LAYOUTS.extend([
 
 def stage_scenery():
     return json.dumps((THEMES, LAYOUTS))
-
-
-ENEMY_TRIMS = {
-    'blade': 0xbd8585, 'shooter': 0x8badbf, 'brute': 0xc7956f, 'oracle': 0xc0a3d4, 'warden': 0xc888b3,
-}
-
-
-def enemy_style(kind):
-    return ENEMY_TRIMS[kind], .62 if kind == 'oracle' else .24

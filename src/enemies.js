@@ -253,6 +253,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
   }
 
   function fire(foe){
+    foe.model.release(now);
     const plan=foe.plan;
     const {kind,attack,origin,target,direction}=plan;
     if(kind==='orb'||kind==='barrage'){
@@ -287,10 +288,10 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
     const hit=Math.pow(foe.flash/.18,1.28);
     model.impact(hit);
     model.shell.emissive.setHex(foe.flash?0xffffff:frozen?0xcab5ff:foe.poison?0x7bc743:foe.phase===2?0xff305d:type.color);
-    model.shell.emissiveIntensity=hit>0 ? .28+hit*2.6 : foe.plan ? 1.1 : foe===selected ? .73 : .27;
+    model.shell.emissiveIntensity=hit>0 ? .28+hit*2.6 : foe.plan ? .19 : foe===selected ? .083 : foe.phase===2||frozen||foe.poison ? .12 : .012;
     model.aura.material.opacity=foe.plan ? .36 : foe===selected ? .28 : .16;
     const windup=foe.plan?T.MathUtils.clamp(1-(foe.windup-now)/foe.plan.attack.delay,0,1):0;
-    model.draw(now,moving,windup,foe.collisionBase);
+    model.draw(now,moving,windup,foe.collisionBase,foe.phase);
   }
 
   function updateShots(dt){

@@ -51,6 +51,10 @@ class GameState:
         self.releases.append((spell_id, self.clock + buildup))
         return True
 
+    @property
+    def casting(self):
+        return bool(self.releases)
+
     def pop_release(self):
         for index in range(len(self.releases) - 1, -1, -1):
             spell_id, ready = self.releases[index]
@@ -138,17 +142,22 @@ class TrainingStats:
         return json.dumps(self.saved)
 
 
-def normalize_loadout(encoded, known, defaults, limit):
+def normalize_loadout(encoded, known, defaults, limit, ultimate_ids='[]'):
     ids = json.loads(encoded)
     if not isinstance(ids, list):
         return defaults
     available = set(json.loads(known))
     unique = dict.fromkeys(spell for spell in ids if isinstance(spell, str) and spell in available)
-    return json.dumps(list(unique)[:limit])
+    ultimates = json.loads(ultimate_ids)
+    slots = [s for s in unique if s not in ultimates][:limit]
+    if ultimates:
+        slots.append(next((s for s in unique if s in ultimates), ultimates[0]))
+    return json.dumps(slots)
 
 
 class Equipment:
-    def __init__(self, encoded, limit):
+    def __init__(self, encoded, limit, ultimate_ids='[]'):
+        self.ultimates = set(json.loads(ultimate_ids))
         self.ids = json.loads(encoded)
         self.limit = limit
         self.saved_loadout = None
@@ -161,10 +170,12 @@ class Equipment:
         return json.dumps(self.ids)
 
     def toggle(self, spell):
-        if spell in self.ids:
+        if spell in self.ultimates:
+            self.ids[-1] = spell
+        elif spell in self.ids:
             self.ids.remove(spell)
-        elif len(self.ids) < self.limit:
-            self.ids.append(spell)
+        elif len(self.ids) - bool(self.ultimates) < self.limit:
+            self.ids.insert(len(self.ids) - bool(self.ultimates), spell)
         else:
             return False
         return True

@@ -132,21 +132,6 @@ def rain_frame(progress,count,radius):
     return frames
 
 
-def enemy_pose(kind,time,moving,windup):
-    gait={'blade':(9,.42),'shooter':(8,.37),'brute':(5,.25),'warden':(6,.26)}
-    if kind=='oracle':
-        return time*.37,sin(time*1.2)*.23,sin(time*2.1)*.06,-windup*1.35,-.15+windup*.31
-    speed,stride=gait[kind]
-    legs=[sin(time*speed+i*pi)*moving*stride for i in range(2)]
-    if kind=='blade':
-        return legs,sin(time*9+pi)*moving*.27,-windup*1.10+moving*.13,-.62-windup*.70
-    if kind=='shooter':
-        return legs,-windup*.13,.59+windup*.15
-    if kind=='brute':
-        return legs,-windup*1.63+sin(time*4.2)*moving*.14
-    return legs,-windup*1.3,-.47-windup*.54,time*.69
-
-
 def summon_pose(kind,t,kick,moving=False):
     if kind=='wyrm':
         return .23+sin(t*11.7)*.72,kick*.64,sin(t*5)*.39

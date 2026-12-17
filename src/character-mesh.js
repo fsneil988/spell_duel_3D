@@ -86,7 +86,7 @@ export function articulatedLeg(parent,x,y,width,length,materials,forward=-1){
     [.055,width*.74,width*.77]],10),materials.shell);
   const guard=plate(knee,[[-.68,.48],[0,.91],[.68,.48],[.51,-.68],[0,-.98],[-.51,-.68]],
     .048,materials.trim,0,-length*.08,forward*width*.70,.006);
-  guard.scale.set(width,width*(1.2+length),1);
+  guard.scale.set(width,Math.min(width*(1.2+length),length*.36),1);
   const soleY=-length*.125;
   piece(ankle,loft([[soleY,width*.76,width*1.71,forward*width*.62],
     [soleY+.035,width*.81,width*1.75,forward*width*.62],[.055,width*.65,width*1.01,forward*width*.20]],10),

@@ -1,5 +1,5 @@
 import {python,pythonTuple} from './python-runtime.js';
-import {setupCatalogCombat} from './catalog-combat.js';
+import {setupUltimates} from './ultimates.js';
 import {extendSpellRange,projectileLifetime} from './spell-range.js';
 import {setupCombatFeedback} from './combat-feedback.js';
 import {castWindup} from './cast-motion.js';
@@ -10,6 +10,7 @@ import {spellPower,spells} from './spells.js';
 import {setupLoadout} from './loadout.js';
 import {setupEffects} from './effects.js';
 import {setupAvatar} from './player-avatar.js';
+import {createTargetLock} from './target-lock.js';
 import {setupChaseCamera} from './chase-camera.js';
 import {groundTarget} from './ground-target.js';
 import {createTerrainMarks} from './terrain-marks.js';
@@ -46,6 +47,8 @@ const experienceGems=setupExperienceGems(scene);
 const difficultyNames={easy:'簡單',normal:'普通',hard:'困難'};
 let survivalHudAt=0;
 let last=performance.now(), noticeUntil=0;
+const lock=createTargetLock(),markerPoint=new T.Vector3();
+let locked=null, facingYaw=0;
 let target, lastSpellId, dummy=null;
 const damageFormat=new Intl.NumberFormat('zh-TW',{maximumFractionDigits:1});
 const ceremonyOverlay=el('ceremonyOverlay');
@@ -73,12 +76,12 @@ const abilities=setupAbilities({scene,player,foes,hurt,groundHeight:terrain.heig
     mobility.teleport(position);
     arena.syncTerrain(player);
     if(hp!==undefined) game.health=hp;
-    chase.follow(player);
+    trackEnemy();
   }
 });
 
-const catalog=setupCatalogCombat({scene,terrain,foes,hurt,
-  impact:spell=>presentSpell('catalog-impact-audio',()=>spellAudio.play('vfx_'+spell.number,true))
+const ultimates=setupUltimates({scene,terrain,foes,hurt,
+  impact:spell=>presentSpell('ultimates-impact-audio',()=>spellAudio.play(spellIds.get(spell),true))
 });
 
 const enemies=setupEnemies({scene,foes,player,receiveDamage,constrain:abilities.constrain,terrain});
@@ -118,6 +121,7 @@ function setMode(next,pauseText) {
   el('menu').hidden=game.mode!=='menu';
   el('hud').hidden=game.mode==='menu';
   el('aim').hidden=game.mode!=='play';
+  el('lockMarker').hidden=true;
   el('practiceButton').hidden=game.mode==='menu';
   el('trainingEquip').hidden=!dummy||game.mode!=='play';
   el('overlay').hidden=game.mode==='menu'||game.mode==='play';
@@ -141,6 +145,8 @@ function removeFoe(foe,defeated=false) {
   foes.splice(foes.indexOf(foe),1);
 }
 function reset(session='battle') {
+  lock.reset();
+  locked=null;
   for (const foe of [...foes]) removeFoe(foe);
   dummy=null;
   loadout.endTraining();
@@ -154,7 +160,7 @@ function reset(session='battle') {
   visuals.clear();
   terrainMarks.clear();
   abilities.clear();
-  catalog.clear();
+  ultimates.clear();
   avatar.reset();
   for (const effect of effects) disposeEffect(effect);
   shots.length=effects.length=0;
@@ -178,6 +184,7 @@ function reset(session='battle') {
       enemies.spawn(id,x,z,game.stage,index,game.difficulty);
     }
   }
+  trackEnemy();
   el('enemies').hidden=Boolean(dummy);
   el('stage').hidden=Boolean(dummy);
   el('stage').textContent=(session==='endless'?'無盡模式':
@@ -195,7 +202,7 @@ function updatePointerStatus() {
   el('relock').disabled=Boolean(lockRequest);
   el('lookMode').textContent=lockRequest
     ? '正在鎖定滑鼠…'
-    : '移動滑鼠轉向 · 點擊遊戲畫面可鎖定滑鼠';
+    : '自動鎖定最近敵人 · 無敵人時可用滑鼠轉向';
 }
 function cancelLockRequest() {
   clearTimeout(lockTimeout);
@@ -307,10 +314,27 @@ function hurt(foe,damage,spell,kind='direct') {
     presentSpell('guard-defeat',()=>pulse(position,0xff7797,2,.35));
   }
 }
+function trackEnemy(direction=0){
+  const casting=game.casting || abilities.casting();
+  locked=lock.update(player,foes,game.clock,p=>terrain.blocks(player,p),casting,direction);
+  facingYaw=chase.follow(player,locked?lock.aim:null);
+}
+function showLock(){
+  const marker=el('lockMarker');
+  marker.hidden=true;
+  if(!locked||game.mode!=='play') return;
+  markerPoint.copy(locked.body.position).project(camera);
+  if(Math.abs(markerPoint.z)>1||Math.abs(markerPoint.x)>1||Math.abs(markerPoint.y)>1) return;
+  marker.style.left=(markerPoint.x+1)*50+'%';
+  marker.style.top=(1-markerPoint.y)*50+'%';
+  marker.hidden=false;
+}
 function findTarget() {
   camera.getWorldDirection(look);
-  const index=python.select_target_index(foes,player,camera.position,look,extendSpellRange(26),terrain.logic);
-  return foes[index]??null;
+  if(!locked||!foes.includes(locked)) return null;
+  const point=locked.body.position;
+  return player.distanceToSquared(point)<=extendSpellRange(26)**2 &&
+    !terrain.blocks(camera.position,point)?locked:null;
 }
 function damageArea(position,range,spell,except) {
   const targets=[...foes];
@@ -338,7 +362,7 @@ function cast(id) {
 function release(id) {
   const spell=spells[id];
   avatar.release(id);
-  avatar.update(player,camera.rotation.y,0,0);
+  avatar.update(player,facingYaw,0,0);
   feedback.release(spellPower(spell).damage);
   target=findTarget();
   if (spell.type==='bolt') {
@@ -354,8 +378,8 @@ function release(id) {
     return;
   }
   const center=target?.body.position.clone()??groundTarget(camera.position,look,camera.rotation.y,player,terrain);
-  if(spell.type==='catalog'){
-    presentSpell('catalog-vfx',()=>catalog.cast(spell,avatar.castOrigin(),center,look));
+  if(spell.type==='ultimate'){
+    presentSpell('ultimates-vfx',()=>ultimates.cast(spell,center));
     return;
   }
   if(spell.type==='ability'){
@@ -382,7 +406,7 @@ function release(id) {
   presentSpell('impact-audio',()=>spellAudio.play(id,true));
 }
 function readMovement() {
-  const yaw=camera.rotation.y;
+  const yaw=locked?facingYaw:camera.rotation.y;
   const forward=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
   const sideways=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
   return movement.set(Math.cos(yaw)*sideways-Math.sin(yaw)*forward,0,
@@ -390,20 +414,18 @@ function readMovement() {
 }
 function update(dt) {
   game.tick(dt);
-  const yaw=camera.rotation.y;
   const speed=mobility.update(game.clock,dt,readMovement(),5.8*abilities.speed(game.clock),foes);
   arena.syncTerrain(player);
-  chase.follow(player);
   if(game.session==='endless') spawnSurvivalEnemies();
-  avatar.update(player,yaw,speed,dt,mobility.airborne);
+  trackEnemy();
+  avatar.update(player,facingYaw,speed,dt,mobility.airborne);
   avatar.setCameraDistance(camera,player);
   for(let id=game.pop_release();id;id=game.pop_release()) release(id);
   target=findTarget();
   abilities.update(game.clock,dt,game.health,target);
-  catalog.update(dt,game.clock);
+  ultimates.update(dt,game.clock);
   dummy?.update(dt);
   if(target&&!foes.includes(target)) target=findTarget();
-  el('aim').classList.toggle('target',Boolean(target));
   enemies.update(game.clock,dt,target);
   for (let i=shots.length-1;i>=0;i--) {
     const shot=shots[i];
@@ -451,6 +473,10 @@ function update(dt) {
     effect.mesh.scale.setScalar(effect.size*Math.max(.14,fraction));
     if (fraction>=1) {disposeEffect(effect);effects.splice(i,1);}
   }
+  trackEnemy();
+  target=findTarget();
+  showLock();
+  el('aim').classList.toggle('target',Boolean(target));
   visuals.update(dt);
   terrainMarks.update(dt);
   if(game.session==='endless'&&game.health>0){
@@ -649,6 +675,7 @@ document.addEventListener('pointerlockerror',()=>{
   updatePointerStatus();
 });
 function turnView(dx,dy) {
+  if(locked) return;
   camera.rotation.y-=dx*.0021;
   camera.rotation.x=T.MathUtils.clamp(camera.rotation.x-dy*.0021,-1.18,.78);
   chase.follow(player);
@@ -689,19 +716,23 @@ addEventListener('keydown',event=>{
     return;
   }
   if (graphicsLost||document.hidden) return;
+  if(event.code==='KeyQ'||event.code==='KeyE'){
+    if(!event.repeat) trackEnemy(event.code==='KeyQ'?-1:1);
+    return;
+  }
   keys.add(event.code);
   if (event.code==='Space') {
     event.preventDefault();
     if (!event.repeat) mobility.jump();
   }
   if (event.code==='ShiftLeft'||event.code==='ShiftRight') {
-    if (!event.repeat&&mobility.dodge(game.clock,readMovement(),camera.rotation.y)) {
+    if (!event.repeat&&mobility.dodge(game.clock,readMovement(),locked?facingYaw:camera.rotation.y)) {
       pulse(player,0x88e6ff,2.15,.28);
       avatar.dodge();
     }
   }
   const slot=/^Digit([1-6])$/.exec(event.code);
-  const spell=slot && loadout.ids[Number(slot[1])-1];
+  const spell=event.code==='Digit7'?loadout.ids.at(-1):slot&&loadout.ids.slice(0,-1)[Number(slot[1])-1];
   if (spell&&!event.repeat) cast(spell);
 });
 addEventListener('keyup',event=>keys.delete(event.code));
@@ -728,7 +759,7 @@ function animate(now) {
   const motionDt=active?feedback.step(dt,gentle):dt;
   const steps=Math.ceil(motionDt/.035);
   for(let step=0;step<steps && game.mode==='play';step++) update(motionDt/steps);
-  if (game.mode==='win') {catalog.update(dt,game.clock);visuals.update(dt);terrainMarks.update(dt);enemies.updateEffects(dt);}
+  if (game.mode==='win') {ultimates.update(dt,game.clock);visuals.update(dt);terrainMarks.update(dt);enemies.updateEffects(dt);}
   if (noticeUntil && now>=noticeUntil) {el('notice').textContent='';noticeUntil=0;}
   if (!graphicsLost && (game.mode!=='paused' || lastDrawnMode!==game.mode)) {
     drawing=true;
@@ -744,7 +775,7 @@ function animate(now) {
     ceremonyOverlay.style.opacity=String(castLight?Math.min(.84,castLight.shadow*.68+castLight.flash*.23):0);
     if(castLight) ceremonyOverlay.style.setProperty('--ceremony-tint','#'+castLight.color.toString(16).padStart(6,'0'));
     arena.setStorm(game.mode==='menu'||reducedEffects?0:visuals.stormIntensity*(gentle?.35:1),castLight);
-    arena.draw(now,renderCue,catalog.render);
+    arena.draw(now,renderCue,ultimates.render);
     drawing=false;
     if (failedDraws) {
       failedDraws=0;

@@ -9,8 +9,7 @@ import {libraryTemplate,attachLibraryEffect,disposeLibraryEffect,usesOriginalLib
 import {originalExports} from '../src/00gamedevs-imports.js';
 import {setupAbilities} from '../src/abilities.js';
 import {layeredCue,layeredSmallMagic} from '../src/smallmagic-scenes.js';
-import {setupCatalogCombat} from '../src/catalog-combat.js';
-import {catalogEffects} from '../src/catalog-exports.js';
+import {setupUltimates} from '../src/ultimates.js';
 import {categories,spellPower,spells} from '../src/spells.js';
 import {setupPlayerMovement} from '../src/player-movement.js';
 import {setupEnemies} from '../src/enemies.js';
@@ -79,7 +78,7 @@ function battle() {
 }
 
 test('every category has its declared spell count and every special spell advances and cleans up',()=>{
-  const counts={element:21,summon:13,poison:10,time:11,space:14,chaos:13,otherworld:29,catalog:22};
+  const counts={metal:10,wood:10,water:10,fire:10,earth:10,time:11,space:27,otherworld:29,ultimate:5};
   assert.deepEqual(Object.keys(categories).sort(),Object.keys(counts).sort());
   for(const [category,count] of Object.entries(counts)){
     assert.equal(Object.values(spells).filter(spell=>spell.category===category).length,count);
@@ -99,24 +98,9 @@ test('every category has its declared spell count and every special spell advanc
   }
 });
 
-test('a turret deals damage and a healing summon heals',()=>{
-  const state=battle();
-  const {enemy,abilities}=state;
-  abilities.cast('turret',enemy.body.position,0,80);
-  abilities.cast('healer',enemy.body.position,0,80);
-  abilities.update(.5,.1,80);
-  assert.ok(enemy.hp<200);
-  assert.equal(state.health,85);
-});
-
 test('time and space spells affect player state, poison ticks, and gate returns to its origin',()=>{
   const state=battle();
   const {enemy,abilities,player}=state;
-  abilities.cast('healer',enemy.body.position,0,state.health);
-  abilities.cast('guardian',enemy.body.position,0,state.health);
-  abilities.update(.5,.1,state.health);
-  assert.equal(state.health,85);
-  assert.ok(state.guarded>.5);
   abilities.cast('venom',enemy.body.position,1,state.health);
   const impactHp=enemy.hp;
   abilities.update(1.56,.1,state.health);
@@ -222,7 +206,7 @@ test('enemy attacks telegraph, resolve, and dispose their scene objects',()=>{
   }
 });
 
-test('Small Magic spells resolve delayed damage, healing, and shielding on their own schedules',()=>{
+test('Small Magic spells resolve delayed damage and shielding on their own schedules',()=>{
   const {abilities,enemy,player}=battle();
   abilities.cast('sm_detonate',enemy.body.position,0,80);
   abilities.update(.9,.025,80);
@@ -231,12 +215,6 @@ test('Small Magic spells resolve delayed damage, healing, and shielding on their
   assert.ok(enemy.hp<200);
 
   const state=battle();
-  state.abilities.cast('sm_bloom',state.player,0,80);
-  state.abilities.update(.25,.025,80);
-  assert.equal(state.health,85);
-  state.player.set(15,1.65,15);
-  state.abilities.update(.85,.025,85);
-  assert.equal(state.health,85);
   state.abilities.cast('sm_bulwark',player,1,85);
   assert.ok(state.guarded>2.8);
 });
@@ -283,8 +261,8 @@ test('delayed ability impacts retain the spell that caused them',()=>{
 
 
 test('the redistributed spells keep their saved IDs, and the new category spans thirteen inspirations',()=>{
-  assert.equal(Object.keys(spells).filter(id=>id.startsWith('sm_')).length,22);
-  assert.equal(spells.sm_helios.category,'element');
+  assert.equal(Object.keys(spells).filter(id=>id.startsWith('sm_')).length,19);
+  assert.equal(spells.sm_helios.category,'fire');
   assert.equal(spells.sm_still.category,'time');
   const otherworld=Object.values(spells).filter(spell=>spell.category==='otherworld');
   for(const [inspiration,count] of Object.entries({'咒術迴戰':9,'鬼滅之刃':2,'七大罪':1,'獵人':1,'海賊王':5,'七龍珠超':1,'火影忍者':2,'Fate/Zero':1,'BLEACH':2,'JOJO':2,'聖鬥士星矢':1,'刀劍神域':1,'東京喰種':1})){
@@ -654,7 +632,7 @@ test('Eclipse counts all 27 cuts and Kagune strikes four times at its chosen rea
 test('existing standard spells use a library visual and the standalone categories own their effects',()=>{
   const scene=new Scene();
   for(const [id,spell] of Object.entries(spells)){
-    if(spell.category==='otherworld'||spell.category==='catalog'){
+    if(spell.category==='otherworld'||spell.category==='ultimate'){
       assert.equal(libraryTemplate(id),undefined);
       assert.equal(attachLibraryEffect(scene,id,spell),null);
       continue;
@@ -669,8 +647,8 @@ test('existing standard spells use a library visual and the standalone categorie
 });
 
 
-test('representative element, summon and poison skills keep the original template settings',()=>{
-  for(const id of ['aurora','sm_bloom','miasma']){
+test('representative water and wood skills keep the original template settings',()=>{
+  for(const id of ['aurora','miasma']){
     const {scene,abilities,enemy}=battle();
     const original=originalExports[libraryTemplate(id)]();
     const sample=group=>{
@@ -743,92 +721,6 @@ test('formerly caster-centered attacks and stasis affect the aimed area',()=>{
   }
 });
 
-test('escort and floating summons follow the player and face the live target between attacks',()=>{
-  for(const id of ['familiar','guardian','healer','wyrm','jelly','knight']){
-    const {scene,abilities,player,enemy,foes}=battle();
-    enemy.body.position.set(9,1,-12);
-    const other={hp:500,body:{position:new Vector3(-8,1,-9)}};
-    foes.push(other);
-    abilities.cast(id,enemy.body.position,0,80);
-    const model=scene.getObjectByName(id+'-summon');
-    const origin=model.parent.position;
-    assert.equal(origin.distanceToSquared(new Vector3(player.x,.09,player.z)),0,id);
-    for(const [now,x,locked] of [[.1,3,enemy],[.2,6,other],[.3,9,other]]){
-      player.x=x;
-      abilities.update(now,.02,80,locked);
-      assert.ok(Math.hypot(origin.x-player.x,origin.z-player.z)<1.3,id);
-      const expected=Math.atan2(origin.x-locked.body.position.x,origin.z-locked.body.position.z);
-      assert.ok(Math.abs(model.rotation.y-expected)<1e-6,id);
-    }
-    const lastYaw=model.rotation.y;
-    foes.pop();
-    abilities.update(.35,.02,80,other);
-    assert.equal(model.rotation.y,lastYaw,id);
-  }
-});
-
-test('a following familiar prioritizes the locked enemy, while a turret stays at the cast point',()=>{
-  const {scene,abilities,player,enemy,foes}=battle();
-  const locked={hp:200,body:{position:new Vector3(0,1,-6)}};
-  foes.push(locked);
-  abilities.cast('familiar',locked.body.position,0,80);
-  abilities.cast('turret',new Vector3(10,0,-12),0,80);
-  player.x=1;
-  abilities.update(.46,.02,80,locked);
-  assert.ok(locked.hp<200);
-  assert.equal(enemy.hp,200);
-  const turret=scene.getObjectByName('turret-summon').parent;
-  assert.equal(turret.position.x,10);
-  assert.equal(turret.position.z,-12);
-});
-
-test('guardian and healer pulse visuals follow the player while fading',()=>{
-  for(const id of ['guardian','healer']){
-    const {scene,abilities,player,enemy}=battle();
-    abilities.cast(id,enemy.body.position,0,80);
-    abilities.update(.43,.02,80);
-    const pulse=scene.children.find(group=>group.name===id+'-spell'&&!group.getObjectByName(id+'-summon'));
-    assert.ok(pulse,id);
-    for(const [time,x,z] of [[.70,3,-3],[1.10,4,-4],[1.40,5,-5]]){
-      player.set(x,1.65,z);
-      abilities.update(time,.02,80);
-      assert.equal(pulse.position.x,x,id);
-      assert.equal(pulse.position.z,z,id);
-    }
-    abilities.clear();
-    assert.equal(scene.children.length,0,id);
-  }
-});
-
-test('spring bloom stays where the player cast it, and the giant turns toward its victim',()=>{
-  const {scene,abilities,player,enemy}=battle();
-  abilities.cast('sm_bloom',new Vector3(10,1,-10),0,80);
-  const bloom=scene.getObjectByName('sm_bloom-spell');
-  assert.equal(bloom.position.x,player.x);
-  assert.equal(bloom.position.z,player.z);
-  player.x=3;
-  enemy.body.position.set(-2,1,-7);
-  abilities.cast('sm_avenger',new Vector3(0,0,-7),0,80);
-  abilities.update(.7,.02,80,enemy);
-  assert.equal(bloom.position.x,0);
-  const giant=scene.getObjectByName('sm_avenger-summon');
-  const origin=giant.getWorldPosition(new Vector3());
-  const victim=enemy.body.position;
-  assert.equal(giant.rotation.y,Math.atan2(origin.x-victim.x,origin.z-victim.z));
-});
-
-test('starfall launches a visible bolt even without a target',()=>{
-  const {scene,abilities,foes}=battle();
-  foes.length=0;
-  abilities.cast('sm_starfall',new Vector3(0,0,-8),0,80);
-  abilities.update(.24,.02,80);
-  const bolt=scene.getObjectByName('starfall-crossbow-bolt');
-  assert.ok(bolt?.visible);
-  abilities.update(.37,.02,80);
-  assert.ok(bolt.position.z<-2);
-  abilities.update(.54,.02,80);
-  assert.equal(bolt.visible,false);
-});
 
 test('mist spells appear at the enemy and follow it while applying their effects',()=>{
   for(const id of ['sm_rime','miasma','plague']){
@@ -878,39 +770,65 @@ test('siphon healing starts a pulse that stays on the moving player',()=>{
 });
 
 
-test('00GameDevs category covers every requested number with its own export',()=>{
-  const skills=Object.values(spells).filter(spell=>spell.category==='catalog');
-  assert.deepEqual(skills.map(s=>s.number),[65,66,70,...Array.from({length:13},(_,i)=>73+i),...Array.from({length:6},(_,i)=>87+i)]);
-  assert.equal(new Set(skills.map(s=>s.asset)).size,22);
-  for(const spell of skills){
-    assert.equal(typeof catalogEffects[spell.asset],'function',spell.name);
+test('ultimates strike every living target across the map and clean up',()=>{
+  const {scene,foes,enemy}=battle();
+  const far={body:{position:new Vector3(450,20,-780)}};
+  foes.push(far);
+  const totals=new Map();
+  const combat=setupUltimates({scene,foes,terrain:{heightAt:()=>0},
+    hurt:(foe,damage)=>totals.set(foe,(totals.get(foe)??0)+damage)});
+  for(const spell of Object.values(spells).filter(s=>s.type==='ultimate')){
+    assert.equal(spell.beats.length,spell.hits.length);
+    assert.ok(spellPower(spell).damage>=600);
+    // The sword builds canvas textures in the browser.
+    if(spell===spells.godblade && typeof document==='undefined') continue;
+    totals.clear();
+    combat.cast(spell,enemy.body.position);
+    combat.update(.01);
+    assert.equal(totals.size,0);
+    for(let i=0;i<120;i++) combat.update(.1);
+    for(const foe of foes) assert.equal(totals.get(foe),spellPower(spell).damage,spell.name);
+    assert.equal(scene.children.length,0,spell.name);
+  }
+  combat.cast(spells.slashes,enemy.body.position);
+  combat.clear();
+  assert.equal(scene.children.length,0);
+});
+
+test('new elemental spells hit on schedule and respect their radius',()=>{
+  const skills=Object.entries(spells).filter(([,spell])=>spell.pulses);
+  assert.equal(skills.length,22);
+  for(const [id,spell] of skills){
+    const {abilities,enemy,foes,scene}=battle();
+    const outside={hp:200,body:{position:new Vector3(12,1,-2)}};
+    foes.push(outside);
+    abilities.cast(id,enemy.body.position,0,80);
+    abilities.update(spell.pulses[0]-.01,.01,80);
+    assert.equal(enemy.hp,200,id);
+    for(const beat of spell.pulses){
+      const before=enemy.hp;
+      abilities.update(beat,.01,80);
+      assert.ok(enemy.hp<before,id);
+    }
+    assert.equal(outside.hp,200,id);
+    abilities.clear();
+    assert.equal(scene.children.length,0,id);
   }
 });
 
-test('catalog strikes honor the authored impact time and projectiles stop at cover',()=>{
-  const {scene,enemy,foes,player}=battle();
-  enemy.body.position.set(0,1,-8);
-  const sidelined={hp:200,body:{position:new Vector3(8,1,-8)}};
-  foes.push(sidelined);
-  let cover=Infinity;
-  const hits=[];
-  const combat=setupCatalogCombat({scene,foes,hurt:(foe,amount,spell)=>hits.push([foe,spell.number]),
-    terrain:{heightAt:()=>0,blocks:()=>false,distanceToCover:(_origin,_direction,length)=>Math.min(cover,length)}});
-  const target=enemy.body.position.clone();
-  const facing=new Vector3(0,0,-1);
-  combat.cast(spells.vfx_66,player,target,facing);
-  combat.update(.08,.08);
-  assert.equal(hits.length,0);
-  combat.update(.10,.18);
-  assert.deepEqual(hits,[[enemy,66]]);
-  cover=4;
-  combat.cast(spells.vfx_70,player,target,facing);
-  for(let i=0;i<40;i++) combat.update(.05,.23+i*.05);
-  assert.deepEqual(hits,[[enemy,66]]);
-  cover=Infinity;
-  combat.cast(spells.vfx_70,player,target,facing);
-  for(let i=0;i<40;i++) combat.update(.05,2.23+i*.05);
-  assert.deepEqual(hits,[[enemy,66],[enemy,70]]);
-  combat.clear();
-  assert.equal(scene.children.length,0);
+test('elemental bursts apply control and protection independently of damage',()=>{
+  for(const id of ['magnet','geyser','mirrorlake','silver','coldpool','brass']){
+    const state=battle();
+    const {abilities,enemy}=state;
+    const beat=spells[id].pulses[0];
+    abilities.cast(id,new Vector3(2,1,-2),0,80);
+    abilities.update(beat,.02,80);
+    if(id==='magnet') assert.ok(enemy.body.position.x>0);
+    if(id==='geyser') assert.ok(enemy.body.position.x<0);
+    if(id==='mirrorlake') assert.ok(enemy.frozenUntil>beat);
+    if(id==='silver') assert.ok(enemy.vulnerableUntil>beat);
+    if(id==='coldpool') assert.ok(enemy.slow>beat);
+    if(id==='brass') assert.equal(state.guarded,2);
+    abilities.clear();
+  }
 });

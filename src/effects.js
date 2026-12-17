@@ -32,7 +32,7 @@ export function setupEffects(scene,light) {
     group.userData.transientSpell=true;
     group.position.copy(position);
     if (['ice','nova','snare','meteor','storm','spark'].includes(id)) group.position.y=floor+.07;
-    if (spell.category==='chaos') group.position.y=floor+.09;
+    if (spell.chaosEffect) group.position.y=floor+.09;
     let landed=false;
     function finishLanding() {
       if (landed) return;
@@ -51,7 +51,7 @@ export function setupEffects(scene,light) {
       }
       const power=spellPower(spell);
       const spec={...spell,...power,range,onLand:finishLanding};
-      const chaos=spell.category==='chaos';
+      const chaos=spell.chaosEffect;
       const {duration,animate}=chaos?chaosImpact(group,id,spec):run('built_in_impact',id,group,spec);
       const libraryGroup=new T.Group();
       libraryGroup.position.y=spell.type==='bolt'?0:floor+.095-group.position.y;

@@ -192,7 +192,7 @@ export function makeArena(container) {
     moon.intensity+=flash*2.6-shadow*1.65;
     ambient.intensity+=flash*.66-shadow*1.15;
     scenery?.setCeremony(castTint,shadow,flash);
-  },draw(time,cue,renderCatalog) {
+  },draw(time,cue,renderUltimates) {
     if (!sampleStart || time-sampleStart>2300) {
       sampleStart=time;
       frames=0;
@@ -211,7 +211,7 @@ export function makeArena(container) {
     dust.rotation.y=time*.000012;
     portal.material.color.setHSL(.76,.48,.30+Math.sin(time*.002)*.045);
     if(!cue?.shake&&!cue?.fov) {
-      if(!renderCatalog?.(renderer,camera)) renderLibraryScene(renderer,scene,camera);
+      if(!renderUltimates?.(renderer,camera)) renderLibraryScene(renderer,scene,camera);
       return;
     }
     savedRotation.copy(camera.rotation);
@@ -220,7 +220,7 @@ export function makeArena(container) {
     camera.rotation.z+=Math.cos(time*.041)*cue.shake*.009;
     camera.fov+=cue.fov;
     camera.updateProjectionMatrix();
-    try{if(!renderCatalog?.(renderer,camera)) renderLibraryScene(renderer,scene,camera);}
+    try{if(!renderUltimates?.(renderer,camera)) renderLibraryScene(renderer,scene,camera);}
     finally{
       camera.rotation.copy(savedRotation);
       camera.fov=fov;

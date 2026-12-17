@@ -21,8 +21,8 @@
   <button id="endlessStart">無盡模式</button>
   <button id="enable">開啟攝影機練習</button>
   <button id="equipment">技能裝備</button>
-  <div class="controls"><kbd>W A S D</kbd> 移動　 <kbd>滑鼠</kbd> 視角　 <kbd>空白鍵 ×2</kbd> 二段跳　 <kbd>Shift</kbd> 閃避　 <kbd>P</kbd> 暫停</div>
-  <div class="hint">依裝備順序用 1～6 備用施法</div>
+  <div class="controls"><kbd>W A S D</kbd> 移動　 自動鎖敵　<kbd>Q / E</kbd> 切換　 <kbd>空白鍵 ×2</kbd> 二段跳　 <kbd>Shift</kbd> 閃避　 <kbd>P</kbd> 暫停</div>
+  <div class="hint">普通技能 1～6 · 大招 7</div>
 </main>
 <section id="overlay" hidden><h2 id="overlayTitle"></h2><p id="overlayText"></p><button id="resume"></button><button id="pickStage" hidden>選擇關卡</button><button id="home">返回首頁</button></section>
 <div id="hud" hidden><div id="stage"></div><div class="health-label">生命 <b id="hp">100</b></div><progress id="health" max="100" value="100"></progress><div id="enemies"></div>
@@ -42,7 +42,8 @@
     <button id="resetDamage" type="button">清除統計</button>
     <button id="openTrainingReport" type="button">傷害分析 <kbd>Y</kbd></button>
   </section></div>
-<p id="lookMode" hidden>移動滑鼠轉向 · 點擊遊戲畫面可鎖定滑鼠</p>
+<p id="lookMode" hidden>自動鎖定最近敵人 · 無敵人時可用滑鼠轉向</p>
+<div id="lockMarker" hidden></div>
 <div id="aim" hidden>✛</div>
 <div id="graphicsStatus" role="status"></div>
 <div id="notice" role="status"></div>
@@ -88,7 +89,7 @@
 </dialog>
 <dialog id="loadout" aria-labelledby="loadoutTitle">
   <div class="loadout-head">
-    <div><h2 id="loadoutTitle">技能裝備</h2><p>最多裝備六個技能。數字鍵依裝備順序分配。<br>比讚時握起四指並伸拇指。伸三指時伸出食指、中指、無名指。</p></div>
+    <div><h2 id="loadoutTitle">技能裝備</h2><p>普通技能最多六招（1～6），大招五選一（7）。點選另一個大招即可替換。<br>比讚時握起四指並伸拇指。伸三指時伸出食指、中指、無名指。</p></div>
     <form method="dialog"><button>完成</button></form>
   </div>
   <p id="loadoutStatus" role="status"></p>

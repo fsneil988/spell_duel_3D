@@ -1,9 +1,25 @@
 import {Vector3,Ray} from 'three';
 
+export function nearestEnemy(player,foes){
+  let closest=null,distance=Infinity;
+  for(const foe of foes){
+    const d=player.distanceToSquared(foe.body.position);
+    if(d<distance){closest=foe;distance=d;}
+  }
+  return closest;
+}
+
 export function setupChaseCamera(camera,obstacles) {
   const pivot=new Vector3(), offset=new Vector3(), forward=new Vector3();
   const intersection=new Vector3(), ray=new Ray();
-  function follow(player) {
+  function follow(player,point=null) {
+    if(point){
+      const dx=point.x-player.x,dz=point.z-player.z;
+      const horizontal=Math.hypot(dx,dz);
+      if(horizontal>.001) camera.rotation.y=Math.atan2(-dx,-dz);
+      camera.rotation.x=Math.max(-1.18,Math.min(.78,
+        Math.atan2(point.y-player.y-.75,Math.max(1.5,horizontal))));
+    }
     camera.rotation.z=0;
     camera.getWorldDirection(forward);
     const yaw=camera.rotation.y;
@@ -23,7 +39,10 @@ export function setupChaseCamera(camera,obstacles) {
       distance=Math.min(distance,Math.max(.26,intersection.distanceTo(pivot)-.18));
     }
     camera.position.copy(pivot).addScaledVector(offset,distance);
+    // Recenter after shoulder offset and wall avoidance.
+    if(point) camera.lookAt(point);
     camera.updateMatrixWorld();
+    return yaw;
   }
   return {follow};
 }
