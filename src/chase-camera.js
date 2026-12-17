@@ -12,13 +12,19 @@ export function nearestEnemy(player,foes){
 export function setupChaseCamera(camera,obstacles) {
   const pivot=new Vector3(), offset=new Vector3(), forward=new Vector3();
   const intersection=new Vector3(), ray=new Ray();
-  function follow(player,point=null) {
+  let previous=null,orbitPitch=0,heldPitch=null;
+  function follow(player,point=null,target=null) {
+    // Keep both the boom elevation and the actual view pitch across retargets.
+    if(!target) heldPitch=null;
+    else if(previous && previous!==target) heldPitch=camera.rotation.x;
+    previous=target;
     if(point){
       const dx=point.x-player.x,dz=point.z-player.z;
       const horizontal=Math.hypot(dx,dz);
       if(horizontal>.001) camera.rotation.y=Math.atan2(-dx,-dz);
-      camera.rotation.x=Math.max(-1.18,Math.min(.78,
+      if(heldPitch===null) orbitPitch=Math.max(-1.18,Math.min(.78,
         Math.atan2(point.y-player.y-.75,Math.max(1.5,horizontal))));
+      camera.rotation.x=orbitPitch;
     }
     camera.rotation.z=0;
     camera.getWorldDirection(forward);
@@ -40,7 +46,10 @@ export function setupChaseCamera(camera,obstacles) {
     }
     camera.position.copy(pivot).addScaledVector(offset,distance);
     // Recenter after shoulder offset and wall avoidance.
-    if(point) camera.lookAt(point);
+    if(point){
+      camera.lookAt(point);
+      if(heldPitch!==null) camera.rotation.x=heldPitch;
+    }
     camera.updateMatrixWorld();
     return yaw;
   }

@@ -68,7 +68,15 @@ class Choreography:
         return sorted(self.api.nearby(point, radius), key=lambda foe: foe.body.position.distanceToSquared(point))
 
     def target_at(self, start, foe, now):
-        self.api.trail(start, foe.body.position, now, .28)
+        end = foe.body.position
+        direction = end.clone().sub(start)
+        length = direction.length()
+        distance = self.api.cover(start, direction.normalize(), length)
+        if distance < length:
+            self.api.trail(start, start.clone().addScaledVector(direction, distance), now, .28)
+            return False
+        self.api.trail(start, end, now, .28)
+        return True
 
     def sweep(self, origin, direction, length, width, fraction, apply=None):
         for foe in self.api.nearby(origin, length + width):
@@ -530,7 +538,8 @@ class Choreography:
             if target is not None:
                 sky=target.body.position.clone()
                 sky.y+=5.1
-                self.target_at(sky,target,now)
+                if not self.target_at(sky,target,now):
+                    return
                 struck.append(target)
                 self.damage(target,.31)
         self.area(1.74,self.stages(self.clocks,strike))
@@ -658,7 +667,8 @@ class Choreography:
             if stars and not targets:
                 self.api.trail(start,self.center.clone().add(self.api.vector(0,.65,0)),now,.28)
             for target in targets:
-                self.target_at(start,target,now)
+                if not self.target_at(start,target,now):
+                    continue
                 self.damage(target,.28 if stars else .42)
         self.area(1.68,self.stages(self.clocks,strike))
 
@@ -691,12 +701,12 @@ class Choreography:
             first=next(iter(self.nearest(self.center,self.radius)),None)
             if first is None:
                 return
-            self.target_at(self.origin,first,now)
+            if not self.target_at(self.origin,first,now):
+                return
             source=first.body.position.clone()
             self.damage(first,.83)
             for foe in self.nearest(source,self.radius)[:4]:
-                if foe!=first:
-                    self.target_at(source,foe,now)
+                if foe!=first and self.target_at(source,foe,now):
                     self.damage(foe,.46)
         self.area(1.1,self.stages(self.clocks,strike))
 

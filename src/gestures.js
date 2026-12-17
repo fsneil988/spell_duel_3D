@@ -1,4 +1,9 @@
-import {spells} from './spells.js';
+export const slotPoses=['peace','fist','open','pinch','point','thumb'];
+export const ultimatePoses=['three','open'];
+export function slotSpell(ids,slot){
+  if(slot===7) return ids.at(-1);
+  return slot>=1 && slot<ids.length ? ids[slot-1] : undefined;
+}
 
 export const names = {peace:'V 字', fist:'握拳', open:'張掌', pinch:'捏合', point:'伸食指', thumb:'比讚', three:'伸三指', other:'辨識中'};
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
@@ -48,19 +53,19 @@ export class GestureSequence {
     }
     if (pose === 'other' || pose === this.held || now-this.since < 125) return;
     this.held = pose;
-    this.moves.push(pose);
-    const matches = this.matches;
-    const complete = matches.find(([,spell])=>spell.poses.length===this.moves.length);
-    if (complete || !matches.length) this.moves = [];
-    else this.deadline = now+1150;
-    return complete?.[0];
-  }
-  get matches() {
-    return Object.entries(spells).filter(([,spell])=>this.moves.every((move,i)=>move===spell.poses[i]));
+    if (pose===ultimatePoses[0]) {
+      this.moves=[pose];
+      this.deadline=now+1150;
+      return;
+    }
+    if (this.moves.length) {
+      this.moves=[];
+      return pose===ultimatePoses[1]?7:undefined;
+    }
+    const index=slotPoses.indexOf(pose);
+    return index<0?undefined:index+1;
   }
   get prompt() {
-    if (!this.moves.length) return '';
-    const next = new Set(this.matches.map(([,spell])=>names[spell.poses[this.moves.length]]));
-    return this.moves.map(pose=>names[pose]).join(' → ')+' · 接著 '+[...next].join('／');
+    return this.moves.length?'大招 · 接著 '+names[ultimatePoses[1]]:'';
   }
 }

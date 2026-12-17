@@ -202,6 +202,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
 
   function launch(foe,plan,spread){
     const origin=foe.body.position.clone().addScaledVector(plan.direction,.65);
+    if(physics.blocks(foe.body.position,origin)) origin.copy(foe.body.position);
     const velocity=new T.Vector3(...pythonTuple(python.projectile_velocity(origin,plan.target,plan.kind,spread)));
     const group=effectGroup(scene,origin);
     group.name='enemy-projectile-'+plan.kind;

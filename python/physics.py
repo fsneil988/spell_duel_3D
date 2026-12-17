@@ -319,20 +319,23 @@ def select_target_index(foes, player, camera, heading, reach, terrain):
     return selected
 
 
+def projectile_segment(terrain, origin, velocity, dt):
+    speed = sqrt(sum(v*v for v in velocity))
+    if not speed or dt <= 0:
+        return origin, False
+    heading = tuple(v/speed for v in velocity)
+    travel = speed*dt
+    distance = terrain.ray_distance(origin, heading, travel + 1e-6)
+    return tuple(a+b*min(distance, travel) for a,b in zip(origin, heading)), distance <= travel
+
+
 def step_player_projectile(shot, position, foes, terrain, dt):
     """Return a hit index, -2 for cover or -1 if there was no contact."""
     shot.life -= dt
     origin = xyz(position)
-    velocity = xyz(shot.velocity)
-    speed = sqrt(sum(component**2 for component in velocity))
-    if not speed:
-        return -1
-    heading = tuple(component / speed for component in velocity)
-    travel = speed * dt
-    cover = terrain.ray_distance(origin, heading, travel)
-    end = tuple(a + b * cover for a, b in zip(origin, heading))
+    end, blocked = projectile_segment(terrain, origin, xyz(shot.velocity), dt)
     position.x, position.y, position.z = end
-    if cover < travel:
+    if blocked:
         return -2
     for index, foe in enumerate(foes):
         if segment_gap_squared(origin, end, xyz(foe.body.position)) < .95:

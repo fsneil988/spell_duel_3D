@@ -1,3 +1,4 @@
+import {slotSpell} from './gestures.js';
 import {python,pythonTuple} from './python-runtime.js';
 import {setupUltimates} from './ultimates.js';
 import {extendSpellRange,projectileLifetime} from './spell-range.js';
@@ -10,7 +11,7 @@ import {spellPower,spells} from './spells.js';
 import {setupLoadout} from './loadout.js';
 import {setupEffects} from './effects.js';
 import {setupAvatar} from './player-avatar.js';
-import {createTargetLock} from './target-lock.js';
+import {createGroupLock} from './target-lock.js';
 import {setupChaseCamera} from './chase-camera.js';
 import {groundTarget} from './ground-target.js';
 import {createTerrainMarks} from './terrain-marks.js';
@@ -47,7 +48,7 @@ const experienceGems=setupExperienceGems(scene);
 const difficultyNames={easy:'簡單',normal:'普通',hard:'困難'};
 let survivalHudAt=0;
 let last=performance.now(), noticeUntil=0;
-const lock=createTargetLock(),markerPoint=new T.Vector3();
+const lock=createGroupLock(camera,arena.cameraObstacles),markerPoint=new T.Vector3();
 let locked=null, facingYaw=0;
 let target, lastSpellId, dummy=null;
 const damageFormat=new Intl.NumberFormat('zh-TW',{maximumFractionDigits:1});
@@ -59,7 +60,7 @@ let lockRequest=0, lockTimeout, lockSince=0, pointerPosition=null;
 const stageSelect=el('stageSelect');
 const trainingReport=el('trainingReport');
 const spellIds=new Map(Object.entries(spells).map(([id,spell])=>[spell,id]));
-const cameraInput = setupCamera({emit:cast,onPose:avatar.setPose,accept:()=>!graphicsLost&&!frameSuspended&&!document.hidden&&
+const cameraInput = setupCamera({emit:castSlot,onPose:avatar.setPose,accept:()=>!graphicsLost&&!frameSuspended&&!document.hidden&&
   (game.mode==='play'||(game.mode==='menu'&&!loadout.open&&!stageSelect.open))});
 
 const loadout=setupLoadout(cameraInput.reset);
@@ -202,7 +203,7 @@ function updatePointerStatus() {
   el('relock').disabled=Boolean(lockRequest);
   el('lookMode').textContent=lockRequest
     ? '正在鎖定滑鼠…'
-    : '自動鎖定最近敵人 · 無敵人時可用滑鼠轉向';
+    : '自動追蹤敵群 · 無敵人時可用滑鼠轉向';
 }
 function cancelLockRequest() {
   clearTimeout(lockTimeout);
@@ -316,8 +317,8 @@ function hurt(foe,damage,spell,kind='direct') {
 }
 function trackEnemy(direction=0){
   const casting=game.casting || abilities.casting();
-  locked=lock.update(player,foes,game.clock,p=>terrain.blocks(player,p),casting,direction);
-  facingYaw=chase.follow(player,locked?lock.aim:null);
+  locked=lock.update(player,foes,game.clock,null,casting,direction);
+  facingYaw=chase.follow(player,locked?lock.aim:null,locked);
 }
 function showLock(){
   const marker=el('lockMarker');
@@ -329,12 +330,12 @@ function showLock(){
   marker.style.top=(1-markerPoint.y)*50+'%';
   marker.hidden=false;
 }
-function findTarget() {
+function findTarget(projectile=false) {
   camera.getWorldDirection(look);
   if(!locked||!foes.includes(locked)) return null;
   const point=locked.body.position;
   return player.distanceToSquared(point)<=extendSpellRange(26)**2 &&
-    !terrain.blocks(camera.position,point)?locked:null;
+    (projectile||!terrain.blocks(camera.position,point))?locked:null;
 }
 function damageArea(position,range,spell,except) {
   const targets=[...foes];
@@ -343,6 +344,11 @@ function damageArea(position,range,spell,except) {
     if (spell.poison) abilities.poison(foe,game.clock,spell.poison,4,false,'snare');
     hurt(foe,spellPower(spell).damage,spell);
   });
+}
+function castSlot(slot){
+  const id=slotSpell(loadout.ids,slot);
+  if(id) cast(id);
+  else notify('欄位 '+slot+' 尚未裝備技能');
 }
 function cast(id) {
   const spell=spells[id];
@@ -364,9 +370,10 @@ function release(id) {
   avatar.release(id);
   avatar.update(player,facingYaw,0,0);
   feedback.release(spellPower(spell).damage);
-  target=findTarget();
+  target=findTarget(spell.type==='bolt');
   if (spell.type==='bolt') {
     const position=avatar.castOrigin();
+    if(terrain.blocks(player,position)) position.copy(player);
     const aimPoint=target?.body.position ?? camera.position.clone().addScaledVector(look,25);
     look.subVectors(aimPoint,position).normalize();
     const velocity=look.clone().multiplyScalar(spell.speed??22);
@@ -731,9 +738,8 @@ addEventListener('keydown',event=>{
       avatar.dodge();
     }
   }
-  const slot=/^Digit([1-6])$/.exec(event.code);
-  const spell=event.code==='Digit7'?loadout.ids.at(-1):slot&&loadout.ids.slice(0,-1)[Number(slot[1])-1];
-  if (spell&&!event.repeat) cast(spell);
+  const slot=/^Digit([1-7])$/.exec(event.code);
+  if(slot&&!event.repeat) castSlot(Number(slot[1]));
 });
 addEventListener('keyup',event=>keys.delete(event.code));
 addEventListener('blur',()=>{

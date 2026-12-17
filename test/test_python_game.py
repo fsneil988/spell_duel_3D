@@ -65,6 +65,19 @@ class GameStateTests(unittest.TestCase):
 
 
 class PhysicsAndEnemyTests(unittest.TestCase):
+    def test_projectiles_stop_at_wall_even_on_exact_frame_boundary(self):
+        from physics import step_player_projectile
+        terrain = Terrain()
+        terrain.add(Point(min=vector(-1,0,2), max=vector(1,3,2.1)), False)
+        for dt in (.2,.4):
+            shot = Point(velocity=vector(0,0,10), life=1, group=Point(position=vector(0,1,0)))
+            self.assertEqual(step_projectile(shot,vector(0,1.65,2.3),terrain,dt,20),1)
+            self.assertEqual(shot.group.position.z,2)
+            pos = vector(0,1,0)
+            self.assertEqual(step_player_projectile(shot,pos,[],terrain,dt),-2)
+            self.assertEqual(pos.z,2)
+
+
     def test_player_stops_at_enemy_body_but_can_pass_above_it(self):
         terrain = Terrain()
         movement = PlayerMovement(1.65, 29)
@@ -115,6 +128,20 @@ class PhysicsAndEnemyTests(unittest.TestCase):
         self.assertFalse(movement.dodge(.2, vector(1), 0))
         self.assertFalse(movement.teleport(player, vector(2.5, 1.65), terrain))
         self.assertTrue(movement.teleport(player, vector(-1, 1.65), terrain))
+
+    def test_enemy_crosses_raised_edges_without_repeated_relocation(self):
+        terrain = Terrain()
+        terrain.add(Point(min=vector(0, 0, -2), max=vector(2, .4, 2)), True)
+        foe = Point(id='blade', body=Point(position=vector(-1, 1)), hp=76,
+                    side=1, sequence=0, slow=0, windup=0, attack=100, collisionBase=0)
+        floors = []
+        for i in range(100):
+            before = foe.body.position.x
+            step_enemy(foe, vector(12, 1.65), [foe], terrain, i*.02, .02, False, 0)
+            self.assertGreater(foe.body.position.x, before)
+            if not floors or floors[-1] != foe.collisionBase:
+                floors.append(foe.collisionBase)
+        self.assertEqual(floors, [0, .4, 0])
 
     def test_enemy_windup_freeze_and_projectile(self):
         terrain = Terrain()

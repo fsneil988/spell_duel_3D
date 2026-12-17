@@ -3,7 +3,7 @@
 from math import atan2, cos, floor, hypot, sin, sqrt
 
 from encounters import DIFFICULTIES, enemyAttacks, enemyTypes
-from physics import PLAYER_HEIGHT, PLAYER_RADIUS, cylinder_blocks, segment_gap_squared, xyz
+from physics import projectile_segment, PLAYER_HEIGHT, PLAYER_RADIUS, cylinder_blocks, segment_gap_squared, xyz
 
 
 def enemy_footprint(kind):
@@ -86,8 +86,11 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
     pos = foe.body.position
     x, _, z = xyz(pos)
     kind = enemyTypes[foe.id]
-    base = terrain.height_at(x, z)
     radius, height = enemy_footprint(foe.id)
+    # A foot can already be on a step while the center is still over lower ground.
+    # Keep that support until the entire footprint clears the edge.
+    previous = getattr(foe, 'collisionBase', 0)
+    base = terrain.supports_at(x, z, max(previous, terrain.height_at(x, z)), radius)
     if not terrain.free_at(x, z, base, radius, 0):
         safe = terrain.spawn_position(x, z, radius)
         if safe is not None:
@@ -99,7 +102,7 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
         dx, dz = dx / distance, dz / distance
 
     phase = enemy_phase(foe.id, foe.hp, getattr(foe, 'maxHp', foe.hp)) if foe.id == 'warden' else 1
-    pos.y = base + kind['height'] + sin(now * 4 + x) * .055
+    pos.y = base + kind['height']
     yaw = atan2(dx, dz)
     frozen = (getattr(foe, 'frozenUntil', 0) or 0) > now
     action, movement, charge = '', 0, 0
@@ -149,8 +152,11 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
                     push = dt * (minimum_gap - gap) * 3 / gap
                     terrain.move_xz(pos, ox * push, oz * push, base, radius, .48, clears_player)
 
-    base = terrain.supports_at(pos.x, pos.z, base + .48, radius)
-    pos.y = base + kind['height'] + sin(now * 4 + pos.x) * .055
+    # Match free_at's step clearance, including its contact tolerance.
+    base = terrain.supports_at(pos.x, pos.z, base + .48 + .015, radius)
+    pos.y = base + kind['height']
+    if foe.id == 'oracle':
+        pos.y += sin(now * 4 + pos.x) * .055
     foe.collisionBase = base
     return action, cancelled, yaw, dx, dz, abs(movement), charge, frozen, not planned
 
@@ -189,13 +195,11 @@ def projectile_velocity(origin, target, kind, spread):
 def step_projectile(shot, player, terrain, dt, arena_radius):
     point = shot.group.position
     start = xyz(point)
-    delta = tuple(v * dt for v in xyz(shot.velocity))
-    end = tuple(a + b for a, b in zip(start, delta))
+    end, blocked = projectile_segment(terrain, start, xyz(shot.velocity), dt)
     point.x, point.y, point.z = end
     shot.life -= dt
     near = (player.x, player.y - .63, player.z)
     impact = segment_gap_squared(start, end, near) < .59
-    blocked = terrain.blocks_xyz(start, end)
     expired = blocked or impact or shot.life <= 0 or end[1] < .09 or hypot(end[0],end[2]) > arena_radius + 2
     return 2 if impact and not blocked else 1 if expired else 0
 

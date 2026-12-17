@@ -107,3 +107,86 @@ test('cover needs 1.5 seconds before lock switches to a visible enemy',()=>{
   assert.equal(tick(1.61),b);
   assert.equal(tick(3),b);
 });
+
+import {createGroupLock} from '../src/target-lock.js';
+test('camera prefers a distant crowd to a lone close enemy and holds through casting',()=>{
+  const camera=new PerspectiveCamera(62,1.6,.06,140);
+  camera.rotation.order='YXZ';
+  const lock=createGroupLock(camera,[]),p=new Vector3(0,1.65,0);
+  const foe=(x,z)=>({body:{position:new Vector3(x,1,z)}});
+  const lone=foe(0,6),group=[foe(-6,-12),foe(0,-12),foe(6,-12)];
+  const foes=[lone,...group];
+  assert.ok(group.includes(lock.update(p,foes,0,()=>false)));
+  setupChaseCamera(camera,[]).follow(p,lock.aim);
+  for(const enemy of group){
+    const q=enemy.body.position.clone().project(camera);
+    assert.ok(Math.abs(q.x)<1&&Math.abs(q.y)<1);
+  }
+  const before=lock.aim.clone();
+  foes.push(foe(-1,12),foe(1,12),foe(2,12));
+  lock.update(p,foes,2,()=>false,true);
+  assert.ok(before.distanceTo(lock.aim)<1e-6);
+});
+
+test('group acquisition drops offscreen targets but tracks through cover',()=>{
+  const lock=createGroupLock(new PerspectiveCamera(62,1.6,.06,140),[]);
+  const player=new Vector3(0,1.65,0);
+  const foes=[-3,0,3].map(x=>({body:{position:new Vector3(x,1,-9)}}));
+  const tick=(t,d=0)=>lock.update(player,foes,t,()=>false,false,d);
+  const selected=tick(0);
+  selected.body.position.set(15,2,8);
+  const replacement=tick(1);
+  assert.notEqual(replacement,selected);
+  assert.equal(tick(3),replacement);
+  const manual=tick(4,1);
+  assert.notEqual(manual,selected);
+  assert.notEqual(manual,replacement);
+  assert.equal(tick(8),manual);
+  foes.splice(foes.indexOf(manual),1);
+  assert.notEqual(tick(9),manual);
+  assert.equal(lock.update(player,foes,10,()=>true),replacement);
+});
+
+test('rear switch preserves camera height and pitch through and after switching to a higher target',()=>{
+  const camera=new PerspectiveCamera();
+  camera.rotation.order='YXZ';
+  const chase=setupChaseCamera(camera,[]),lock=createTargetLock((_,targets)=>targets[0]);
+  const player=new Vector3(0,1.65,0);
+  const foes=[{body:{position:new Vector3(0,1,-3)}},{body:{position:new Vector3(0,4,10)}}];
+  function tick(t,d=0){
+    const target=lock.update(player,foes,t,()=>false,false,d);
+    chase.follow(player,lock.aim,target);
+  }
+  tick(0);
+  const y=camera.position.y,pitch=camera.rotation.x;
+  tick(1,1);
+  for(let i=1;i<=100;i++){
+    foes[1].body.position.x=i%2?.02:-.02;
+    tick(1+i*.01);
+    assert.ok(Math.abs(camera.position.y-y)<1e-6);
+    assert.ok(Math.abs(camera.rotation.x-pitch)<1e-6);
+  }
+  tick(2.1);
+  assert.ok(lock.aim.equals(foes[1].body.position));
+});
+
+test('cover never interrupts a lock or rerolls a tie',()=>{
+  const camera=new PerspectiveCamera(62,1.6,.06,140);
+  let rolls=0;
+  const lock=createGroupLock(camera,[],()=>{rolls++;return .9;});
+  const player=new Vector3();
+  const a={body:{position:new Vector3(-3,0,-8)}},b={body:{position:new Vector3(3,0,-7)}};
+  const tick=(t,hidden=[])=>lock.update(player,[a,b],t,p=>hidden.includes(p));
+  const both=[a.body.position,b.body.position];
+  assert.equal(tick(0,both),b);
+  assert.equal(tick(.1),b);
+  assert.equal(rolls,0);
+  assert.equal(tick(.15,[b.body.position]),b);
+  assert.equal(tick(.2,[a.body.position]),b);
+  assert.equal(tick(.3,both),b);
+  lock.reset();
+  b.body.position.z=-8;
+  assert.equal(tick(.4),b);
+  for(let i=1;i<=60;i++) assert.equal(tick(.4+i/60),b);
+  assert.equal(rolls,1);
+});

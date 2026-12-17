@@ -1,9 +1,11 @@
 import {python} from './python-runtime.js';
-import {names} from './gestures.js';
+import {names,slotPoses,ultimatePoses} from './gestures.js';
 import {categories,maxEquipped,ultimateIds,normalizeLoadout,spellPower,spells} from './spells.js';
 
 export const colorHex = color => '#'+color.toString(16).padStart(6,'0');
-const gestureLabel = spell => spell.poses.map(pose=>names[pose]).join(' → ');
+const gestureLabel = (spell,index) => spell.type==='ultimate'
+  ? ultimatePoses.map(pose=>names[pose]).join(' → ')
+  : index<0?'手勢依裝備欄位決定':names[slotPoses[index]];
 const storageKey = 'arcane-rift.loadout';
 
 export function setupLoadout(onChange) {
@@ -34,6 +36,7 @@ export function setupLoadout(onChange) {
     for (const [id,button] of options) {
       button.hidden=spells[id].category!==category;
       const slot=ids.indexOf(id);
+      button.querySelector('.gesture').textContent=gestureLabel(spells[id],slot);
       button.setAttribute('aria-pressed',String(slot!==-1));
       button.querySelector('small').textContent=spells[id].type==='ultimate'?(slot===-1?'替換大招':'已裝備 · 7'):(slot===-1?'未裝備':'欄位 '+(slot+1));
     }
@@ -44,7 +47,7 @@ export function setupLoadout(onChange) {
       card.className=ultimate?'spell ultimate':'spell';
       card.style.setProperty('--accent',colorHex(spell.color));
       card.innerHTML='<i>'+spell.icon+'</i><div><strong>'+spell.name+'</strong><span>'+
-        gestureLabel(spell)+'</span></div><kbd>'+(ultimate?7:index+1)+'</kbd><em id="'+id+'-cd"></em>';
+        gestureLabel(spell,index)+'</span></div><kbd>'+(ultimate?7:index+1)+'</kbd><em id="'+id+'-cd"></em>';
       return card;
     }));
   }
@@ -53,7 +56,7 @@ export function setupLoadout(onChange) {
     button.className='skill-option';
     button.style.setProperty('--accent',colorHex(spell.color));
     button.innerHTML='<strong><b>'+spell.icon+'</b>'+spell.name+'</strong><small></small>'+
-      '<span class="skill-detail">'+gestureLabel(spell)+'</span>'+
+      '<span class="skill-detail gesture"></span>'+
       '<span class="skill-detail">'+(spell.type==='ability'?'':spell.type==='ultimate'?'全場傷害 '+spellPower(spell).damage+' · 冷卻 '+spell.cooldown+' 秒 · ':('傷害 '+spellPower(spell).damage+' · '))+spell.description+'</span>'+
       (spell.inspiration?'<span class="skill-detail">靈感 · '+spell.inspiration+'</span>':'');
     options.set(id,button);

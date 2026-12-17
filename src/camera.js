@@ -119,9 +119,9 @@ export function setupCamera({emit,accept,onPose}) {
         const pose=data.world ? classify(data.world) : null;
         draw(data.points);
         status.textContent=pose ? names[pose] : '請將一隻手放入畫面';
-        const spell=sequence.update(pose,data.time);
+        const slot=sequence.update(pose,data.time);
         onPose(pose,data.points,sequence.moves.length);
-        if (spell) emit(spell);
+        if (slot) emit(slot);
         prompt.textContent=sequence.prompt;
       };
       stream.getVideoTracks()[0].addEventListener('ended',()=>{if (worker===current) stop();},{once:true});

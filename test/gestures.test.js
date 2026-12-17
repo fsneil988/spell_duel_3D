@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {classify,GestureSequence,names} from '../src/gestures.js';
+import {classify,GestureSequence,slotSpell} from '../src/gestures.js';
 import {normalizeLoadout,spellPower,spells} from '../src/spells.js';
 
 function gesture(sequence, pose, at) {
@@ -10,43 +10,35 @@ function gesture(sequence, pose, at) {
 
 test('holding a single pose triggers a shield once',()=>{
   const sequence=new GestureSequence();
-  assert.equal(gesture(sequence,'peace',0),'shield');
+  assert.equal(gesture(sequence,'peace',0),1);
   assert.equal(sequence.update('peace',500),undefined);
 });
 
-test('the two-move combo casts fire and the three-move combo casts ice only',()=>{
+test('six single signs follow the current slots including empty slots',()=>{
   const sequence=new GestureSequence();
-  assert.equal(gesture(sequence,'fist',0),undefined);
-  assert.equal(gesture(sequence,'open',300),'fire');
-  assert.equal(gesture(sequence,'pinch',600),undefined);
-  assert.equal(gesture(sequence,'fist',900),undefined);
-  assert.equal(gesture(sequence,'open',1200),'ice');
+  ['peace','fist','open','pinch','point','thumb'].forEach((pose,i)=>{
+    assert.equal(gesture(sequence,pose,250*i),i+1);
+  });
+  assert.equal(slotSpell(['fire','doom'],1),'fire');
+  assert.equal(slotSpell(['ice','doom'],1),'ice');
+  assert.equal(slotSpell(['ice','doom'],2),undefined);
+  assert.equal(slotSpell(['ice','slashes'],7),'slashes');
 });
 
-test('expired and interrupted combos do not cast',()=>{
+test('three then open triggers only the ultimate',()=>{
   const sequence=new GestureSequence();
-  gesture(sequence,'fist',0);
-  assert.equal(gesture(sequence,'open',1500),undefined);
-  gesture(sequence,'fist',2000);
-  sequence.update(null,2500);
-  assert.equal(gesture(sequence,'open',2600),undefined);
-});
-
-test('a brief tracking interruption preserves the active combo',()=>{
-  const sequence=new GestureSequence();
-  gesture(sequence,'pinch',0);
+  assert.equal(gesture(sequence,'three',0),undefined);
   sequence.update(null,200);
-  gesture(sequence,'fist',300);
-  assert.equal(gesture(sequence,'open',600),'ice');
+  assert.equal(gesture(sequence,'open',300),7);
+  assert.equal(sequence.update('open',500),undefined);
 });
 
-test('all spell gestures resolve without prematurely casting a shorter skill',()=>{
-  for (const [id,spell] of Object.entries(spells)) {
-    const sequence=new GestureSequence();
-    assert.ok(spell.poses.every((pose,index)=>Object.hasOwn(names,pose)&&pose!=='other'&&pose!==spell.poses[index-1]),id);
-    const results=spell.poses.map((pose,index)=>gesture(sequence,pose,index*250));
-    assert.deepEqual(results,[...Array(spell.poses.length-1).fill(undefined),id]);
-  }
+test('interrupted or incorrect ultimate sequences never trigger slot seven',()=>{
+  const sequence=new GestureSequence();
+  gesture(sequence,'three',0);
+  assert.equal(gesture(sequence,'fist',300),undefined);
+  gesture(sequence,'three',600);
+  assert.equal(gesture(sequence,'open',2000),3);
 });
 
 test('damage and effect layers scale with gesture count and pinch complexity',()=>{
@@ -103,7 +95,7 @@ test('the new hand signs distinguish a raised thumb and three extended fingers f
 
 test('an unrecognized pose cannot rearm the last held sign',()=>{
   const sequence=new GestureSequence();
-  assert.equal(gesture(sequence,'peace',0),'shield');
+  assert.equal(gesture(sequence,'peace',0),1);
   assert.equal(gesture(sequence,'other',260),undefined);
   assert.equal(gesture(sequence,'peace',520),undefined);
 });
