@@ -15,7 +15,7 @@ from impact_frames import chaos_frame, impact_frame, impact_lighting, scatter_fr
 from enemy_models import enemy_model, enemy_pose
 from model_config import mesh_config, stage_scenery
 from otherworld_frames import otherworld_frame
-from physics import (DODGE_COOLDOWN, PlayerMovement, Terrain, flat_limit,
+from physics import (PLAYER_RADIUS, DODGE_COOLDOWN, PlayerMovement, Terrain, flat_limit,
                      select_target_index, step_player_projectile)
 from presentation import (AvatarMotion, bolt_pose, cast_pose, cast_windup,
                           ceremony_cue, ceremony_impact, rain_frame,

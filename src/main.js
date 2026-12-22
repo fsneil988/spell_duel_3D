@@ -1,3 +1,4 @@
+import {setupHealingPools} from './healing-pools.js';
 import {loadDuelist} from './duelist.js';
 import {Campaign} from './campaign.js';
 import {draft} from './draft.js';
@@ -39,6 +40,17 @@ const visuals=setupEffects(scene,spellLight);
 const terrainMarks=createTerrainMarks(scene);
 const spellAudio=setupSpellAudio();
 const feedback=setupCombatFeedback(scene,camera);
+const pools=setupHealingPools(scene,terrain);
+const recovery=document.createElement('span');
+recovery.style.cssText='position:fixed;left:53%;top:57%;z-index:4;color:#adffcb;text-shadow:0 0 7px #18df85,0 1px 3px #002917;font:bold 21px system-ui;pointer-events:none;opacity:0';
+document.body.append(recovery);
+function recover(amount){
+  const before=game.health;
+  if(before<=0||before>=100) return;
+  game.heal(amount);
+  recovery.textContent='+'+damageFormat.format(game.health-before);
+  recovery.animate([{opacity:0},{opacity:1,offset:.15},{opacity:0,transform:'translateY(-50px)'}],800);
+}
 const avatar=setupAvatar(scene,eyeHeight);
 avatar.setVisible(false);
 const chase=setupChaseCamera(camera,arena.cameraObstacles);
@@ -185,6 +197,8 @@ function reset(session='battle') {
   reducedEffects=false;
   failedDraws=0;
   game.reset(session);
+  pools.reset(session==='battle'?radius:0);
+  recovery.getAnimations().forEach(animation=>animation.cancel());
   target=null;
   lastSpellId=null;
   player.set(0,eyeHeight,14);
@@ -474,6 +488,7 @@ function update(dt) {
   game.tick(dt);
   const speed=mobility.update(game.clock,dt,readMovement(),5.8*abilities.speed(game.clock)*(run?.speed??1),foes);
   arena.syncTerrain(player);
+  if(game.session==='battle') pools.update(dt,player,eyeHeight,!mobility.airborne,recover);
   if(game.session==='endless') spawnSurvivalEnemies();
   trackEnemy();
   avatar.update(player,facingYaw,speed,dt,mobility.airborne);
