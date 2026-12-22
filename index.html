@@ -11,18 +11,19 @@
 <body>
 <div id="world"></div>
 <div id="ceremonyOverlay" aria-hidden="true"></div>
-<header><div class="brand"><b>✦</b> 裂隙術士 <small>ARCANE RIFT</small></div><div class="header-actions"><button id="relock" type="button" hidden>重新鎖定滑鼠</button><button id="sound" type="button" aria-pressed="false">靜音</button><button id="trainingEquip" hidden>換技能 <kbd>T</kbd></button><button id="practiceButton" hidden>手勢練習</button></div></header>
+<header><div class="brand"><b>✦</b> 裂隙術士 <small>ARCANE RIFT</small></div><div class="header-actions"><button id="relock" type="button" hidden>重新鎖定滑鼠</button><button id="developer" hidden>開發者模式</button><button id="sound" type="button" aria-pressed="false">靜音</button><button id="trainingEquip" hidden>換技能 <kbd>T</kbd></button><button id="practiceButton" hidden>手勢練習</button></div></header>
 <main id="menu">
   <div class="eyebrow">第三人稱 · 3D 手勢施法</div>
   <h1>裂隙術士</h1>
   <p>裂隙已開啟。用手勢施法，擊退競技場裡的守衛。</p>
   <button id="start">開始闖關 <span>↗</span></button>
+  <button id="learn">新手教學</button>
   <button id="trainingStart">進入訓練場</button>
   <button id="endlessStart">無盡模式</button>
   <button id="enable">開啟攝影機練習</button>
   <button id="equipment">技能裝備</button>
   <div class="controls"><kbd>W A S D</kbd> 移動　 自動鎖敵　<kbd>Q / E</kbd> 切換　 <kbd>空白鍵 ×2</kbd> 二段跳　 <kbd>Shift</kbd> 閃避　 <kbd>P</kbd> 暫停</div>
-  <div class="hint">普通技能 1～6 · 大招 7</div>
+  <div class="hint">普通技能 1～6 · 大招 7　<span data-ultimate></span></div>
 </main>
 <section id="overlay" hidden><h2 id="overlayTitle"></h2><p id="overlayText"></p><button id="resume"></button><button id="home">返回首頁</button></section>
 <div id="hud" hidden><div id="stage"></div><div class="health-label">生命 <b id="hp">100</b></div><progress id="health" max="100" value="100"></progress><div id="enemies"></div>
@@ -55,6 +56,23 @@
   <div id="sequence"></div>
 </aside>
 <footer id="spells" aria-label="已裝備技能"></footer>
+<dialog id="primer" aria-labelledby="primerTitle">
+  <div class="loadout-head"><h2 id="primerTitle">新手教學</h2><form method="dialog"><button>返回</button></form></div>
+  <p>跟著提示在訓練場完成五個動作。全程可用鍵盤，練習配置不會覆蓋你的裝備。</p>
+  <h3>普通技能 · 每格一個手勢</h3>
+  <div id="lessonSlots"></div>
+  <section class="ultimateLesson">
+    <strong>大招　<kbd>7</kbd>　<span data-ultimate></span></strong>
+    <p data-instructions></p>
+    <p>闖關時，在金、木、水、火、土或異界任一流派集齊四招即可解鎖。施放普通技能 6 次充滿，死亡筆記本需 10 次並鎖定敵人。訓練場可直接發動。</p>
+  </section>
+  <div class="lessonActions"><button id="beginLesson">開始實作</button><button id="lessonCamera">開啟攝影機並開始</button></div>
+</dialog>
+<section id="lesson" hidden aria-live="polite" aria-label="新手教學進度">
+  <div><b id="lessonStep"></b><span id="lessonSkip"></span></div>
+  <progress id="lessonProgress" max="5" value="0"></progress>
+  <strong id="lessonTitle"></strong><p id="lessonTip"></p>
+</section>
 <dialog id="trainingReport" aria-labelledby="trainingReportTitle">
   <div class="loadout-head">
     <h2 id="trainingReportTitle">訓練場傷害分析</h2>
@@ -84,13 +102,21 @@
     <label><input type="radio" name="difficulty" value="normal" checked> 普通</label>
     <label><input type="radio" name="difficulty" value="hard"> 困難</label>
   </fieldset>
+  <section id="testControls" hidden>
+    <label for="testStage">測試關卡</label>
+    <select id="testStage"></select>
+    <label><input type="checkbox" id="testDraft"> 進場前選技能</label>
+    <p id="testHint"></p>
+    <button type="button" id="beginTest">開始測試</button>
+    <button type="button" id="exitDeveloper">關閉開發者模式</button>
+  </section>
   <p id="endlessDescription" hidden>敵人會持續出現，每五分鐘出現一名首領。靠近擊敗敵人留下的經驗結晶，即可吸收並升級。</p>
   <button id="beginEndless" type="button" hidden>開始無盡</button>
-  <div id="stageList"><p>依序挑戰十關。首關選三招，之後每關選一招。集齊同流派四招解鎖大招，六招提升移速、傷害與減傷各 20%。異界大招「死亡筆記本」需施放 10 次普通招式並鎖定敵人，其他大招需 6 次。</p><button id="beginCampaign">進入選招</button></div>
+  <div id="stageList"><p>依序挑戰十關。首關選三招，之後每關選一招。集齊同流派四招解鎖大招，六招提升移速、傷害與減傷各 20%。異界大招「死亡筆記本」需施放 10 次普通招式並鎖定敵人，其他大招需 6 次。充能完成後按 7 或做出「<span data-ultimate></span>」。</p><button id="beginCampaign">進入選招</button></div>
 </dialog>
 <dialog id="loadout" aria-labelledby="loadoutTitle">
   <div class="loadout-head">
-    <div><h2 id="loadoutTitle">技能裝備</h2><p>普通技能最多六招（1～6），大招六選一（7）。點選另一個大招即可替換。<br>1 V 字 · 2 握拳 · 3 張掌 · 4 捏合 · 5 伸食指 · 6 比讚 · 大招 伸三指 → 張掌<br>比讚時握起四指並伸拇指。伸三指時伸出食指、中指、無名指。</p></div>
+    <div><h2 id="loadoutTitle">技能裝備</h2><p>普通技能最多六招（1～6），大招六選一（7）。點選另一個大招即可替換。<br>1 V 字 · 2 握拳 · 3 張掌 · 4 捏合 · 5 伸食指 · 6 比讚 · 大招 <span data-ultimate></span><br>比讚時握起四指並伸拇指。伸三指時伸出食指、中指、無名指。</p></div>
     <form method="dialog"><button>完成</button></form>
   </div>
   <p id="loadoutStatus" role="status"></p>

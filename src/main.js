@@ -1,7 +1,8 @@
 import {loadDuelist} from './duelist.js';
 import {Campaign} from './campaign.js';
 import {draft} from './draft.js';
-let run=null;
+let run=null,testing=false;
+import {setupTutorial} from './tutorial.js';
 import {slotSpell} from './gestures.js';
 import {python,pythonTuple} from './python-runtime.js';
 import {setupDeathNote} from './death-note.js';
@@ -68,9 +69,14 @@ const stageSelect=el('stageSelect');
 const trainingReport=el('trainingReport');
 const spellIds=new Map(Object.entries(spells).map(([id,spell])=>[spell,id]));
 const cameraInput = setupCamera({emit:castSlot,onPose:avatar.setPose,accept:()=>!deathNote.active&&!graphicsLost&&!frameSuspended&&!document.hidden&&
-  (game.mode==='play'||(game.mode==='menu'&&!loadout.open&&!stageSelect.open&&!el("draft").open))});
+  (game.mode==='play'||(game.mode==='menu'&&!loadout.open&&!stageSelect.open&&!el("draft").open&&!el("primer").open))});
 
 const loadout=setupLoadout(cameraInput.reset);
+const tutorial=setupTutorial(()=>{
+  spellAudio.unlock();
+  reset('training',true);
+  enterBattle();
+},cameraInput);
 const abilities=setupAbilities({scene,player,foes,hurt,groundHeight:terrain.heightAt,distanceToCover:terrain.distanceToCover,
   onCeremonyImpact:(id,point)=>{
     presentSpell('ceremony-impact-audio',()=>spellAudio.play(id,true));
@@ -120,6 +126,7 @@ function notify(message) {
 function setMode(next,pauseText) {
   const previous=game.mode;
   game.mode=next;
+  el('lesson').hidden=next!=='play'||!tutorial.active;
   keys.clear();
   pointerPosition=null;
   if(next!=='play') cancelLockRequest();
@@ -144,7 +151,7 @@ function setMode(next,pauseText) {
       :['你被守衛擊倒了','第 '+(game.stage+1)+' 關 · '+stages[game.stage].name,'重試本關']
   }[game.mode];
   [el('overlayTitle').textContent,el('overlayText').textContent,el('resume').textContent]=copy;
-  if(run && game.mode!=='paused'){
+  if(run && !testing && game.mode!=='paused'){
     const won=game.mode==='win', done=run.stage===stages.length;
     if(done) el('overlayTitle').textContent='十關全破';
     if(won) el('overlayText').textContent+=' · +1 點（共 '+run.points+' 點）';
@@ -158,7 +165,15 @@ function removeFoe(foe,defeated=false) {
   } else enemies.remove(foe,defeated);
   foes.splice(foes.indexOf(foe),1);
 }
-function reset(session='battle') {
+const stageBossModels={1:'ronin',2:'raider',3:'martial'};
+const stageModels=[
+  {blade:'reaper'},
+  {blade:'ashigaru',shooter:'ashigaruBow'},
+  {blade:'northAxe',brute:'northMaul',shooter:'northBow'},
+  {brute:'shadowGuard',shooter:'shadowDart',oracle:'shadowSeal'}
+];
+function reset(session='battle',lesson=false) {
+  tutorial.clear();
   deathNote.clear();
   lock.reset();
   stageBossSpawned=false;
@@ -166,7 +181,7 @@ function reset(session='battle') {
   for (const foe of [...foes]) removeFoe(foe);
   dummy=null;
   loadout.endTraining();
-  if(session!=='battle') run=null;
+  if(session!=='battle'){run=null;testing=false;}
   loadout.campaign(run);
   enemies.clear();
   experienceGems.clear();
@@ -196,16 +211,17 @@ function reset(session='battle') {
     dummy=createTrainingDummy();
     scene.add(dummy.body);
     foes.push(dummy);
-    loadout.startTraining();
+    loadout.startTraining(lesson);
   } else if (session==='battle') {
     for (const [index,[id,x,z]] of JSON.parse(game.roster()).entries()) {
-      enemies.spawn(id,x,z,game.stage,index,game.difficulty);
+      const modelId=stageModels[game.stage]?.[id]??id;
+      enemies.spawn(id,x,z,game.stage,index,game.difficulty,{modelId});
     }
   }
   trackEnemy();
   el('enemies').hidden=Boolean(dummy);
   el('stage').hidden=Boolean(dummy);
-  el('stage').textContent=(session==='endless'?'無盡模式':
+  el('stage').textContent=(testing?'測試 · ':'')+(session==='endless'?'無盡模式':
     '第 '+(game.stage+1)+' / '+stages.length+' 關 · '+stages[game.stage].name)+' · '+difficultyNames[game.difficulty];
   el('dummyStats').hidden=!dummy;
   el('survivalHud').hidden=session!=='endless';
@@ -254,7 +270,7 @@ function enterBattle() {
   requestMouseLock();
 }
 function finish(result) {
-  if(run && result==='win') run.clearStage();
+  if(run && !testing && result==='win') run.clearStage();
   abilities.clearCeremonies();
   setMode(result);
   if (document.pointerLockElement) document.exitPointerLock();
@@ -398,6 +414,7 @@ function cast(id) {
     const victim=locked;
     keys.clear();
     cameraInput.reset();
+    tutorial.record('ultimate');
     deathNote.start(victim,()=>{
       presentSpell('execution-audio',()=>spellAudio.play(id,true));
       hurt(victim,victim===dummy?720:Math.max(1,victim.hp),spell);
@@ -418,6 +435,7 @@ function cast(id) {
 }
 function release(id) {
   const spell=spells[id];
+  tutorial.record(spell.type==='ultimate'?'ultimate':'spell');
   avatar.release(id);
   avatar.update(player,facingYaw,0,0);
   feedback.release(spellPower(spell).damage);
@@ -473,6 +491,7 @@ function readMovement() {
 function update(dt) {
   game.tick(dt);
   const speed=mobility.update(game.clock,dt,readMovement(),5.8*abilities.speed(game.clock)*(run?.speed??1),foes);
+  if(tutorial.active&&speed>0&&readMovement().lengthSq()>0) tutorial.record('move');
   arena.syncTerrain(player);
   if(game.session==='endless') spawnSurvivalEnemies();
   trackEnemy();
@@ -549,7 +568,8 @@ function update(dt) {
   }
   if(game.session==='battle'&&!foes.length&&!stageBossSpawned&&!(game.stage===0&&duelistLoading)){
     const strength=1.9+game.stage*.11;
-    const boss=enemies.spawn('warden',0,-11,game.stage,0,game.difficulty,strength,true,game.stage===0?duelistAsset:null);
+    const boss=enemies.spawn('warden',0,-11,game.stage,0,game.difficulty,
+      {strength,boss:true,duelist:game.stage===0?duelistAsset:null,modelId:stageBossModels[game.stage]??'warden'});
     if(boss){
       stageBossSpawned=true;
       notify('首領現身 · '+boss.type.name);
@@ -568,7 +588,7 @@ function spawnSurvivalEnemies(){
   const roster=game.next_spawns(foes.length,player.x,player.z);
   if(!roster) return;
   for(const [index,[id,x,z,strength,boss]] of JSON.parse(roster).entries()){
-    const foe=enemies.spawn(id,x,z,0,index,game.difficulty,strength,boss);
+    const foe=enemies.spawn(id,x,z,0,index,game.difficulty,{strength,boss});
     if(foe&&boss) notify('首領現身 · 裂隙領主');
   }
   survivalHudAt=0;
@@ -580,28 +600,78 @@ function chooseStage(){
     game.stage=run.stage;
     reset();
     enterBattle();
-  },()=>{reset('menu');setMode('menu');});
+  },()=>{reset('menu');setMode('menu');},testing);
+}
+function preloadDuelist(){
+  duelistLoading=true;
+  loadDuelist().then(asset=>{duelistAsset=asset;}).catch(error=>{
+    console.error('Duelist load failed',error);
+    notify('第一關首領模型載入失敗，暫時使用裂隙領主');
+  }).finally(()=>{duelistLoading=false;});
 }
 el('beginCampaign').onclick=()=>{
   if(graphicsLost) return;
   spellAudio.unlock();
   game.difficulty=selectedDifficulty();
   stageSelect.close();
-  duelistLoading=true;
-  loadDuelist().then(asset=>{duelistAsset=asset;}).catch(error=>{
-    console.error('Duelist load failed',error);
-    notify('第一關首領模型載入失敗，暫時使用裂隙領主');
-  }).finally(()=>{duelistLoading=false;});
+  testing=false;
+  preloadDuelist();
   run=new Campaign(spells);
   chooseStage();
 };
 function selectedDifficulty(){
   return stageSelect.querySelector('input[name="difficulty"]:checked').value;
 }
-function openStageSelect(endless=false){
+const testStage=el('testStage'),testDraft=el('testDraft');
+stages.forEach((stage,i)=>testStage.add(new Option('第 '+(i+1)+' 關 · '+stage.name+' ｜ '+stage.setting,i)));
+function updateTestHint(){
+  el('testHint').textContent=testDraft.checked
+    ?'從四選一開始，選滿三招後進入指定關卡。'
+    :'直接使用首頁「技能裝備」的配置，包含大招。';
+}
+testDraft.onchange=updateTestHint;
+function openDeveloper(){
+  if(graphicsLost||deathNote.active||document.querySelector('dialog[open]')) return;
+  if(game.mode==='play'){
+    setMode('paused');
+    if(document.pointerLockElement) document.exitPointerLock();
+  }
+  el('developer').hidden=false;
+  updateTestHint();
+  openStageSelect(false,true);
+}
+el('developer').onclick=openDeveloper;
+el('exitDeveloper').onclick=()=>{
+  stageSelect.close();
+  el('developer').hidden=true;
+  if(testing){reset('menu');setMode('menu');}
+};
+el('beginTest').onclick=()=>{
+  if(graphicsLost) return;
+  spellAudio.unlock();
+  const stage=Number(testStage.value);
+  stageSelect.close();
+  reset('menu');
+  setMode('menu');
+  testing=true;
+  game.difficulty=selectedDifficulty();
+  if(stage===0) preloadDuelist();
+  if(testDraft.checked){
+    // A standalone test has no previous deck, even when starting on a later map.
+    run=new Campaign(spells);
+    run.stage=stage;
+    chooseStage();
+  }else{
+    game.stage=stage;
+    reset();
+    enterBattle();
+  }
+};
+function openStageSelect(endless=false,developer=false){
   cameraInput.reset();
-  stageList.hidden=endless;
-  el('stageSelectTitle').textContent=endless?'無盡模式':'開始闖關';
+  stageList.hidden=endless||developer;
+  el('testControls').hidden=!developer;
+  el('stageSelectTitle').textContent=developer?'開發者模式 · 單關測試':endless?'無盡模式':'開始闖關';
   el('endlessDescription').hidden=el('beginEndless').hidden=!endless;
   stageSelect.showModal();
 }
@@ -678,12 +748,15 @@ function openTrainingEquipment() {
 el('trainingEquip').onclick=openTrainingEquipment;
 el('resume').onclick=()=>{
   spellAudio.unlock();
-  if(run && game.mode!=='paused'){
+  if(run && !testing && game.mode!=='paused'){
     if(game.mode==='lose'||run.stage===stages.length) run=new Campaign(spells);
     chooseStage();
     return;
   }
-  if(game.mode!=='paused') reset('endless');
+  if(game.mode!=='paused'){
+    if(testing&&run) run.charge=0;
+    reset(testing?'battle':'endless');
+  }
   enterBattle();
 };
 el('relock').onclick=requestMouseLock;
@@ -716,7 +789,7 @@ surface.addEventListener('webglcontextlost',event=>{
   pointerPosition=null;
   cancelLockRequest();
   updatePointerStatus();
-  el('trainingStart').disabled=el('start').disabled=el('endlessStart').disabled=el('resume').disabled=true;
+  el('learn').disabled=el('trainingStart').disabled=el('start').disabled=el('endlessStart').disabled=el('resume').disabled=true;
   el('graphicsStatus').textContent='3D 畫面暫時中斷，恢復後會接續戰鬥。';
 });
 surface.addEventListener('webglcontextrestored',()=>{
@@ -724,7 +797,7 @@ surface.addEventListener('webglcontextrestored',()=>{
   failedDraws=0;
   frameSuspended=false;
   lastDrawnMode=undefined;
-  el('trainingStart').disabled=el('start').disabled=el('endlessStart').disabled=el('resume').disabled=false;
+  el('learn').disabled=el('trainingStart').disabled=el('start').disabled=el('endlessStart').disabled=el('resume').disabled=false;
   el('graphicsStatus').textContent='';
   updatePointerStatus();
   notify('3D 畫面已恢復');
@@ -768,9 +841,28 @@ surface.addEventListener('mouseleave',()=>{pointerPosition=null;});
 surface.addEventListener('pointerdown',event=>{
   if (event.button===0) requestMouseLock();
 });
+let unlockKeys='';
 addEventListener('keydown',event=>{
   if(deathNote.active) return;
+  if(!event.repeat){
+    if(event.ctrlKey||event.metaKey||event.altKey||!/^Key[A-D]$/.test(event.code)||
+       event.target.closest?.('input,select,textarea,[contenteditable],dialog')){
+      unlockKeys='';
+    }else{
+      unlockKeys=(unlockKeys+event.code.slice(-1)).slice(-4);
+      if(unlockKeys==='ABCD'){
+        unlockKeys='';
+        openDeveloper();
+        return;
+      }
+    }
+  }
   if(game.mode!=='play') return;
+  if(event.code==='Enter'&&tutorial.active){
+    event.preventDefault();
+    if(!event.repeat) tutorial.skip();
+    return;
+  }
   if(event.code==='KeyY'&&dummy){
     if(!event.repeat) openTrainingReport();
     return;
@@ -793,12 +885,13 @@ addEventListener('keydown',event=>{
   keys.add(event.code);
   if (event.code==='Space') {
     event.preventDefault();
-    if (!event.repeat) mobility.jump();
+    if (!event.repeat&&mobility.jump()&&mobility.jumpCount===2) tutorial.record('jump');
   }
   if (event.code==='ShiftLeft'||event.code==='ShiftRight') {
     if (!event.repeat&&mobility.dodge(game.clock,readMovement(),locked?facingYaw:camera.rotation.y)) {
       pulse(player,0x88e6ff,2.15,.28);
       avatar.dodge();
+      tutorial.record('dodge');
     }
   }
   const slot=/^Digit([1-7])$/.exec(event.code);
@@ -806,6 +899,7 @@ addEventListener('keydown',event=>{
 });
 addEventListener('keyup',event=>keys.delete(event.code));
 addEventListener('blur',()=>{
+  unlockKeys='';
   keys.clear();
   pointerPosition=null;
 });

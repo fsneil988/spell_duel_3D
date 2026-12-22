@@ -765,3 +765,34 @@ test('elemental bursts apply control and protection independently of damage',()=
     abilities.clear();
   }
 });
+
+test('player keeps a grounded stance on platforms and an animated casting socket',()=>{
+  const scene=new Scene(),avatar=setupAvatar(scene,1.65);
+  const root=scene.getObjectByName('player-avatar');
+  const palm=root.getObjectByName('cast-palm');
+  const player=new Vector3(0,1.65,0);
+  const panels=['cloak-left','cloak-right'].map(name=>root.getObjectByName(name));
+  avatar.update(player,0,0,0);
+  const initial=panels.map(panel=>panel.quaternion.clone());
+  player.y+=2;
+  avatar.update(player,0,0,0);
+  panels.forEach((panel,i)=>assert.ok(panel.quaternion.equals(initial[i])));
+  const id=Object.keys(spells).find(key=>spells[key].type==='bolt');
+  assert.ok(id);
+  avatar.cast(id,.2);
+  for(let i=0;i<60;i++){
+    if(i===12) avatar.release(id);
+    if(i===31) avatar.dodge();
+    if(i===50) avatar.struck();
+    avatar.update(player,i*.05,5,1/60,i<24);
+    const origin=avatar.castOrigin();
+    assert.ok(origin.distanceTo(palm.getWorldPosition(new Vector3()))<.2);
+    const contacts=root.getObjectsByProperty('name','sole-contact');
+    const floor=Math.min(...contacts.map(p=>p.getWorldPosition(new Vector3()).y));
+    assert.ok(Math.abs(floor-2)<1e-6);
+  }
+  assert.ok(panels.every((panel,i)=>!panel.quaternion.equals(initial[i])));
+  avatar.reset();
+  avatar.update(player,0,0,0);
+  panels.forEach((panel,i)=>assert.ok(panel.quaternion.equals(initial[i])));
+});

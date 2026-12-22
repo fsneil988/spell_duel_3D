@@ -41,6 +41,14 @@ class GameStateTests(unittest.TestCase):
         game.damage(100)
         self.assertEqual(game.outcome(0), 'lose')
 
+    def test_training_tutorial_uses_temporary_slots(self):
+        equipment = Equipment('["ice","doom"]', 6, '["doom","slashes"]')
+        equipment.start_training('["shield","fire","doom"]')
+        self.assertEqual(json.loads(equipment.choices()), ['shield', 'fire', 'doom'])
+        equipment.toggle('slashes')
+        self.assertTrue(equipment.end_training())
+        self.assertEqual(json.loads(equipment.choices()), ['ice', 'doom'])
+
     def test_training_stats_and_loadout_restore(self):
         game = GameState()
         game.reset('training')

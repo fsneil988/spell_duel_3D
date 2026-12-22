@@ -143,13 +143,16 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
   const physics=terrain?.logic??python.Terrain();
   let now=0;
 
-  function spawn(id,x,z,stage,index,difficulty='normal',strength=1,boss=false,duelist=null){
-    const type=duelist?{...enemyTypes[id],name:'緋髮劍姬',color:0xffb739}:enemyTypes[id];
+  function spawn(id,x,z,stage,index,difficulty='normal',{strength=1,boss=false,duelist=null,modelId=id}={}){
+    const type=duelist?{...enemyTypes[id],name:'緋髮劍姬',color:0xffb739}:
+      modelId==='ronin'?{...enemyTypes[id],name:'黑羽槍聖',color:0x454960}:
+      modelId==='raider'?{...enemyTypes[id],name:'霜紋獵刃',color:0x518394}:
+      modelId==='martial'?{...enemyTypes[id],name:'玄衣拳宗',color:0x45647c}:enemyTypes[id];
     const [collisionRadius,collisionHeight]=pythonTuple(python.enemy_footprint(id));
     const point=python.enemy_spawn_position(physics,id,x,z,radius-1,foes,player);
     if(!point) return null;
     const [spawnX,ground,spawnZ]=pythonTuple(point);
-    const model=duelist?createDuelist(duelist,type):createEnemyModel(id,type);
+    const model=duelist?createDuelist(duelist,type):createEnemyModel(modelId,type);
     const body=model.root;
     body.position.set(spawnX,type.height+ground,spawnZ);
     scene.add(body);

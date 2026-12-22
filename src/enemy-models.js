@@ -1,3 +1,4 @@
+import {martialHead,raiderSkin} from './raider-skin.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {python,pythonTuple} from './python-runtime.js';
@@ -83,7 +84,7 @@ function template(id){
     const [spacing,width,length,metal,trim]=spec.legs;
     const materials={shell:paint(metal),trim:paint(trim),dark:paint(0x151322)};
     for(const side of [-1,1]){
-      const leg=articulatedLeg(root,spacing*side,-.16,width,length,materials,1);
+      const leg=articulatedLeg(root,spacing*side,-.16,width,length,materials,1,id!=='raider'&&id!=='martial'&&!id.startsWith('north')&&!id.startsWith('shadow'));
       for(const key of ['hip','knee','ankle']){
         leg[key].name=key+side;
         for(const part of spec.ornaments[key]??[]) sculpt(leg[key],part,paint);
@@ -93,9 +94,39 @@ function template(id){
   const groups=[];
   root.traverse(node=>{if(node.isGroup) groups.push(node);});
   for(const bone of groups) pack(bone);
+  if(id==='martial') bones.head.add(martialHead());
+  if(id==='raider'){
+    for(const name of ['torso','skull','arm-1','arm1','pelt']) bones[name].add(raiderSkin(name));
+  }
   const data={root,spec};
   templates.set(id,data);
   return data;
+}
+
+// Solve in torso space. Each palm is fixed to its grip on the moving weapon.
+function twoHandedGrip(bones){
+  const weapon=bones.greatAxe??bones.fieldBow;
+  if(!weapon) return null;
+  const target=new T.Vector3(),axis=new T.Vector3(),bend=new T.Vector3();
+  const arms=[-1,1].map(s=>({s,upper:bones['bicep'+s],lower:bones['bracer'+s],grip:bones['haftGrip'+s]}));
+  return ()=>{
+    weapon.updateMatrix();
+    for(const {s,upper,lower,grip} of arms){
+      target.copy(grip.position).applyMatrix4(weapon.matrix);
+      axis.subVectors(target,upper.position);
+      const distance=axis.length();
+      axis.normalize();
+      bend.set(.69*s,-1,-.4);
+      bend.addScaledVector(axis,-bend.dot(axis)).normalize();
+      const reach=Math.max(.31,distance*.5);
+      lower.position.lerpVectors(upper.position,target,.5)
+        .addScaledVector(bend,Math.sqrt(Math.max(0,reach*reach-distance*distance*.25)));
+      upper.quaternion.setFromUnitVectors(up,axis.subVectors(lower.position,upper.position).normalize());
+      lower.quaternion.setFromUnitVectors(up,axis.subVectors(target,lower.position).normalize());
+      upper.scale.y=reach/.31;
+      lower.scale.y=reach/.315;
+    }
+  };
 }
 
 export function createEnemyModel(id,type){
@@ -106,13 +137,16 @@ export function createEnemyModel(id,type){
   const shell=partsMaterial.shell.clone(),glow=partsMaterial.glow.clone();
   shell.emissive.setHex(type.color);
   shell.emissiveIntensity=.012;
+  const skinName=id==='martial'?'portrait':'tattoos';
+  const skin=source.getObjectByName(skinName)?.material.clone();
   const bones={};
   root.traverse(node=>{
     if(node.isMesh){
       node.geometry=node.geometry.clone();
-      node.material=node.name==='glow'?glow:shell;
+      node.material=node.name===skinName?skin:node.name==='glow'?glow:shell;
     }else if(node.name) bones[node.name]=node;
   });
+  const grip=twoHandedGrip(bones);
   const legs=spec.legs?[-1,1].map(side=>{
     const ankle=bones['ankle'+side];
     return {hip:bones['hip'+side],knee:bones['knee'+side],ankle,
@@ -126,12 +160,17 @@ export function createEnemyModel(id,type){
   let recoil=0,released=-Infinity;
   function impact(power){
     recoil=power;
+    if(skin){
+      skin.emissive.setHex(0xfffbf1);
+      skin.emissiveIntensity=power*2.9;
+    }
     shell.emissive.setHex(power>0?0xfffbf1:type.color);
     shell.emissiveIntensity=power*2.9+.012;
   }
   function draw(time,moving,windup,floor=root.position.y-type.height,phase=1){
     const [stride,pose]=pythonTuple(python.enemy_pose(id,time,moving,windup,time-released,phase));
     for(const [name,x,y,z] of pose) bones[name].rotation.set(x,y,z);
+    grip?.();
     bones.torso.rotation.x-=recoil*.15;
     bones.torso.rotation.z+=recoil*.07;
     bones.torso.position.z=-recoil*.10;

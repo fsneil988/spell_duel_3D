@@ -185,8 +185,10 @@ class Equipment:
             return False
         return True
 
-    def start_training(self):
+    def start_training(self, practice_ids=None):
         self.saved_loadout = self.ids.copy()
+        if practice_ids:
+            self.ids = json.loads(practice_ids)
 
     def end_training(self):
         if not self.training:

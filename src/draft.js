@@ -10,7 +10,7 @@ dialog.setAttribute('aria-labelledby','draftTitle');
 document.body.append(dialog);
 dialog.oncancel=e=>e.preventDefault();
 
-export function draft(run,stage,ready,quit){
+export function draft(run,stage,ready,quit,testing=false){
   function button(parent,title,action,disabled=false,key){
     const b=document.createElement('button');
     b.textContent=title;
@@ -79,13 +79,13 @@ export function draft(run,stage,ready,quit){
     button(actions,'返回四選一',offer);
   }
   function offer(){
-    const {grid,actions}=show('選擇招式'+(run.stage===0?'　'+(4-run.remaining)+' / 3':''));
+    const {grid,actions}=show('選擇招式'+(testing||run.stage===0?'　'+(4-run.remaining)+' / 3':''));
     cards(grid,run.offer,false,offer);
     button(actions,'刷新 · '+run.price+' 點',()=>{if(run.refresh()) offer();},run.points<run.price);
     button(actions,'自選 · 7 點',library,run.points<7);
     if(run.held.length===6) button(actions,'跳過',()=>commit(null,-1,false));
-    button(actions,'放棄闖關',()=>{
-      const {actions}=show('確定放棄本輪進度？');
+    button(actions,testing?'結束測試':'放棄闖關',()=>{
+      const {actions}=show(testing?'確定結束測試？':'確定放棄本輪進度？');
       button(actions,'繼續選招',offer);
       button(actions,'返回首頁',()=>{dialog.close();quit();});
     });

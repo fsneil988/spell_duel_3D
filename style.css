@@ -101,13 +101,55 @@ body.death-note::after{display:none}
 #draft button:disabled{opacity:.45;cursor:not-allowed}
 .deck{font-size:.84rem;margin-top:12px}
 .deck span{padding:4px 8px;background:#ffffff0a;border-radius:6px}
-#ultMeter{width:76px;height:76px;flex:none;display:grid;align-content:center;text-align:center;border-radius:50%;background:conic-gradient(#ffcd68 var(--fill),#211932ee 0);border:1px solid #ffd88899;text-shadow:0 1px 3px black,0 0 4px black;font-size:12px;color:white;align-self:center}
+#ultMeter{width:112px;height:66px;flex:none;display:grid;align-content:center;text-align:center;border-radius:10px;background:linear-gradient(to right,#724e25 var(--fill),#211932ee 0);border:1px solid #ffd88899;text-shadow:0 1px 3px black,0 0 4px black;font-size:12px;color:white;align-self:center}
 #ultMeter.ready{box-shadow:0 0 20px #ffba4c99,inset 0 0 14px #fff7ad;color:#381d0a;text-shadow:none}
 #spells:has(#ultMeter){align-items:center;flex-wrap:nowrap}
 #spells:has(#ultMeter) .spell{flex:1 1 0}
 @media(max-width:800px){
-  #spells:has(#ultMeter){display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 76px}
+  #spells:has(#ultMeter){display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 112px}
   #ultMeter{grid-column:4;grid-row:1/3}
   body.play #spells:has(#ultMeter) i{display:none}
   .draft-actions button{font-size:.8rem;padding:7px}
+}
+
+#testControls{margin-top:1.2rem}
+#testControls label{display:block;font-weight:700}
+#testStage{display:block;width:100%;padding:.7rem;margin:.4rem 0 1rem;color:var(--white);background:#25193b;border:1px solid var(--line);border-radius:6px;font:inherit}
+#testDraft{accent-color:#e5baff}
+#testHint{margin:.3rem 0 1.2rem}
+#beginTest{background:#e5baff;color:var(--ink);margin-right:.5rem}
+#ultMeter small,[data-ultimate]{color:#ffe2a7}
+#ultMeter small{font-size:11px;white-space:nowrap}
+#ultMeter.ready{background:#ffda87}
+#ultMeter.ready small{color:inherit}
+body.play #spells .spell.ultimate{min-width:148px}
+#primer{width:min(570px,92vw);max-height:90vh;overflow:auto;color:var(--white);background:#191327;border:1px solid #a27fbd88;border-radius:16px;padding:clamp(16px,3vw,28px)}
+#primer::backdrop{background:#0e091acc;backdrop-filter:blur(5px)}
+#primer h2,#primer h3,#lesson p{margin:0}
+#primer h3{font-size:.95rem;margin-bottom:.6rem}
+#primer p{font-size:.94rem;line-height:1.65}
+#lessonSlots{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#lessonSlots div{border-radius:6px;background:#302441;padding:8px}
+.ultimateLesson{border:1px solid #dbb67155;border-radius:10px;padding:14px;margin:18px 0;background:linear-gradient(120deg,#413026,#201829)}
+.ultimateLesson p{margin:.55rem 0 0;color:#eee3d7}
+.ultimateLesson strong{color:#ffda90}
+.lessonActions{display:flex;flex-wrap:wrap;gap:8px}
+#beginLesson{background:#e5baff;color:var(--ink)}
+#lesson{position:fixed;z-index:3;left:50%;top:84px;transform:translateX(-50%);width:min(458px,54vw);background:#18112bef;border:1px solid #ae83dc88;border-radius:12px;padding:12px 18px;box-shadow:0 8px 30px #09041155;pointer-events:none}
+#lesson div{display:flex;justify-content:space-between;gap:.5rem;color:#e6bfff;font-size:.82rem}
+#lesson span,#lesson p{color:#d4cce4}
+#lesson progress{width:100%;height:5px;margin:6px 0 8px;display:block;accent-color:#d39bff}
+#lesson strong{font-size:1.08rem}
+#lesson p{font-size:.9rem;margin-top:4px}
+#lesson.completed b{color:#9deacb}
+body:has(#lesson:not([hidden])) #lookMode{display:none}
+@media(max-width:760px){
+  #lesson{top:68px;width:92vw;padding:8px 12px}
+  body:has(#lesson:not([hidden])) #hud{top:226px}
+  #lessonSlots{grid-template-columns:repeat(2,1fr)}
+}
+@media(min-width:901px) and (max-width:1100px){
+  body.play #spells:has(.spell.ultimate) .spell{flex-basis:0;min-width:0}
+  body.play #spells:has(.spell.ultimate) .spell.ultimate{min-width:148px}
+  body.play #spells:has(.spell.ultimate) .spell:not(.ultimate) i{display:none}
 }
