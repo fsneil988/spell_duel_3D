@@ -20,10 +20,13 @@ function beveled(w,h,d,bevel=.09){
   return geo.translate(0,0,-d/2+bevel);
 }
 
-function createFloor(root,theme,edge){
+function createFloor(root,theme,edge,layout){
+  const footprints=layout?[...layout.cover,...layout.steps].map(([x,z,w,d])=>new T.Vector4(x,-z,w/2,d/2)):[];
+
   stoneMesh(new T.CylinderGeometry(edge,edge+.6,.78,96),new T.MeshStandardMaterial({color:theme.dark,roughness:.91}),root,0,-.40,0);
   const floor=new T.ShaderMaterial({
-    uniforms:{base:{value:new T.Color(theme.ground)},trim:{value:new T.Color(theme.trim)},glow:{value:new T.Color(theme.glow)},
+    defines:{FOOTPRINTS:footprints.length},
+    uniforms:{footprints:{value:footprints},base:{value:new T.Color(theme.ground)},trim:{value:new T.Color(theme.trim)},glow:{value:new T.Color(theme.glow)},
       style:{value:['ruins','frost','forge','shrine','throne'].indexOf(theme.kind)},
       edge:{value:edge},castTint:{value:new T.Color()},castShade:{value:0},castFlash:{value:0}},
     vertexShader:`
@@ -34,6 +37,9 @@ function createFloor(root,theme,edge){
       varying vec2 ground;
       uniform vec3 base,trim,glow,castTint;
       uniform float style,edge,castShade,castFlash;
+      #if FOOTPRINTS > 0
+      uniform vec4 footprints[FOOTPRINTS];
+      #endif
       float hash(vec2 p){return fract(sin(dot(p,vec2(117.9,311.5)))*43758.5453);}
       void main(){
         vec2 p=ground, cell=floor(p*.69), uv=fract(p*.69);
@@ -55,7 +61,40 @@ function createFloor(root,theme,edge){
         float ticks=step(.94,cos(a*72.))*exp(-abs(r-(edge-2.1))*7.);
         float center=exp(-abs(r-3.05)*29.)*(.55+.45*cos(a*8.));
         if(style>3.5) center+=exp(-abs(r-(3.65+.60*cos(a*8.)))*29.)*.62;
+        #if FOOTPRINTS == 0
         col=mix(col,glow,clamp(rings*.76+ticks*.50+center*.63,0.,.94));
+        #else
+          // Weathered flagstones, drifted snow, riveted iron and cedar decking.
+          vec2 q=p;
+          q.x+=floor(p.y*.69)*.72;
+          if(style<.5){
+            vec2 seam=abs(fract(q*vec2(.36,.69))-.5);
+            col=mix(base,trim,.12+.12*hash(floor(q*vec2(.36,.69))))*(.85+.24*grit);
+            col*=1.-.54*smoothstep(.477,.5,max(seam.x,seam.y));
+          }else if(style<1.5){
+            float drift=sin(p.y*.53+sin(p.x*.67))+cos(p.x*.61)+.14*sin(p.x*3.2+p.y);
+            float snow=smoothstep(-.45,1.3,drift+.18*grit);
+            col=mix(col,trim*(.50+.12*grit),snow*.76);
+          }else if(style<2.5){
+            float rivet=length(abs(uv-.5)-.40);
+            col=mix(col,trim,.6*(1.-smoothstep(.018,.034,rivet)));
+            col+=glow*.75*exp(-abs(r-12.)*16.);
+          }else{
+            vec2 plank=q*vec2(.24,2.07);
+            float grain=sin(p.y*94.+3.*sin(p.x*1.7+p.y*4.));
+            col=mix(base,vec3(.17,.089,.062),hash(floor(plank))*.68)*(.88+.08*grain+.13*grit);
+            vec2 seam=abs(fract(plank)-.5);
+            col*=1.-.56*smoothstep(.463,.495,max(seam.x,seam.y));
+          }
+          col=mix(col,glow,clamp(rings*.53+ticks*.6+center*.48,0.,.85));
+          for(int i=0;i<FOOTPRINTS;i++){
+            vec4 rect=footprints[i];
+            float dist=length(max(abs(p-rect.xy)-rect.zw,vec2(0.)));
+            vec2 projected=p-rect.xy+vec2(.46,1.);
+            float shade=length(max(abs(projected)-rect.zw,vec2(0.)));
+            col*=(1.-.68*exp(-dist*2.8))*(1.-.29*exp(-shade*3.));
+          }
+        #endif
         col=mix(col,col*.27+castTint*.12,castShade*.79)+castTint*castFlash*.36;
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
@@ -67,11 +106,10 @@ function createFloor(root,theme,edge){
   return floor.uniforms;
 }
 
-function backdrop(root,theme,rand,edge){
+function classicHorizon(root,theme,rand,edge,style){
   const mountain=new T.MeshStandardMaterial({color:theme.dark,roughness:.94,flatShading:true});
   const ice=new T.MeshStandardMaterial({color:theme.stone,roughness:.49,metalness:.16,flatShading:true});
   const emission=new T.MeshBasicMaterial({color:theme.glow,toneMapped:false});
-  const style=['ruins','frost','forge','shrine','throne'].indexOf(theme.kind);
   const ridge=new T.ConeGeometry(1,1,5);
   const prism=new T.OctahedronGeometry(1);
   const pier=new T.CylinderGeometry(.73,1,1,6);
@@ -122,6 +160,11 @@ function backdrop(root,theme,rand,edge){
       }
     }
   }
+}
+
+function backdrop(root,theme,rand,edge,custom){
+  const style=['ruins','frost','forge','shrine','throne'].indexOf(theme.kind);
+  if(!custom) classicHorizon(root,theme,rand,edge,style);
   const mist=new T.Mesh(new T.SphereGeometry(72,32,20),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,uniforms:{sky:{value:new T.Color(theme.sky)},fog:{value:new T.Color(theme.fog)},sun:{value:new T.Color(theme.sun)},style:{value:style},castTint:{value:new T.Color()},castShade:{value:0},castFlash:{value:0}},
     vertexShader:`varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -163,6 +206,7 @@ function backdrop(root,theme,rand,edge){
   mist.renderOrder=-5;
   root.add(mist);
   if(theme.kind==='forge'){
+    const emission=new T.MeshBasicMaterial({color:theme.glow,toneMapped:false});
     for(let i=0;i<10;i++){
       const a=i*Math.PI/5;
       const coal=stoneMesh(new T.RingGeometry(edge+.5+i%2,edge+3.4+i%2,18,1,a,.40),emission,root,0,-.22,0);
@@ -178,15 +222,88 @@ export function createStageScenery(index,terrain,cameraObstacles,edge){
   root.name='stage-scenery-'+index;
   let seed=(index+1)*1619;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
-  const surfaces=[createFloor(root,theme,edge),backdrop(root,theme,random,edge)];
+  const custom=index<4;
+  const layout=layouts[index];
+  const surfaces=[createFloor(root,theme,edge,custom?layout:null),backdrop(root,theme,random,edge,custom)];
+  const floating=[];
+  for(const items of [layout.cover,layout.steps]){
+    for(const [x,z,w,d,h] of items){
+      const box=new T.Box3(new T.Vector3(x-w/2,0,z-d/2),new T.Vector3(x+w/2,h,z+d/2));
+      terrain.add(box,items===layout.steps);
+      cameraObstacles.push(box);
+    }
+  }
+  if(custom) buildArchitecture(root,index,edge);
+  else buildClassic(root,theme,index,edge,random,floating);
 
+
+  return {
+    root,theme,fogDensity:custom ? .018 : .027,
+    setCeremony(tint,shadow,flash){
+      for(const surface of surfaces){
+        surface.castTint.value.copy(tint);
+        surface.castShade.value=shadow;
+        surface.castFlash.value=flash;
+      }
+    },
+    draw(time){
+      for(const {object,base,phase} of floating){
+        object.position.y=base+Math.sin(time*.0017+phase)*.13;
+        object.rotation.y=time*.00053+phase;
+      }
+    },
+    dispose(){
+      root.removeFromParent();
+      const geometries=new Set(),materials=new Set();
+      root.traverse(object=>{
+        if(object.isInstancedMesh) object.dispose();
+        if(object.geometry) geometries.add(object.geometry);
+        if(object.material) materials.add(object.material);
+      });
+      for(const geometry of geometries) geometry.dispose();
+      for(const material of materials) material.dispose();
+    }
+  };
+}
+
+function buildArchitecture(root,index,edge){
+  const shapes={
+    box:()=>new T.BoxGeometry(),
+    drum:()=>new T.CylinderGeometry(.5,.5,1,12),
+    stack:()=>new T.CylinderGeometry(.37,.56,1,10),
+    roof:()=>new T.CylinderGeometry(.23,.71,1,4,1,false,Math.PI/4),
+    spire:()=>new T.ConeGeometry(.5,1,8),
+    rock:()=>new T.DodecahedronGeometry(.5),
+    wheel:()=>new T.TorusGeometry(.5,.034,6,48),
+    gem:()=>new T.OctahedronGeometry(.5)
+  };
+  const pose=new T.Object3D(),tint=new T.Color();
+  const batches=JSON.parse(python.stage_models(index,edge));
+  for(const [key,rows] of Object.entries(batches)){
+    const [kind,lit]=key.split('-');
+    const material=lit?new T.MeshBasicMaterial({toneMapped:false}):
+      new T.MeshStandardMaterial({roughness:.84,flatShading:true});
+    const mesh=new T.InstancedMesh(shapes[kind](),material,rows.length);
+    rows.forEach(([color,x,y,z,w,h,d,yaw,roll,pitch],i)=>{
+      pose.position.set(x,y,z);
+      pose.rotation.set(pitch,yaw,roll,'YZX');
+      pose.scale.set(w,h,d);
+      pose.updateMatrix();
+      mesh.setMatrixAt(i,pose.matrix);
+      mesh.setColorAt(i,tint.setHex(color));
+    });
+    root.add(mesh);
+  }
+}
+
+function buildClassic(root,theme,index,edge,random,floating){
   const primary=new T.MeshStandardMaterial({color:theme.stone,roughness:.67,metalness:.24,flatShading:true});
   const dark=new T.MeshStandardMaterial({color:theme.dark,roughness:.80,metalness:.19});
   const trim=new T.MeshStandardMaterial({color:theme.trim,roughness:.41,metalness:.55});
   const light=new T.MeshStandardMaterial({color:theme.glow,emissive:theme.glow,emissiveIntensity:1.65,roughness:.31});
   const crystal=new T.OctahedronGeometry(1);
   const bar=new T.BoxGeometry(.06,.06,1);
-  const floating=[];
+
 
   function crystalCluster(group,height,size,phase){
     for(let i=0;i<5;i++){
@@ -249,9 +366,6 @@ export function createStageScenery(index,terrain,cameraObstacles,edge){
       }
     }
     buildStageRelief(group,w,d,h,theme.kind,trim,dark);
-    const box=new T.Box3(new T.Vector3(x-w/2,0,z-d/2),new T.Vector3(x+w/2,h,z+d/2));
-    terrain.add(box,walkable);
-    cameraObstacles.push(box);
   }
 
   for(const [i,item] of layouts[index].cover.entries()) addStructure(item,false,i);
@@ -331,30 +445,4 @@ export function createStageScenery(index,terrain,cameraObstacles,edge){
     }
   }
 
-  return {
-    root,theme,
-    setCeremony(tint,shadow,flash){
-      for(const surface of surfaces){
-        surface.castTint.value.copy(tint);
-        surface.castShade.value=shadow;
-        surface.castFlash.value=flash;
-      }
-    },
-    draw(time){
-      for(const {object,base,phase} of floating){
-        object.position.y=base+Math.sin(time*.0017+phase)*.13;
-        object.rotation.y=time*.00053+phase;
-      }
-    },
-    dispose(){
-      root.removeFromParent();
-      const geometries=new Set(),materials=new Set();
-      root.traverse(object=>{
-        if(object.geometry) geometries.add(object.geometry);
-        if(object.material) materials.add(object.material);
-      });
-      for(const geometry of geometries) geometry.dispose();
-      for(const material of materials) material.dispose();
-    }
-  };
 }

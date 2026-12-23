@@ -86,6 +86,35 @@ class GameStateTests(unittest.TestCase):
 
 
 class PhysicsAndEnemyTests(unittest.TestCase):
+    def test_stage_architecture_matches_cover_and_spawn_clearance(self):
+        from stage_models import stage_models
+        from model_config import LAYOUTS
+        from encounters import stage_roster
+        from enemies import enemy_footprint
+        for index, layout in enumerate(LAYOUTS[:4]):
+            boxes = json.loads(stage_models(index, 30))['box']
+            terrain = Terrain()
+            for group in ('cover', 'steps'):
+                for x, z, w, d, h in layout[group]:
+                    terrain.add(Point(min=vector(x-w/2, 0, z-d/2),
+                                      max=vector(x+w/2, h, z+d/2)), group == 'steps')
+                    if group == 'cover':
+                        # A full-width top slab must line up with its collision box.
+                        self.assertIn([x, round(h-.09, 4), z, w, .18, d, 0],
+                                      [row[1:8] for row in boxes])
+                    else:
+                        self.assertEqual(terrain.height_at(x, z), h)
+            self.assertTrue(terrain.free_at(0, 14, 0, .44, 0))
+            for difficulty in ('easy', 'normal', 'hard'):
+                occupied = [(0, 14, .44)]
+                for kind, x, z in stage_roster(index, difficulty):
+                    radius, _ = enemy_footprint(kind)
+                    spawn = terrain.spawn_position(x, z, radius, 28, occupied=occupied)
+                    self.assertIsNotNone(spawn)
+                    sx, sy, sz = spawn
+                    self.assertTrue(terrain.free_at(sx, sz, sy, radius, 0))
+                    occupied.append((sx, sz, radius))
+
     def test_projectiles_stop_at_wall_even_on_exact_frame_boundary(self):
         from physics import step_player_projectile
         terrain = Terrain()

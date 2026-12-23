@@ -1259,16 +1259,804 @@ def shadow_pose(kind,stride,moving,windup,age,breath):
     return stride,pose
 
 
+# Black dragon. All joints except the four hips are relative to the breathing chest.
+OBSIDIAN, SCALE, RIDGE, HORN = 0x221e26, 0x41383b, 0x68504a, 0xc09a72
+
+
+def dragon_wing(rig, s):
+    wing=Bone(rig,'wing'+str(s),(s*.32,.24,.05))
+    elbow=(s*.55,.28,-.48)
+    wrist=(s*.96,-.64,.54)
+    wing.chain(SCALE,[(0,0,0,.19),(*elbow,.134),(*wrist,.123)],12)
+    wing.shape('sail',OBSIDIAN,ZERO,(elbow,(0,-.18,0),wrist))
+    for j in range(9):
+        t=j/9
+        wing.jewel(RIDGE if j%3==0 else SCALE,
+                   tuple(a+(b-a)*t for a,b in zip(elbow,wrist)),.15,.165,.142,-s*.42)
+    wing.oval(SCALE,wrist,(.14,.13,.17))
+    for j in (-1,0,1):
+        wing.rod(RIDGE,(s*(.945+j*.065),-.628,.665),
+                 (s*(.973+j*.057),-.738,.711),.041,.009)
+    wing.chain(RIDGE,[(*wrist,.092),(s*1.03,-.8,.64,.057),(s*1.04,-.97,.77,.003)])
+    # Each scallop is a curved sheet between two fingers, drawn on both sides.
+    tips=[(s*x,y,z) for x,y,z in ((.55,.28,-.48),(.73,.57,-1.42),
+          (1.05,.89,-1.52),(1.48,1.08,-1.41),(1.95,1.16,-1.15),(2.39,1.19,-.68))]
+    for i,tip in enumerate(tips):
+        x,y,z=tip
+        end=(x+s*.05,y+.14,z+.095)
+        wing.chain(SCALE,[(*wrist,.074),(*tip,.038),(*end,.003)])
+        if i:
+            wing.shape('sail',0x372832,ZERO,(wrist,tips[i-1],tip))
+        if i==len(tips)-1:
+            for j in range(12):
+                t=j/13
+                wing.jewel(RIDGE if j%3==0 else SCALE,
+                    tuple(a+(b-a)*t for a,b in zip(wrist,tip)),.086,.145,.085,-s*.69)
+
+
+def black_dragon(rig,body):
+    body.oval(OBSIDIAN,(0,-.15,-.28),(.49,.48,.83),(-.19,0,0))
+    body.oval(SCALE,(0,-.015,.18),(.465,.57,.445))
+    neck=Bone(rig,'neck',(0,.24,.23))
+    neck.hull(SCALE,ZERO,[(-.27,.423,.35),(-.06,.393,.336,.064),
+              (.14,.303,.263,.09),(.33,.221,.222,.03),(.55,.165,.175,-.082),
+              (.72,.163,.16,-.06),(.82,.14,.14,.04)],20)
+    for i,(y,z,r) in enumerate([(-.56,.17,.19),(-.45,.35,.29),(-.34,.45,.35),
+            (-.23,.53,.355),(-.12,.595,.326),(-.01,.61,.30),(.1,.615,.27)]):
+        for s in SIDES:
+            body.oval(0x503d38,(s*r*.42,y,z-.047),(r*.61,.085,.068),(.07,s*.47,s*.26))
+            body.rod(RIDGE,(0,y-.043,z+.038),(s*r*.79,y+.034,z-.065),.018,.006)
+            body.jewel(SCALE,(s*r*.89,y+.019,z-.103),.084,.122,.058,-s*.45)
+        body.jewel(RIDGE,(0,y-.034,z+.029),.055,.067,.024)
+    for i,(y,z,r) in enumerate([(-.05,.368,.294),(.047,.357,.259),(.14,.322,.234),
+            (.23,.264,.201),(.316,.196,.173),(.40,.125,.156),(.48,.078,.141),
+            (.56,.07,.125),(.637,.085,.115),(.707,.103,.111)]):
+        neck.oval(RIDGE,(0,y,z),(r,.061,.055),(-.36,0,0))
+        neck.rod(OBSIDIAN,(0,y,z-.26),(0,y+.145,z-.51),.089,0)
+        for s in SIDES:
+            neck.jewel(SCALE,(s*r,y,z-.138),.073,.107,.115,s*.28)
+    head=Bone(rig,'dragonHead',(0,.774,.02),'neck')
+    head.hull(OBSIDIAN,ZERO,[(-.19,.08,.074),(-.06,.208,.157),(.094,.214,.144),
+              (.25,.158,.087),(.459,.112,.062),(.493,.084,.047)],12,(pi/2,0,0))
+    head.rod(SCALE,(0,.157,.09),(0,.345,-.248),.069,0)
+    head.oval(SCALE,(0,.085,.107),(.159,.118,.221))
+    head.rod(RIDGE,(0,.154,.033),(0,.069,.49),.041,.012)
+    jaw=Bone(rig,'jaw',(0,-.067,.045),'dragonHead')
+    jaw.hull(SCALE,ZERO,[(-.13,.081,.054),(.025,.163,.083),(.34,.109,.059),
+                        (.45,.071,.038)],10,(pi/2,0,0))
+    jaw.oval(0x78272a,(0,.046,.238),(.095,.027,.192))
+    head.oval(HOT,(0,-.078,.095),(.113,.078,.086))
+    for s in SIDES:
+        head.oval(LIGHT,(s*.156,.052,.226),(.046,.026,.069),(-.34,s*.53,0))
+        head.rod(SCALE,(s*.086,.053,.358),(s*.24,.182,-.09),.036,.068)
+        head.chain(RIDGE,[(s*.115,.107,.095,.092),(s*.219,.235,-.113,.075),
+                   (s*.26,.35,-.24,.041),(s*.28,.525,-.33,.001)],10)
+        head.oval(INK,(s*.074,.047,.418),(.027,.022,.049))
+        for j in range(3):
+            head.rod(SCALE,(s*.135,.022-j*.059,.117),
+                     (s*(.34-j*.03),.121-j*.118,-.242),.066,.001)
+        for j in range(7):
+            z=.139+.05*j
+            x=s*(.202-z*.233)
+            head.rod(HORN,(x,-.043,z),(x,-.107-.04*(j==4),z-.013),.019,.001)
+            jaw.rod(HORN,(x*.83,.015,z-.043),(x*.86,.074,z-.048),.015,.001)
+        dragon_wing(rig,s)
+        for j in range(8):
+            for k in range(4):
+                body.jewel(SCALE if (j+k)%3 else RIDGE,
+                    (s*(.477-.022*k*k),-.19+.104*k,.128-.122*j),.038,.096,.105,s*.35)
+
+        for rear in (False,True):
+            name=('haunch' if rear else 'foreleg')+str(s)
+            leg=Bone(rig,name,(s*(.34 if rear else .32),-.21 if rear else .008,-.62 if rear else .28),'base')
+            bend=.18 if rear else -.16
+            leg.oval(SCALE,(s*.068,-.165,bend*.43),(.21 if rear else .145,.323,.18),(-bend*2,0,s*.31))
+            leg.chain(OBSIDIAN,[(0,0,0,.155),(s*.124,-.392,bend,.126),
+                      (s*.164,-.65,-bend*.48,.085),(s*.18,-.758 if rear else -.976,.206,.074)],10)
+            leg.rod(RIDGE,(s*.157,-.52,0),(s*.236,-.45,-.23),.046,.001)
+            foot=Bone(rig,'paw'+name,(s*.18,-.79 if rear else -1.008,.206),name)
+            foot.oval(SCALE,(0,0,.042),(.143,.082,.158))
+            for j in range(-1,2):
+                foot.oval(OBSIDIAN,(j*.083,-.016,.14),(.061,.06,.113))
+                foot.rod(HORN,(j*.083,.004,.19),(j*.104,-.077,.315-.025*abs(j)),.039,.001)
+
+    for i in range(11):
+        r=.233-.019*i
+        tail=Bone(rig,'tail'+str(i),(0,-.198,-.815) if not i else (0,0,-.249),
+                  'torso' if not i else 'tail'+str(i-1))
+        tail.rod(OBSIDIAN,(0,0,.028),(0,0,-.264),r,max(.008,r-.021),12)
+        tail.rod(RIDGE,(0,r*.78,0),(0,r*1.44+.055,-.175),r*.35,0)
+        if i==10:
+            tail.jewel(SCALE,(0,0,-.239),.107,.062,.284)
+    return None,(0,.33,.6),0xffc464,0xff5721
+
+
+def dragon_pose(time,moving,windup,since_release,phase):
+    cycle=time*(7 if phase==2 else 5.6)
+    stride=.295*sin(cycle)*moving
+    strike=max(0,1-since_release/.46)
+    spread=.46*windup+.56*strike+.12*(phase==2)
+    pose=[('torso',.025*sin(time*2.4)-.092*windup+.115*strike,0,-stride*.11),
+          ('neck',-.23*windup+.39*strike,.069*sin(time*1.7),0),
+          ('dragonHead',.365+.065*sin(time*2.2)-.045*windup-.215*strike,-stride*.35,0),
+          ('jaw',.058+.48*windup+.83*strike,0,0)]
+    for s in SIDES:
+        pose.append(('wing'+str(s),-.053*sin(time*2.4),-s*(.12+spread),s*(spread+.034*sin(time*2.4))))
+        for leg,direction in [('foreleg',s),('haunch',-s)]:
+            angle=direction*stride
+            name=leg+str(s)
+            pose.extend([(name,angle,0,0),('paw'+name,-angle,0,0)])
+    for i in range(11):
+        pose.append(('tail'+str(i),-.175 if i==0 else .035,
+                     .126*sin(2.25*time-i*.43)+.08+.058*windup,0))
+    return moving*cos(cycle),pose
+
+
+GOBLINS={'goblinBlade':'cleaver','goblinBrute':'hammer','goblinShooter':'sling','goblinOracle':'totem'}
+MOSS, OLIVE, HIDE, EDGE, BRASS = 0x65ae46, 0x88bf55, 0x503121, 0x926037, 0xc79640
+
+
+def goblin_legs():
+    thigh,shin,boot=[Bone([],name) for name in ('thigh','shin','boot')]
+    thigh.hull(MOSS,ZERO,[(-.403,.091,.094,.03),(-.32,.129,.137,.032),
+               (-.17,.157,.161),(-.05,.147,.137),(.035,.11,.121)],18)
+    thigh.oval(MOSS,(0,-.211,.078),(.113,.178,.11),(-.19,0,0))
+    shin.oval(MOSS,(0,.015,.018),(.109,.108,.119))
+    shin.hull(HIDE,ZERO,[(-.305,.085,.093),(-.16,.105,.115),(-.056,.117,.129)],14)
+    for i in range(4):
+        y=-.28+.061*i
+        r=.097+i*.008
+        shin.hull(EDGE,ZERO,[(y,r,r+.006),(y+.022,r+.002,r+.011)],14)
+        shin.rod(0x704229,(-.066,y,r-.01),(.066,y+.058,r),.012)
+    for z in (.095,.166):
+        boot.rod(EDGE,(-.079,-.021,z),(.079,-.021,z),.024)
+    return {'hip':thigh.parts,'knee':shin.parts,'ankle':boot.parts}
+
+
+def goblin(rig,body,kind):
+    weapon=GOBLINS[kind]
+    body.hull(MOSS,ZERO,[(-.24,.193,.141),(-.1,.232,.152),(.08,.201,.151),
+               (.25,.275,.174),(.41,.35,.212),(.522,.305,.17),(.585,.174,.121)],20)
+    for s in SIDES:
+        body.oval(OLIVE,(s*.155,.368,.138),(.176,.127,.093),(0,s*.19,s*.11))
+        body.oval(MOSS,(s*.18,.5,-.043),(.222,.117,.15),(0,0,-s*.38))
+        for j in range(3):
+            body.oval(0x76b548,(s*.078,.206-j*.074,.149),(.082,.054,.049))
+        body.oval(0x587635,(s*.14,.284,-.116),(.158,.238,.088),(0,0,-s*.43))
+    body.hull(0x203c27,ZERO,[(-.32,.261,.176),(-.145,.239,.169),(-.042,.205,.148)],16)
+    body.plate(0x30492c,(0,-.128,.191),[(-.128,.025),(.128,.025),(.094,-.285),
+               (0,-.34),(-.096,-.3)],.022)
+    body.hull(HIDE,ZERO,[(-.111,.249,.194),(-.052,.243,.19),(.007,.232,.187)],20)
+    for y in (-.106,-.006):
+        body.hull(EDGE,ZERO,[(y,.249,.194),(y+.012,.249,.194)],20)
+    body.rod(BRASS,(0,-.047,.183),(0,-.047,.224),.086,.079,10)
+    body.ring(0x785027,(0,-.047,.227),.056,.009)
+    body.jewel(BRASS,(0,-.047,.238),.026,.039,.008)
+
+    head=Bone(rig,'goblinHead',(0,.576,.143))
+    head.oval(MOSS,(0,.115,0),(.183,.211,.174))
+    head.oval(0x638637,(0,-.018,.071),(.156,.134,.15))
+    head.oval(0x361e18,(0,-.046,.195),(.114,.049,.036))
+    head.oval(OLIVE,(0,-.095,.158),(.113,.053,.066))
+    head.oval(OLIVE,(0,.087,.166),(.046,.099,.051),(-.38,0,0))
+    head.oval(OLIVE,(0,.022,.216),(.067,.04,.054))
+    for s in SIDES:
+        head.plate(MOSS,(s*.14,.084,0),[(-.02,.095),(.081,.114),(.239,.179),
+                   (.167,.043),(.065,-.046),(-.012,-.027)],.046,(0,s*.36,0),.014,s)
+        head.plate(0x967040,(s*.16,.089,.035),[(0,.068),(.161,.135),(.077,.015),
+                   (.014,-.012)],.014,(0,s*.36,0),.005,s)
+        head.oval(0x29331a,(s*.077,.103,.14),(.067,.047,.029),(0,s*.35,s*.29))
+        head.oval(LIGHT,(s*.079,.1,.16),(.037,.021,.014),(0,s*.4,s*.22))
+        head.oval(INK,(s*.075,.101,.174),(.008,.017,.005))
+        head.oval(MOSS,(s*.079,.146,.146),(.093,.038,.045),(0,s*.27,s*.41))
+        head.oval(OLIVE,(s*.116,.035,.12),(.059,.049,.063),(0,0,s*.42))
+        head.oval(0x36331a,(s*.036,.014,.257),(.014,.008,.009))
+        head.rod(BONE,(s*.084,-.079,.217),(s*.098,.008,.245),.019,.001)
+        for j in range(3):
+            head.rod(BONE,(s*(.013+.024*j),-.019,.228),(s*(.012+.024*j),-.046,.231),.011,0)
+        arm=Bone(rig,'gobArm'+str(s),(s*.335,.426,0))
+        arm.oval(MOSS,(s*.029,-.016,0),(.158,.165,.162))
+        arm.oval(OLIVE,(s*.044,-.16,.028),(.127,.19,.129),(-.18,0,0))
+        wrist=Bone(rig,'gobWrist'+str(s),(s*.048,-.292,.022),'gobArm'+str(s))
+        wrist.hull(HIDE,ZERO,[(-.259,.082,.086),(-.127,.111,.117),(.032,.118,.124)],14)
+        for j in range(3):
+            y=-.224+.099*j
+            r=.097+.014*j
+            wrist.hull(EDGE,ZERO,[(y,r,r),(y+.035,r+.003,r+.008)],14)
+            wrist.jewel(BRASS,(0,y+.018,r+.006),.013,.013,.008)
+        wrist.oval(MOSS,(0,-.313,0),(.099,.12,.087))
+        for j in range(4):
+            wrist.oval(OLIVE,(-s*.025,-.26-j*.034,.054),(.064,.022,.045))
+        wrist.oval(MOSS,(-s*.079,-.29,.037),(.042,.061,.038))
+    tool=Bone(rig,weapon,(0,-.315,.023),'gobWrist-1')
+    tool.rod(HIDE,(0,0,-.216),(0,0,.442),.033)
+    for z in (-.208,.134,.281):
+        tool.rod(BRASS,(0,0,z),(0,0,z+.029),.043)
+    if weapon=='sling':
+        head.hull(HIDE,ZERO,[(.181,.184,.182),(.223,.171,.164)],20)
+        head.jewel(BRASS,(0,.201,.18),.038,.033,.013)
+    if weapon=='hammer':
+        for s in SIDES:
+            shoulder=Bone(rig,'pauldron'+str(s),parent='gobArm'+str(s))
+            shoulder.hull(HIDE,ZERO,[(-.014,.184,.181),(.073,.167,.152),(.137,.108,.109)],14)
+            shoulder.hull(BRASS,ZERO,[(-.024,.186,.186),(.002,.186,.186)],14)
+            for j in (-1,0,1):
+                shoulder.rod(BONE,(s*.08,.099,j*.079),(s*.168,.218,j*.13),.039,.001)
+    if weapon=='cleaver':
+        tool.plate(0x535d65,(-.025,0,.33),[(-.145,.261),(.048,.204),(.088,.046),
+                   (.052,-.193),(-.096,-.281),(-.168,-.07)],.074,(0,-.54,0),.012)
+        tool.plate(0xbcc8c8,(-.025,0,.33),[(-.15,.261),(-.18,-.07),(-.101,-.28),
+                   (-.074,-.237),(-.128,-.06),(-.115,.228)],.084,(0,-.54,0))
+        tool.jewel(BRASS,(0,0,.388),.042,.054,.019)
+    elif weapon=='hammer':
+        tool.hull(0x424243,(0,0,.39),[(-.209,.146,.139),(-.162,.19,.163),
+                  (.162,.19,.163),(.209,.146,.139)],8)
+        for y in (-.173,.123):
+            tool.hull(BRASS,(0,0,.39),[(y,.194,.17),(y+.044,.194,.17)],8)
+        tool.jewel(0x787779,(0,0,.56),.088,.113,.036)
+    elif weapon=='sling':
+        for s in SIDES:
+            tool.chain(EDGE,[(0,0,.24,.044),(s*.17,0,.34,.027),(s*.325,0,.21,.014)])
+            tool.rod(BONE,(s*.325,0,.21),(0,.037,-.145),.005)
+        tool.rod(0xab9676,(0,.05,-.15),(0,.05,.501),.014)
+        tool.jewel(HOT,(0,.05,.511),.035,.035,.086)
+    else:
+        tool.ring(BRASS,(0,0,.533),.133,.019,(pi/2,0,0))
+        tool.jewel(HOT,(0,0,.533),.078,.079,.139)
+        for s in SIDES:
+            head.chain(BONE,[(s*.142,.217,-.06,.052),(s*.218,.273,-.091,.035),
+                       (s*.243,.385,-.116,.001)])
+    return (.157,.122,.803,HIDE,EDGE),(0,-.046,.249),0xffbe3b,0x94eaff
+
+
+def goblin_pose(kind,time,moving,windup,age):
+    stride=sin(time*(6 if kind=='goblinBrute' else 9))*.42*moving
+    strike=max(0,1-age/.36)
+    ranged=kind in ('goblinOracle','goblinShooter')
+    pose=[('torso',.093+.026*sin(time*3)-.138*windup+.19*strike,
+           stride*.34+.36*(windup-strike)*(not ranged),-.087*stride),
+          ('goblinHead',-.068-.12*windup,-.26*stride,0)]
+    for s in SIDES:
+        reach=(1.07 if ranged else 1.94)*windup if s<0 else .35*windup
+        pose.extend([('gobArm'+str(s),-.18-s*stride*.63-reach-(1.16 if s<0 else .24)*strike,0,s*.31),
+                     ('gobWrist'+str(s),-.43-.18*windup,-s*.09,-s*.28)])
+    # The staff stays upright at rest. The crossbow levels as the arm rises.
+    rest={'goblinOracle':-.66,'goblinShooter':.27}.get(kind,.47)
+    aim={'goblinOracle':.64,'goblinShooter':1.76}.get(kind,1.49)
+    pose.append((GOBLINS[kind],rest+(aim-rest)*max(windup,strike),0,0))
+    return stride,pose
+
+
+# The seventh guardian carries a pair of outward-facing crescent sabres.
+BRONZE, GILT, MAIL, FUR = 0x865029, 0xe5b768, 0x272633, 0x928584
+
+
+def lion_mask(part,x,y,z,r):
+    part.oval(BRONZE,(x,y,z),(r,r*1.08,r*.53))
+    for i in range(16):
+        a=pi*i/8
+        part.jewel(GILT if i%2 else 0xbb8147,(x+r*.82*sin(a),y+r*.84*cos(a),z+r*.31),
+                   r*.205,r*(.46+.12*cos(3*a)),r*.19,-a)
+    for s in SIDES:
+        part.oval(GILT,(x+s*r*.33,y+r*.21,z+r*.51),(r*.42,r*.144,r*.14),(0,0,s*.41))
+        part.oval(INK,(x+s*r*.29,y+.04*r,z+r*.524),(r*.16,r*.097,r*.08))
+        part.oval(0xb77c42,(x+s*r*.175,y-r*.24,z+r*.6),(r*.246,r*.204,r*.166))
+        part.rod(BONE,(x+s*r*.25,y-r*.34,z+r*.65),(x+s*r*.25,y-r*.59,z+r*.66),r*.062,.001)
+    part.jewel(MAIL,(x,y-r*.126,z+r*.765),r*.2,r*.135,r*.068)
+
+
+def lion_legs():
+    hip,knee,boot=[Bone([],n) for n in ('thigh','knee','boot')]
+    hip.oval(MAIL,(0,-.19,0),(.186,.267,.184))
+    knee.hull(MAIL,ZERO,[(-.326,.111,.117),(-.178,.127,.137),(.04,.161,.149)],16)
+    for j in range(11):
+        a=2*pi*j/11
+        knee.jewel(FUR,(.14*sin(a),-.101,.15*cos(a)),.061,.092,.045,.14*sin(a))
+    lion_mask(knee,0,.026,.153,.116)
+    for y in (-.298,-.201):
+        knee.hull(BRONZE,ZERO,[(y,.137,.145),(y+.032,.139,.148)])
+    for j in range(3):
+        boot.oval(BRONZE,(0,-.033,.12+j*.063),(.129,.056,.059))
+    return dict(hip=hip.parts,knee=knee.parts,ankle=boot.parts)
+
+
+def crescent(rig,s):
+    sword=Bone(rig,'crescent'+str(s),(s*.343,-.534,.292),'lionArm'+str(s))
+    sword.rod(MAIL,(0,-.209,0),(0,.177,0),.033)
+    for y in (-.186,-.151,.113,.145):
+        sword.rod(GILT,(0,y,0),(0,y+.023,0),.048)
+    sword.rod(BRONZE,(-.154,.14,0),(.154,.14,0),.034)
+    for side in SIDES:
+        sword.rod(GILT,(side*.125,.14,0),(side*.186,.21,0),.037,0)
+    lion_mask(sword,0,.143,.016,.055)
+    # A continuous bright cutting edge follows the dark, recurved blade.
+    outer=[(.089+.112*sin(t*pi*.94)-.223*t**5,.18+1.19*t) for t in (i/24 for i in range(25))]
+    inner=[(-.062-.056*t+.061*sin(pi*t)-.031*sin(2*pi*t),.18+1.19*t) for t in (i/24 for i in range(24))]
+    sword.plate(0x1c1d28,ZERO,outer+inner[::-1],.068,bevel=.009,side=s)
+    edge=[(x-.021*(1-i/25),y) for i,(x,y) in enumerate(outer)]
+    sword.plate(0xada399,ZERO,outer+edge[::-1],.083,bevel=.002,side=s)
+    for face in SIDES:
+        z=.046*face
+        for r in (.036,.066,.092):
+            sword.ring(GILT,(s*.049,.677,z),r,.004)
+        for j in range(7):
+            for sign in SIDES:
+                sword.chain(GILT,[(s*(.01+.013*j),.677,z,.0035),
+                    (s*(.144-.019*j),.677+sign*.119,z,.004),
+                    (s*(.016+.016*j),.677+sign*(.331-.021*j),z,.001)],5)
+
+
+def lion_guard(rig,body):
+    body.hull(MAIL,ZERO,[(-.217,.317,.194),(-.04,.304,.207),(.255,.419,.245),
+                          (.47,.469,.263),(.586,.305,.194)],20)
+    body.hull(BRONZE,ZERO,[(-.127,.341,.242),(.033,.326,.235),(.22,.401,.256)],20)
+    for y,r in [(-.125,.35),(-.068,.347),(.017,.343),(.148,.397)]:
+        body.hull(GILT,ZERO,[(y,r,.254),(y+.017,r,.254)],24)
+    lion_mask(body,0,.307,.217,.191)
+    body.jewel(GILT,(0,-.044,.255),.085,.074,.023)
+    cape=Bone(rig,'lionCape',(0,.481,-.204))
+    cape.cape(0x401f28,.753,1.375,-.458)
+    for j in range(-3,4):
+        x=j*.119
+        top=(x*1.85,1.339-.045*abs(j),-.553)
+        body.rod(MAIL,(x,.27,-.195),top,.016)
+        body.jewel(BRONZE,top,.031,.073,.033,-x)
+        if j%2:
+            flag=Bone(rig,'pennant'+str(j),top)
+            flag.cape(0xb2a390,.106,.297,-.175)
+    head=Bone(rig,'lionHelm',(0,.611,.182))
+    head.oval(MAIL,ZERO,(.164,.197,.167))
+    head.hull(BRONZE,ZERO,[(.014,.18,.183),(.119,.153,.157),(.208,.038,.045)],20)
+    head.ring(GILT,(0,.038,0),.179,.012,(pi/2,0,0))
+    mask_eyes(head,.06,-.009,.157,.043)
+    head.jewel(GILT,(0,.034,.183),.036,.113,.026)
+    head.jewel(0xb78249,(0,-.124,.131),.099,.105,.057)
+    mane=Bone(rig,'crimsonMane',(0,.708,-.052))
+    for j in range(96):
+        a=j*2.39996
+        x=.37*sin(a)
+        h=.367+.179*cos(j*1.67)
+        locks=[]
+        for k in range(7):
+            t=k/6
+            locks.append((x*(.36+1.23*t)+.037*sin(j+12*t)+.158*t*t,
+                          .018+h*t+.076*sin(t*pi)+.018*cos(j+12*t),
+                          .045+.114*cos(a)-.273*t*t+.045*sin(j+6*t),
+                          .049*(1-t**2)+.001))
+        mane.shape('lock',(0x851623,0xa82630,0x661425,0xc83e3d)[j%4],ZERO,(locks,))
+    for s in SIDES:
+        head.chain(0xc2afa1,[(s*.115,-.104,.098,.066),(s*.219,-.086,.153,.046),
+                  (s*.31,-.028,.173,.027),(s*.371,.081,.127,.002)],12)
+        for i in range(5):
+            head.rod(GILT,(s*(.025+i*.022),.004,.167),(s*(.026+i*.02),-.147,.139),.009)
+        body.oval(BRONZE,(s*.276,.337,.139),(.157,.186,.103))
+        for i in range(6):
+            body.jewel(GILT,(s*(.171+i*.038),.297+i*.017,.25-.015*i),.035,.14,.041,-s*.56)
+        body.oval(BRONZE,(s*.288,-.153,.068),(.21,.082,.207),(0,0,-s*.322))
+        for j in range(4):
+            a=(j+.5)*.361
+            body.jewel(BRONZE,(s*.35*sin(a),-.211,.246*cos(a)),.074,.143,.068,-s*a*.44)
+        arm=Bone(rig,'lionArm'+str(s),(s*.43,.446,0))
+        arm.oval(MAIL,(s*.097,-.116,.012),(.185,.273,.17),(0,0,s*.461))
+        arm.oval(FUR,(s*.065,.034,0),(.227,.197,.217))
+        for j in range(13):
+            a=2*pi*j/13
+            arm.jewel(FUR,(s*.063+.202*cos(a),-.049,.194*sin(a)),.048,.131,.049,.21*cos(a))
+        lion_mask(arm,s*.075,.06,.179,.165)
+        arm.chain(MAIL,[(s*.161,-.226,.019,.128),(s*.248,-.373,.116,.139),(s*.343,-.534,.292,.089)])
+        for t in (.08,.16,.72,.83):
+            arm.rod(GILT,(s*(.167+t*.165),-.24-.276*t,.033+.254*t),
+                    (s*(.179+t*.165),-.261-.276*t,.05+.254*t),.143-.026*t)
+        arm.rod(BRONZE,(s*.19,-.269,.064),(s*.302,-.446,.227),.144,.117)
+        gauntlet(arm,(s*.343,-.534,.292),s,MAIL,BRONZE)
+        crescent(rig,s)
+    return (.21,.145,.925,MAIL,BRONZE),(0,.303,.328),0xffc455,0xff6b42
+
+
+def lion_pose(time,moving,windup,age,phase):
+    stride=.31*moving*sin(time*(6.7 if phase==2 else 5.4))
+    breath=sin(time*2.6)
+    lift=windup if age>.49 else max(0,1-age/.105)
+    sweep=max(0,1-abs(age-.105)/(.105 if age<.105 else .385))
+    pose=[('torso',.067+.023*breath-.14*lift+.194*sweep,.32*stride+.27*(lift-sweep),0),
+          ('lionHelm',-.06+.1*lift,-.32*stride,0),
+          ('lionCape',.087+.07*breath+.32*sweep+.18*abs(stride),.25*stride,0),
+          ('crimsonMane',-.09+.083*breath-.32*sweep,.143*sin(time*3.1),stride*.33)]
+    for j in (-3,-1,1,3):
+        pose.append(('pennant'+str(j),.27+.16*sin(time*4+j),0,-j*.269))
+    for s in SIDES:
+        power=1 if phase==2 or s<0 else .55
+        pose.extend([('lionArm'+str(s),-.54*stride*s-.78*lift*power-.41*sweep,
+                      -s*.47*sweep,s*(.077+.32*lift-.17*sweep)),
+                     ('crescent'+str(s),.19+.21*lift+1.8*power*sweep,
+                      s*.14,-s*(.47+.41*lift-.22*sweep))])
+    return stride,pose
+
+
+CINDER={'cinderPike':'slash','cinderGuard':'slam','cinderBolt':'orb','cinderRite':'storm'}
+IRON, STEEL, RUSSET = 0x252631, 0x635f61, 0x8d2921
+
+
+def cinder_shield(rig,heavy):
+    shield=Bone(rig,'kiteShield',(.044,-.438,.326),'shieldArm')
+    w=.342 if heavy else .279
+    outline=[(-w,.566),(0,.522),(w,.566),(.92*w,-.048),(.69*w,-.382),
+             (0,-.719),(-.69*w,-.382),(-.92*w,-.048)]
+    shield.plate(STEEL,ZERO,outline,.068,bevel=.012)
+    shield.plate(0x1a1921,(0,0,.04),[(x*.935,y*.956) for x,y in outline],.026)
+    for a,b in zip(outline,outline[1:]+outline[:1]):
+        for i in range(6):
+            t=i/6
+            shield.oval(0x988678,((a[0]*(1-t)+b[0]*t)*.874,(a[1]*(1-t)+b[1]*t)*.898,.056),(.011,.011,.009))
+    shield.rod(STEEL,(0,-.58,.059),(0,.448,.059),.014)
+    shield.ring(BRONZE,(0,.112,.062),.129,.012)
+    for i in range(8):
+        a=i*pi/4
+        shield.jewel(STEEL,(.095*sin(a),.112+.095*cos(a),.069),.032,.096,.023,-a)
+    for s in SIDES:
+        for j in range(4):
+            x=s*w*(.62-.075*j)
+            y=.387-.222*j
+            shield.rod(STEEL,(x,y,.054),(x,y,.078),.037,.034)
+            shield.rod(0xb5a18d,(x,y,.078),(x,y,.139),.033,.001)
+    shield.rod(STEEL,(0,.112,.061),(0,.112,.177),.069,.006)
+
+
+def cinder_knight(rig,body,kind):
+    role=CINDER[kind]
+    heavy=role=='slam'
+    body.hull(IRON,ZERO,[(-.236,.208,.154),(-.053,.173,.134),(.14,.182,.157),
+                          (.313,.267,.211),(.439,.275,.158),(.51,.129,.119)],18)
+    body.hull(0x422922,ZERO,[(-.074,.212,.171),(.012,.205,.17)])
+    body.ring(BRONZE,(0,-.034,.176),.046,.012)
+    for s in SIDES:
+        body.oval(STEEL,(s*.245,.409,0),(.146,.114,.164),(0,0,-s*.28))
+        body.oval(IRON,(s*.252,.382,0),(.149,.102,.168))
+        body.rod(BRONZE,(s*.125,.46,.119),(s*.196,.099,.084),.014)
+        body.plate(RUSSET,(s*.099,.289,.191),[(-.079,.105),(.085,.14),(.073,-.081),
+                   (0,-.145),(-.068,-.075)],.013,(.08,s*.34,0),.004,s)
+        for i in range(4):
+            body.jewel(0xb69864,(s*(.024+.029*i),.301+.02*i,.232-.011*i),.019,.061,.011,-s*.82)
+    for i in range(14):
+        a=2*pi*i/14
+        body.plate(RUSSET if i%3 else IRON,(.218*sin(a),-.239,.178*cos(a)),
+                   [(-.041,.169),(.041,.169),(.062,-.154),(0,-.205),(-.062,-.154)],
+                   .017,(-.293,a,0),.003)
+    head=Bone(rig,'visor',(0,.515,.027))
+    head.hull(IRON,ZERO,[(-.055,.137,.122),(.107,.143,.157),(.213,.143,.141),
+                        (.293,.093,.096),(.323,.023,.023)],18)
+    head.hull(STEEL,ZERO,[(.141,.16,.176),(.21,.147,.148),(.309,.048,.046),(.33,.011,.01)],16)
+    head.rod(BRONZE,(0,.33,0),(0,.366,0),.041)
+    for j in range(-4,5):
+        a=j*.261
+        head.rod(STEEL,(.133*sin(a),-.026,.132*cos(a)),(.146*sin(a),.107,.165*cos(a)),.009)
+    mask_eyes(head,.054,.124,.158,.034,.09)
+    crest=Bone(rig,'plume',(0,.351,0),'visor')
+    for j in range(15):
+        a=2*pi*j/15
+        crest.shape('lock',0xa42423 if j%2 else 0x65111c,ZERO,([(0,0,0,.02),
+            (.047*sin(a),.089,.044*cos(a),.029),(.064*sin(a),.124+.053*cos(a),-.09,.031),
+            (.076*sin(a),.066+.062*cos(a),-.201,.018),(.071*sin(a),-.035+.064*cos(a),-.26,.001)],))
+    for s,name in [(-1,'lanceArm'),(1,'shieldArm')]:
+        arm=Bone(rig,name,(s*.277,.368,0))
+        end=(s*.044,-.438,.228 if s>0 else .105)
+        arm.chain(IRON,[(0,0,0,.096),(s*.067,-.236,-.032,.074),(*end,.064)])
+        for j in range(4):
+            t=j/4
+            arm.rod(STEEL,(s*.06,-.231-.193*t,-.032+(end[2]+.032)*t),
+                    (s*.06,-.274-.193*t,-.032+(end[2]+.032)*(t+.23)),.091-.018*t,.078-.018*t)
+        gauntlet(arm,end,s,IRON,STEEL)
+    cinder_shield(rig,heavy)
+    lance=Bone(rig,'emberLance',(-.044,-.438,.105),'lanceArm')
+    lance.rod(0x542c1c,(0,0,-.723),(0,0,.831),.026)
+    for z in (-.731,-.144,.128,.682,.772):
+        lance.rod(BRONZE,(0,0,z),(0,0,z+.062),.039)
+    lance.hull(0xc18346,ZERO,[(.816,.033,.032),(.917,.076,.041),
+               (1.12,.052,.024),(1.375,.001,.001)],8,(pi/2,0,0))
+    lance.jewel(HOT,(0,0,1.085),.031,.049,.296)
+    if role=='orb':
+        for s in SIDES:
+            lance.chain(STEEL,[(0,0,.684,.044),(s*.191,0,.782,.035),(s*.372,0,.61,.01)])
+            lance.rod(BONE,(s*.372,0,.61),(0,0,.256),.004)
+    if role=='storm':
+        lance.ring(BRASS,(0,0,.951),.153,.019,(pi/2,0,0))
+        Bone(rig,'riteCape',(0,.401,-.145)).cape(0x551622,.384,1.192,-.4)
+    if heavy:
+        for s in SIDES:
+            lance.jewel(BRONZE,(s*.087,0,.925),.116,.063,.186)
+            body.rod(STEEL,(s*.304,.463,0),(s*.412,.647,0),.051,0)
+    return (.124,.112,.85,IRON,STEEL),(0,.289,.243),0xff8032,0xffcd63
+
+
+def cinder_pose(kind,time,moving,windup,age):
+    role=CINDER[kind]
+    stride=moving*.392*sin(time*(5.6 if role=='slam' else 7.4))
+    hit=max(0,1-age/.37)
+    ready=max(windup,hit)
+    lean=.047+.019*sin(time*2.8)+.126*hit
+    turn=.18*stride+.24*(hit-windup)
+    arm=-.18+.46*stride-.51*windup-.97*hit
+    pitch=.395
+    yaw=-.64
+    if role=='slash':
+        yaw+=-.51*windup+1.08*hit
+        pitch-=.43*ready
+    elif role=='slam':
+        pitch+=-1.22*windup+.39*hit
+    elif role=='orb':
+        yaw+=.64*ready
+        pitch-=.395*ready
+    else:
+        pitch=-1.06-.37*ready
+    return stride,[('torso',lean,turn,0),('visor',-lean*.66,-turn,.016*sin(time*3)),
+                   ('plume',.18*stride+.24*hit,0,.068*sin(time*4)),
+                   ('shieldArm',-.096-.17*stride-.26*windup,0,.067),
+                   ('kiteShield',.088+.16*stride+.193*windup,.39-.35*windup,.042),
+                   ('lanceArm',arm,0,-.198-.23*windup),
+                   ('emberLance',pitch-arm-lean,yaw-turn,0)]
+
+
+TIGER_GOLD, TIGER_BLUE, TAN = 0xffd574, 0x2442a3, 0xcb805a
+
+
+def tiger_legs():
+    thigh,boot,shoe=[Bone([],name) for name in ('thigh','boot','shoe')]
+    thigh.hull(TIGER_BLUE,ZERO,[(-.465,.109,.117),(-.365,.139,.146),
+               (-.18,.166,.158),(-.06,.159,.166),(.027,.133,.142)],20)
+    for s in SIDES:
+        for i in range(3):
+            thigh.jewel(TIGER_GOLD,(s*.104,-.302+.041*i,.091),.022,.066,.019,-s*.54)
+    boot.hull(INK,ZERO,[(-.349,.097,.1),(-.205,.117,.132),(-.054,.14,.148),(.045,.134,.145)],18)
+    boot.oval(TIGER_BLUE,(0,.009,.099),(.132,.126,.068))
+    for y in (-.301,-.249,-.107):
+        r=.115 if y<-.2 else .143
+        boot.hull(TIGER_GOLD,ZERO,[(y,r,r+.008),(y+.02,r,r+.009)],16)
+    for j in range(4):
+        shoe.rod(BONE,(-.07,-.013,.087+.04*j),(.07,-.013,.087+.04*j),.009)
+    return dict(hip=thigh.parts,knee=boot.parts,ankle=shoe.parts)
+
+
+def tiger_champion(rig,body):
+    body.hull(TAN,ZERO,[(-.183,.227,.151),(.015,.242,.179),(.163,.258,.2),
+              (.347,.331,.206),(.464,.366,.187),(.553,.197,.148)],24)
+    body.oval(TAN,(0,.128,.059),(.245,.23,.154))
+    body.rod(TAN,(0,.481,0),(0,.678,0),.145)
+    body.hull(INK,ZERO,[(-.312,.127,.128),(-.189,.304,.195),(-.055,.269,.193)],20)
+    body.hull(0x211a1b,ZERO,[(-.135,.302,.211),(.036,.269,.202)],24)
+    body.plate(0xcac3b4,(0,-.043,.213),[(-.183,.079),(-.09,.135),(.09,.135),(.183,.079),
+               (.171,-.084),(.082,-.132),(-.082,-.132),(-.171,-.084)],.029,bevel=.009)
+    for radius in (.077,.103):
+        body.ring(GILT,(0,-.043,.238),radius,.009)
+    for i in range(12):
+        a=i*pi/6
+        body.jewel(BRONZE,(.143*sin(a),-.043+.107*cos(a),.241),.011,.015,.007,a)
+    body.jewel(TIGER_GOLD,(0,-.043,.246),.059,.068,.014)
+    body.jewel(HOT,(0,-.043,.264),.021,.027,.009)
+    cape=Bone(rig,'championCape',(0,.561,-.064))
+    cape.shape('mantle',TIGER_GOLD,ZERO,(0,))
+    cape.shape('mantle',0x9e1717,ZERO,(1,))
+    cape.shape('mantle',INK,ZERO,(2,))
+    body.hull(TIGER_GOLD,ZERO,[(.487,.405,.232),(.548,.297,.205),(.595,.167,.155)],32)
+    head=Bone(rig,'tigerMask',(0,.704,.049))
+    head.oval(TAN,(0,-.055,.026),(.158,.182,.157))
+    head.oval(INK,(0,.053,0),(.192,.216,.187))
+    head.hull(TIGER_GOLD,ZERO,[(-.088,.174,.161,.025),(.025,.195,.192,.01),
+              (.152,.176,.171),(.235,.113,.109),(.264,.044,.047)],28)
+    head.jewel(INK,(0,.148,.18),.054,.066,.02)
+    head.jewel(HOT,(0,.148,.199),.032,.039,.014)
+    head.oval(INK,(0,-.045,.211),(.05,.031,.032))
+    head.oval(0x59241c,(0,-.119,.176),(.065,.013,.009))
+    for s in SIDES:
+        body.oval(TAN,(s*.157,.35,.139),(.181,.126,.107),(0,s*.17,s*.108))
+        body.rod(TIGER_GOLD,(s*.21,-.121,.142),(s*.045,-.29,.145),.016)
+        body.oval(TIGER_GOLD,(s*.231,-.049,.151),(.048,.072,.021),(0,s*.83,0))
+        body.ring(GILT,(s*.052,.518,.236),.042,.012)
+        body.rod(BRONZE,(s*.053,.517,.227),(s*.36,.465,.134),.019)
+        head.rod(TIGER_GOLD,(s*.122,.168,0),(s*.234,.264,-.048),.072,.004)
+        head.jewel(INK,(s*.161,.208,.045),.029,.048,.014,-s*.85)
+        for j in range(10):
+            a=j*.261
+            head.oval(0xfff8e4,(s*(.169+.022*sin(a)),.147-j*.034,-.013+j*.009),
+                      (.047,.065,.075),(0,0,s*.19))
+        head.oval(INK,(s*.088,.027,.166),(.099,.062,.031),(0,s*.4,s*.32))
+        head.oval(TAN,(s*.084,.027,.185),(.065,.035,.021),(0,s*.34,s*.31))
+        head.oval(INK,(s*.078,.028,.201),(.043,.015,.009),(0,s*.27,s*.24))
+        head.oval(LIGHT,(s*.074,.029,.209),(.018,.008,.005))
+        head.oval(TIGER_GOLD,(s*.051,-.065,.173),(.068,.044,.038))
+        for j in range(3):
+            head.chain(INK,[(s*(.025+.029*j),-.052,.214-.013*j,.008),
+                      (s*(.041+.029*j),-.091,.199-.012*j,.009),
+                      (s*(.068+.032*j),-.098,.169-.018*j,.003)])
+            head.chain(INK,[(s*.153,.097+.035*j,.098-.021*j,.017),
+                       (s*.094,.116+.038*j,.157-.032*j,.012),
+                       (s*.049,.095+.052*j,.181-.033*j,.002)])
+        arm=Bone(rig,'tigerArm'+str(s),(s*.324,.416,0))
+        # Overlapping striped shoulder panels follow the punching arm.
+        for j,(y,r) in enumerate([(.146,.073),(.117,.133),(.058,.177),(.029,.185),(-.06,.196),(-.096,.201)]):
+            if j:
+                arm.hull(INK if j in (3,5) else TIGER_GOLD,ZERO,
+                         [(y,r,r+.013),(last_y,last_r,last_r+.013)],24,(0,0,-s*.34))
+            last_y,last_r=y,r
+        arm.oval(TAN,(0,-.025,0),(.136,.149,.149))
+        arm.oval(TAN,(0,-.187,0),(.118,.209,.125))
+        fore=Bone(rig,'tigerFist'+str(s),(0,-.333,0),'tigerArm'+str(s))
+        fore.oval(TAN,(0,0,0),(.085,.088,.085))
+        fore.hull(TAN,ZERO,[(-.309,.066,.071),(-.212,.081,.087),
+                  (-.104,.106,.105),(.033,.081,.084)],18)
+        fore.hull(BONE,ZERO,[(-.301,.077,.079),(-.229,.088,.092)],18)
+        fore.oval(TAN,(0,-.367,0),(.096,.115,.099))
+        for j in range(4):
+            fore.oval(0xb16848,(-s*.032,-.307-j*.036,.048),(.066,.024,.051))
+        fore.oval(TAN,(-s*.072,-.338,.042),(.041,.066,.039),(0,0,-s*.34))
+    return (.164,.137,.918,INK,TIGER_BLUE),(0,-.043,.27),0xffdc87,0xe52518
+
+
+def tiger_pose(time,moving,windup,age,phase):
+    stride=.414*moving*sin(time*(8 if phase==2 else 6.5))
+    lead=1 if phase==2 else -1
+    extend=max(0,1-abs(age-.084)/(.084 if age<.084 else .324))
+    load=windup if age>.41 else max(0,1-age/.084)
+    turn=lead*(.42*load-.62*extend)+stride*.41
+    pose=[('torso',.047+.018*sin(time*3)+.157*extend-.087*load,turn,0),
+          ('tigerMask',-.04-.086*extend,-turn*.72,-.044*load),
+          ('championCape',.052+.086*sin(time*4)+.24*abs(stride)+.39*extend,-turn*.51,.064*stride)]
+    for s in SIDES:
+        punch=extend if s==lead else 0
+        guard=.48 if s!=lead else .16
+        pose.extend([('tigerArm'+str(s),-guard-.38*s*stride+.38*load*(s==lead)-1.47*punch,
+                      -s*.21*punch,s*(.22+.29*load-.18*punch)),
+                     ('tigerFist'+str(s),-(.48+guard+.74*load)*(1-punch),0,-s*.19)])
+    return stride,pose
+
+
+RING_CREW={'ringHook':'slash','ringSlam':'slam','ringShot':'orb','ringStorm':'storm'}
+CRIMSON, SATIN, BEARD = 0xa41a2d, 0xf3eeea, 0x231e26
+
+
+def ring_legs():
+    thigh,shin,shoe=[Bone([],n) for n in ('thigh','shin','shoe')]
+    thigh.hull(SATIN,ZERO,[(-.403,.117,.122),(-.329,.152,.164),(-.186,.166,.176),
+                           (-.076,.154,.151),(.026,.123,.127)],20)
+    thigh.hull(CRIMSON,ZERO,[(-.369,.012,.023,.133),(-.242,.081,.046,.143),
+                            (-.12,.111,.067,.127),(.014,.125,.08,.088)],16)
+    shin.oval(SATIN,(0,.018,.021),(.129,.132,.147))
+    shin.hull(CRIMSON,ZERO,[(-.314,.089,.092),(-.204,.105,.114),(-.067,.125,.131)],18)
+    shin.hull(GILT,ZERO,[(-.145,.127,.137),(-.088,.136,.145)],18)
+    for i in range(5):
+        y=-.304+i*.036
+        for side in SIDES:
+            shin.rod(SATIN,(side*.045,y,.094+i*.009),(-side*.045,y+.034,.103+i*.009),.006)
+            shin.oval(BRONZE,(side*.046,y,.094+i*.009),(.011,.012,.008))
+    shoe.hull(SATIN,ZERO,[(-.106,.097,.206,.071),(-.077,.102,.211,.071)],18)
+    shoe.oval(CRIMSON,(0,-.038,.154),(.099,.066,.119))
+    for i in range(3):
+        shoe.rod(SATIN,(-.054,.028,.063+i*.034),(.054,.028,.063+i*.034),.008)
+    return dict(hip=thigh.parts,knee=shin.parts,ankle=shoe.parts)
+
+
+def ring_fighter(rig,body,kind):
+    role=RING_CREW[kind]
+    skin=0xd69271
+    body.hull(skin,ZERO,[(-.139,.221,.175),(.026,.233,.173),(.182,.252,.189),
+                          (.363,.343,.207),(.47,.324,.176),(.541,.158,.128)],24)
+    body.hull(CRIMSON,ZERO,[(-.286,.126,.13),(-.198,.277,.189),(-.065,.251,.186)],20)
+    body.hull(GILT,ZERO,[(-.096,.265,.192),(-.032,.255,.188)],24)
+    for j in range(5):
+        for s in SIDES:
+            body.rod(SATIN,(s*.03,-.039-j*.031,.193),(-s*.03,-.067-j*.031,.193),.006)
+    body.oval(skin,(0,.492,.008),(.213,.143,.153))
+    head=Bone(rig,'ringHead',(0,.639,.11))
+    head.oval(skin,(0,.053,.008),(.147,.179,.145))
+    head.oval(BEARD,(0,-.047,.049),(.153,.124,.155))
+    head.oval(0x9c5949,(0,-.054,.2),(.06,.024,.012))
+    head.oval(0xe1a080,(0,.024,.161),(.04,.047,.043))
+    for i in range(11):
+        a=i*.23-.97
+        head.oval(BEARD,(0,.069+.161*cos(a),.012+.143*sin(a)),(.044,.043,.046),(a,0,0))
+    for s in SIDES:
+        head.oval(skin,(s*.143,.032,.01),(.026,.05,.034))
+        head.oval(BONE,(s*.061,.052,.146),(.038,.014,.012),(0,s*.36,s*.2))
+        head.oval(INK,(s*.057,.052,.158),(.012,.013,.005))
+        head.oval(BEARD,(s*.07,.081,.141),(.061,.012,.013),(0,s*.42,s*.33))
+        head.oval(BEARD,(s*.04,-.019,.178),(.056,.021,.024),(0,s*.26,-s*.28))
+        for j in range(7):
+            a=.19+j*.21
+            head.jewel(0x302933,(s*.139*sin(a),-.094+.024*sin(a),.055+.142*cos(a)),
+                       .032,.093,.029,-s*.25)
+        body.oval(skin,(s*.195,.462,-.013),(.202,.109,.141),(0,0,-s*.37))
+        body.oval(skin,(s*.161,.337,.134),(.183,.124,.107),(0,s*.18,s*.075))
+        for j in range(3):
+            body.oval(0xca8665,(s*.088,.194-j*.078,.147),(.102,.063,.061))
+        for i in range(8):
+            t=i/7
+            body.jewel(BEARD,(s*(.019+.153*t),.267+.092*t,.242-.012*t),
+                       .025,.083-.04*t,.014,-s*(.16+t*.99))
+        arm=Bone(rig,'brawlerArm'+str(s),(s*.329,.419,0))
+        arm.oval(skin,(0,-.044,0),(.148,.171,.164))
+        arm.oval(skin,(0,-.197,.026),(.127,.181,.141))
+        arm.oval(skin,(0,-.194,-.057),(.106,.158,.079))
+        fore=Bone(rig,'brawlerFore'+str(s),(0,-.34,.005),'brawlerArm'+str(s))
+        fore.oval(skin,(0,-.069,0),(.116,.174,.124))
+        fore.hull(skin,ZERO,[(-.316,.076,.078),(-.206,.097,.101),(-.103,.116,.121)],18)
+        for y,r in [(-.139,.12),(-.292,.092)]:
+            fore.hull(GILT,ZERO,[(y,r,r+.004),(y+.041,r+.004,r+.008)],16)
+            for k in range(8):
+                a=pi*k/4
+                fore.jewel(BRONZE,(r*sin(a),y+.02,(r+.007)*cos(a)),.011,.015,.011)
+        if role=='slam':
+            fore.hull(CRIMSON,ZERO,[(-.246,.101,.107),(-.158,.116,.122)],18)
+        elif role in ('orb','storm'):
+            fore.ring(GILT,(0,-.198,.103),.06,.012)
+            fore.jewel(HOT,(0,-.198,.12),.045,.068,.029)
+        fist=Bone(rig,'knuckles'+str(s),(0,-.358,0),'brawlerFore'+str(s))
+        fist.oval(skin,ZERO,(.104,.107,.101))
+        for j in range(4):
+            fist.oval(0xc47959,(-s*.027,.056-.036*j,.067),(.069,.024,.042))
+        fist.oval(skin,(-s*.079,.018,.044),(.046,.077,.041),(0,0,-s*.23))
+    if role=='storm':
+        body.ring(GILT,(0,.492,.063),.203,.018,(pi/2,0,0))
+        body.jewel(HOT,(0,.445,.222),.042,.056,.026)
+    return (.158,.118,.854,CRIMSON,GILT),(0,.064,.205),0xffaf51,0x8adfff if role=='orb' else 0xe6a2ff
+
+
+def ring_pose(kind,time,moving,windup,age):
+    role=RING_CREW[kind]
+    stride=moving*.404*sin(time*(6 if role=='slam' else 8.4))
+    hit=max(0,1-abs(age-.09)/(.09 if age<.09 else .34))
+    load=windup if age>.43 else max(0,1-age/.09)
+    twist=.41*stride+(.53*(load-hit) if role=='slash' else 0)
+    lean=.068+.026*sin(time*3)-.145*load+(.61 if role=='slam' else .142)*hit
+    pose=[('torso',lean,twist,.057*stride),('ringHead',-.65*lean,-.72*twist,0)]
+    for s in SIDES:
+        arm=-.32-.49*s*stride
+        elbow=-.89
+        spread=.273
+        if role=='slash':
+            if s<0:
+                arm+=.52*load-1.24*hit
+                spread+=.94*load
+                elbow+=.72*hit
+        elif role=='slam':
+            arm-=2.22*load+1.12*hit
+            elbow+=.69*hit
+        elif role=='orb':
+            if s>0:
+                arm-=.71*load+1.37*hit
+                elbow+=.84*hit
+                spread-=.25*hit
+        else:
+            arm-=1.97*load+1.22*hit
+            spread+=.86*load+.42*hit
+            elbow+=.62*max(load,hit)
+        pose.extend([('brawlerArm'+str(s),arm,-s*.16*hit,s*spread),
+                     ('brawlerFore'+str(s),elbow,0,-s*.32)])
+    return stride,pose
+
+
 def enemy_model(kind):
     bones=[]
     body=Bone(bones,'torso',parent='base')
-    if kind in SHADOW_GUARD:
+    if kind in RING_CREW:
+        legs,aura,light,hot=ring_fighter(bones,body,kind)
+    elif kind in CINDER:
+        legs,aura,light,hot=cinder_knight(bones,body,kind)
+    elif kind in GOBLINS:
+        legs,aura,light,hot=goblin(bones,body,kind)
+    elif kind in SHADOW_GUARD:
         legs,aura,light,hot=shadow_guard(bones,body,kind)
     elif kind in NORTH_GUARD:
         legs,aura,light,hot=north_guard(bones,body,kind)
     else:
         legs,aura,light,hot=BUILDERS[kind](bones,body)
     ornaments=leg_ornaments(*legs[1:]) if legs else {}
+    if kind in RING_CREW:
+        ornaments=ring_legs()
+    if kind=='tigerChampion':
+        ornaments=tiger_legs()
+    if kind=='lionGuard':
+        ornaments=lion_legs()
+    if kind in GOBLINS:
+        ornaments=goblin_legs()
     if kind=='martial' or kind in SHADOW_GUARD:
         ornaments=martial_legs()
     if kind in NORTH_GUARD:
@@ -1287,12 +2075,24 @@ def enemy_model(kind):
     return json.dumps(dict(bones=bones,legs=legs,ornaments=ornaments,aura=aura,light=light,hot=hot))
 
 
-BUILDERS={'martial':martial,'raider':raider,'ashigaru':ashigaru,'ashigaruBow':lambda rig,body:ashigaru(rig,body,True),
+BUILDERS={'tigerChampion':tiger_champion,'lionGuard':lion_guard,'blackDragon':black_dragon,'martial':martial,'raider':raider,'ashigaru':ashigaru,'ashigaruBow':lambda rig,body:ashigaru(rig,body,True),
           'ronin':ronin,'reaper':reaper,'blade':blade,'shooter':shooter,'brute':brute,'oracle':oracle,'warden':warden}
 
 
 def enemy_pose(kind,time,moving,windup,since_release,phase):
     """Euler rotations per moving bone. Release follows the actual AI strike."""
+    if kind in RING_CREW:
+        return ring_pose(kind,time,moving,windup,since_release)
+    if kind in CINDER:
+        return cinder_pose(kind,time,moving,windup,since_release)
+    if kind=='tigerChampion':
+        return tiger_pose(time,moving,windup,since_release,phase)
+    if kind=='lionGuard':
+        return lion_pose(time,moving,windup,since_release,phase)
+    if kind in GOBLINS:
+        return goblin_pose(kind,time,moving,windup,since_release)
+    if kind=='blackDragon':
+        return dragon_pose(time,moving,windup,since_release,phase)
     speed,step={**SHADOW_GUARD,**NORTH_GUARD,'martial':(7,.36),'raider':(6.8,.36),'ashigaru':(9,.44),'ashigaruBow':(8,.38),'ronin':(6,.32),'reaper':(9,.46),'blade':(9,.46),'shooter':(8,.38),'brute':(5,.26),
                 'oracle':(0,0),'warden':(6,.29)}[kind]
     stride=sin(time*speed)*moving*step

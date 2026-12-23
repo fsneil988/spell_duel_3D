@@ -165,12 +165,16 @@ function removeFoe(foe,defeated=false) {
   } else enemies.remove(foe,defeated);
   foes.splice(foes.indexOf(foe),1);
 }
-const stageBossModels={1:'ronin',2:'raider',3:'martial'};
+const stageBossModels={1:'ronin',2:'raider',3:'martial',4:'blackDragon',6:'lionGuard',7:'tigerChampion',[stages.length-1]:'milkFrog'};
 const stageModels=[
   {blade:'reaper'},
   {blade:'ashigaru',shooter:'ashigaruBow'},
   {blade:'northAxe',brute:'northMaul',shooter:'northBow'},
-  {brute:'shadowGuard',shooter:'shadowDart',oracle:'shadowSeal'}
+  {brute:'shadowGuard',shooter:'shadowDart',oracle:'shadowSeal'},
+  {blade:'goblinBlade',brute:'goblinBrute',shooter:'goblinShooter',oracle:'goblinOracle'},
+  null,
+  {blade:'cinderPike',brute:'cinderGuard',shooter:'cinderBolt',oracle:'cinderRite'},
+  {blade:'ringHook',brute:'ringSlam',shooter:'ringShot',oracle:'ringStorm'}
 ];
 function reset(session='battle',lesson=false) {
   tutorial.clear();

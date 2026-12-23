@@ -1,3 +1,4 @@
+import {createMilkFrog} from './milk-frog.js';
 import {martialHead,raiderSkin} from './raider-skin.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -30,6 +31,61 @@ function pack(bone){
   }
 }
 
+// Stretch a ribbed membrane between adjacent wing fingers.
+function sail(wrist,left,right){
+  const geo=new T.PlaneGeometry(1,1,12,9);
+  const p=geo.attributes.position;
+  const start=new T.Vector3(...wrist),a=new T.Vector3(...left),b=new T.Vector3(...right);
+  const vertex=new T.Vector3();
+  for(let i=0;i<p.count;i++){
+    const u=i%13/12,t=Math.floor(i/13)/9;
+    const arch=Math.sin(Math.PI*u);
+    vertex.lerpVectors(a,b,u).lerp(start,1-t*(1-.135*arch));
+    vertex.z+=t*arch*(.085+.012*Math.cos(u*Math.PI*8));
+    p.setXYZ(i,vertex.x,vertex.y,vertex.z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Continuous tapered strands avoid gaps at bends in the lion's mane.
+function hairLock(points){
+  const path=new T.CatmullRomCurve3(points.map(([x,y,z])=>new T.Vector3(x,y,z)));
+  const segments=points.length-1;
+  const geometry=new T.TubeGeometry(path,segments,1,5,false);
+  const positions=geometry.attributes.position,center=new T.Vector3(),v=new T.Vector3();
+  for(let row=0;row<=segments;row++){
+    path.getPointAt(row/segments,center);
+    for(let j=0;j<=5;j++){
+      const i=row*6+j;
+      v.fromBufferAttribute(positions,i).sub(center).multiplyScalar(points[row][3]).add(center);
+      positions.setXYZ(i,v.x,v.y,v.z);
+    }
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+// The gold shell and lining follow the same fluted shoulder arc.
+function mantle(layer){
+  const geo=new T.PlaneGeometry(1,1,40,24);
+  const p=geo.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const a=(i%41/20-1)*2.03;
+    const t=Math.floor(i/41)/24;
+    const v=layer===2?.79+t*.067:t;
+    const spread=Math.sqrt(v);
+    const fold=.045*Math.cos(12*a)*spread;
+    const inset=layer===1?-.012:layer===2?.009:0;
+    const edge=Math.pow(Math.abs(a)/2.03,4);
+    p.setXYZ(i,Math.sin(a)*(.225+.59*spread+fold+inset),
+      -v*(1.42-.99*edge)+.034*v*Math.cos(9*a),
+      -Math.cos(a)*(.155+.416*spread+fold+inset)-.4*v);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
 const up=new T.Vector3(0,1,0);
 function sculpt(parent,[kind,color,position,rotation,args],paint){
   const mat=paint(color);
@@ -43,7 +99,10 @@ function sculpt(parent,[kind,color,position,rotation,args],paint){
     return;
   }
   let part;
-  if(kind==='plate') part=plate(parent,a,b,mat,...position,c);
+  if(kind==='mantle') part=piece(parent,mantle(a),mat);
+  else if(kind==='lock') part=piece(parent,hairLock(a),mat);
+  else if(kind==='sail') part=piece(parent,sail(a,b,c),mat);
+  else if(kind==='plate') part=plate(parent,a,b,mat,...position,c);
   else if(kind==='loft') part=piece(parent,loft(a,b),mat,...position);
   else if(kind==='ring') part=piece(parent,new T.TorusGeometry(a,b,6,32,c),mat,...position);
   else if(kind==='cloth') part=piece(parent,cloth(a,b,c),mat,...position);
@@ -84,7 +143,7 @@ function template(id){
     const [spacing,width,length,metal,trim]=spec.legs;
     const materials={shell:paint(metal),trim:paint(trim),dark:paint(0x151322)};
     for(const side of [-1,1]){
-      const leg=articulatedLeg(root,spacing*side,-.16,width,length,materials,1,id!=='raider'&&id!=='martial'&&!id.startsWith('north')&&!id.startsWith('shadow'));
+      const leg=articulatedLeg(root,spacing*side,-.16,width,length,materials,1,id!=='raider'&&id!=='martial'&&!id.startsWith('north')&&!id.startsWith('shadow')&&!id.startsWith('goblin')&&!id.startsWith('ring'));
       for(const key of ['hip','knee','ankle']){
         leg[key].name=key+side;
         for(const part of spec.ornaments[key]??[]) sculpt(leg[key],part,paint);
@@ -130,6 +189,7 @@ function twoHandedGrip(bones){
 }
 
 export function createEnemyModel(id,type){
+  if(id==='milkFrog') return createMilkFrog(type);
   const {root:source,spec}=template(id);
   const root=source.clone();
   root.name='enemy-'+id;
@@ -146,6 +206,13 @@ export function createEnemyModel(id,type){
       node.material=node.name===skinName?skin:node.name==='glow'?glow:shell;
     }else if(node.name) bones[node.name]=node;
   });
+  const flames=bones.emberLance?Array.from({length:5},(_,i)=>{
+    const flame=new T.Sprite(new T.SpriteMaterial({map:vfxTexture('flame'),color:i%2?0xff7321:0xffbc47,
+      transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+    flame.position.z=.847+i*.103;
+    bones.emberLance.add(flame);
+    return flame;
+  }):null;
   const grip=twoHandedGrip(bones);
   const legs=spec.legs?[-1,1].map(side=>{
     const ankle=bones['ankle'+side];
@@ -170,6 +237,23 @@ export function createEnemyModel(id,type){
   function draw(time,moving,windup,floor=root.position.y-type.height,phase=1){
     const [stride,pose]=pythonTuple(python.enemy_pose(id,time,moving,windup,time-released,phase));
     for(const [name,x,y,z] of pose) bones[name].rotation.set(x,y,z);
+    if(id==='blackDragon'){
+      // Compensate for each rotating leg's arc, lifting only the swinging paw.
+      const ground=(floor-root.position.y)/type.scale;
+      for(const side of [-1,1]) for(const part of ['foreleg','haunch']){
+        const name=part+side,hip=bones[name],paw=bones['paw'+name];
+        const lift=Math.max(0,stride*side*(part==='foreleg'?1:-1))*.135;
+        const angle=hip.rotation.x;
+        hip.position.y=ground+.082+lift-paw.position.y*Math.cos(angle)+paw.position.z*Math.sin(angle);
+      }
+    }
+    flames?.forEach((flame,i)=>{
+      const flicker=Math.sin(17*time+i*2.4);
+      const size=(.284+.061*flicker)*(1+.68*windup+.71*Math.max(0,1-(time-released)/.29));
+      flame.scale.set(size,size*1.43,1);
+      flame.material.rotation=.27*flicker;
+      flame.material.opacity=.86+.14*Math.cos(21*time+i);
+    });
     grip?.();
     bones.torso.rotation.x-=recoil*.15;
     bones.torso.rotation.z+=recoil*.07;
