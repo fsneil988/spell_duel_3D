@@ -319,6 +319,7 @@ export function setupSets({scene,camera,player,foes,terrain,game,heal,hit,notify
     hud();
   }
   return {reset,update,critical,crystal,evade,hitGuard,beginStop,focus,throwKnife,frozenStep,
+    get hasCrystal(){return crystals.length>0;},
     get school(){return key;},
     get stop(){return stop;},
     get speed(){return key==='metal'?1.4:buff>clock?1.2:1;},

@@ -7,7 +7,7 @@ import {loadDuelist} from './duelist.js';
 import {Campaign} from './campaign.js';
 import {draft} from './draft.js';
 let run=null;
-import {setupTutorial} from './tutorial.js';
+import {setupTutorial,LessonRun} from './tutorial.js';
 import {slotSpell} from './gestures.js';
 import {python,pythonTuple} from './python-runtime.js';
 import {setupDeathNote} from './death-note.js';
@@ -85,14 +85,28 @@ const stageSelect=el('stageSelect');
 const trainingReport=el('trainingReport');
 const spellIds=new Map(Object.entries(spells).map(([id,spell])=>[spell,id]));
 const cameraInput = setupCamera({emit:slot=>castSlot(slot,true),onPose:avatar.setPose,accept:()=>!deathNote.active&&!graphicsLost&&!frameSuspended&&!document.hidden&&
-  (game.mode==='play'||(game.mode==='menu'&&!loadout.open&&!stageSelect.open&&!el("primer").open&&!el("devSetup").open&&!el("draft").open))});
+  (game.mode==='play'||(game.mode==='menu'&&!loadout.open&&!stageSelect.open&&!el("inputChoice").open&&!el("primer").open&&!el("devSetup").open&&!el("draft").open))});
 
 const loadout=setupLoadout(cameraInput.reset);
-const tutorial=setupTutorial(()=>{
+function chooseInput(next){
+  const dialog=el('inputChoice');
+  const choose=gesture=>{
+    dialog.close();
+    if(gesture)cameraInput.start();
+    else cameraInput.stop();
+    next();
+  };
+  el('keyboardChoice').onclick=()=>choose(false);
+  el('gestureChoice').onclick=()=>choose(true);
+  dialog.showModal();
+}
+function startLesson(current){
   spellAudio.unlock();
-  reset('training',true);
-  enterBattle();
-},cameraInput);
+  game.difficulty='normal';
+  run=current;
+  chooseStage();
+}
+const tutorial=setupTutorial(current=>chooseInput(()=>startLesson(current)),cameraInput);
 const abilities=setupAbilities({scene,player,foes,hurt,groundHeight:terrain.heightAt,distanceToCover:terrain.distanceToCover,
   onCeremonyImpact:(id,point)=>{
     presentSpell('ceremony-impact-audio',()=>spellAudio.play(id,true));
@@ -105,7 +119,7 @@ const abilities=setupAbilities({scene,player,foes,hurt,groundHeight:terrain.heig
   teleport:(position,hp)=>{
     mobility.teleport(position);
     arena.syncTerrain(player);
-    if(hp!==undefined&&!run?.developer) game.health=hp;
+    if(hp!==undefined&&!run?.developer&&!run?.lesson) game.health=hp;
     trackEnemy();
   }
 });
@@ -134,6 +148,7 @@ const enemies=setupEnemies({scene,foes,player,receiveDamage,guardFor:sets.guardF
 
 function receiveDamage(damage,attacker) {
   if (mobility.dodging(motionClock)) {
+    tutorial.record('dodge');
     sets.evade();
     notify('成功閃避');
     return;
@@ -148,7 +163,7 @@ function receiveDamage(damage,attacker) {
   feedback.hit(player.clone().add(new T.Vector3(0,-.46,0)),damage,{color:0xff6584});
   avatar.struck();
   presentSpell('enemy-contact',()=>spellAudio.contact(damage));
-  if(run?.developer){
+  if(run?.developer||run?.lesson){
     notify((attacker.type?.name??'敵人')+'命中 · 免扣血');
     return;
   }
@@ -163,6 +178,7 @@ function notify(message) {
 function setMode(next,pauseText) {
   const previous=game.mode;
   game.mode=next;
+  el('retryLesson').hidden=!run?.lesson||next!=='paused';
   el('lesson').hidden=next!=='play'||!tutorial.active;
   keys.clear();
   pointerPosition=null;
@@ -191,6 +207,13 @@ function setMode(next,pauseText) {
   [el('overlayTitle').textContent,el('overlayText').textContent,el('resume').textContent]=copy;
   if(run && game.mode!=='paused'){
     const won=game.mode==='win', done=run.stage===stages.length;
+    if(run.lesson&&run.stage===4){
+      el('overlayTitle').textContent='教學完成';
+      el('overlayText').textContent='已完成移動、閃避、大招、刷新與六件套試煉。';
+      el('resume').textContent='開始正式闖關';
+      el('retryLesson').hidden=false;
+      return;
+    }
     if(done) el('overlayTitle').textContent='十關全破';
     if(won) el('overlayText').textContent+=' · +1 點（共 '+run.points+' 點）';
     el('resume').textContent=won&&!done?'下一關 · 選招':run.developer?'重新設定測試':'重新闖關';
@@ -272,6 +295,7 @@ function reset(session='battle',lesson=false) {
   el('stage').hidden=Boolean(dummy);
   el('stage').textContent=(run?.developer?'開發者 · 免扣血 ｜ ':'')+(session==='endless'?'無盡模式':
     '第 '+(game.stage+1)+' / '+stages.length+' 關 · '+stages[game.stage].name)+' · '+difficultyNames[game.difficulty];
+  if(run?.lesson)el('stage').textContent='教學 '+(game.stage+1)+' / 4 · 免扣血 · 冷卻減半';
   el('dummyStats').hidden=!dummy;
   el('survivalHud').hidden=session!=='endless';
   survivalHudAt=0;
@@ -363,7 +387,7 @@ function updateHud() {
     survivalHudAt=game.clock+.20;
   }
   for (const id of (run ? run.held : loadout.ids)) {
-    el(id+'-cd').style.width=(game.cooldown(id)/spells[id].cooldown)*100+'%';
+    el(id+'-cd').style.width=(game.cooldown(id)/(spells[id].cooldown*(run?.lesson ? .5 : 1)))*100+'%';
   }
 }
 function formatClock(seconds){
@@ -395,9 +419,18 @@ function disposeEffect(effect) {
 function hurt(foe,damage,spell,kind='direct',rolls) {
   if (!(damage>0)||!foes.includes(foe)) return;
   const fixed=kind==='set';
+  if(run?.lesson){
+    if(fixed&&spell.key===run.lesson)tutorial.record('set');
+    if(foe.boss){
+      const valid=game.stage===1?spell===spells[run.ultimate]:fixed&&spell.key===run.lesson;
+      if(!valid)return;
+      damage=foe.hp;
+    }
+  }
   const multiplier=(run?.damage??game.damage_multiplier())+sets.attack;
-  const dealt=fixed?damage:python.damage_enemy(foe,damage*multiplier,game.clock,foe===dummy);
-  if(fixed && foe!==dummy) foe.hp-=damage;
+  const finishing=run?.lesson&&foe.boss;
+  const dealt=fixed||finishing?damage:python.damage_enemy(foe,damage*multiplier,game.clock,foe===dummy);
+  if((fixed||finishing)&&foe!==dummy) foe.hp-=damage;
   if(!fixed) sets.critical(foe,dealt,rolls);
   foe.flash=.18;
   feedback.hit(foe.body.position,dealt,spell);
@@ -470,6 +503,7 @@ function cast(id) {
     return;
   }
   const ultimate=run && id===run.ultimate;
+  if(ultimate&&run.lesson&&game.stage===1&&!stageBossSpawned&&run.charge===run.chargeLimit)return notify('大招已保留給試煉首領');
   if(ultimate && run.charge<run.chargeLimit){
     notify('大招充能 '+run.charge+'/'+run.chargeLimit);
     return;
@@ -477,7 +511,7 @@ function cast(id) {
   if(spell.execution){
     if(!locked||!foes.includes(locked)) return notify('請先鎖定敵人');
     if(!deathNote.ready) return notify(deathNote.retry()?'正在重新載入 Ryuk，請稍後再施放':'模型載入中');
-    if(!game.begin_cast(id,ultimate?0:spell.cooldown)) return notify('死亡筆記本冷卻中');
+    if(!game.begin_cast(id,ultimate?0:spell.cooldown*(run?.lesson ? .5 : 1))) return notify('死亡筆記本冷卻中');
     const victim=locked;
     keys.clear();
     cameraInput.reset();
@@ -490,11 +524,16 @@ function cast(id) {
     return;
   }
   const buildup=castWindup(spell);
-  if(!game.queue_cast(id,ultimate?0:spell.cooldown,buildup)){
-    notify(spell.name+'冷卻中');
+  if(!game.queue_cast(id,ultimate?0:spell.cooldown*(run?.lesson ? .5 : 1),buildup)){
+    if(run?.lesson)notify(spell.name+' 冷卻中 · 觀察技能下方橫條，試試其他招式');
+    else notify(spell.name+'冷卻中');
     return;
   }
-  if(run){run.cast(id);loadout.meter(run);}
+  if(run){
+    run.cast(id);
+    loadout.meter(run);
+    if(run.lesson&&run.charge===run.chargeLimit)tutorial.charged();
+  }
   if(spell.type!=='ultimate')sets.ordinary(loadout.ids.indexOf(id)+1);
   notify(spell.name);
   lastSpellId=id;
@@ -640,7 +679,17 @@ function update(dt) {
       survivalHudAt=0;
     }
   }
-  if(game.session==='battle'&&!foes.length&&!stageBossSpawned&&!(game.stage===0&&duelistLoading)){
+  if(run?.lesson){
+    tutorial.update(foes,game.clock,mobility.dodgeRemaining(motionClock)<=0);
+    if(!foes.length&&tutorial.needsPractice){
+      for(const x of [-3,3])enemies.spawn('blade',x,5,0,foes.length,'normal');
+    }
+    if(!tutorial.needsBoss&&!tutorial.needsPractice)stageBossSpawned=true;
+    if(game.stage===3&&run.lesson==='water'&&foes.some(f=>f.boss)&&!sets.hasCrystal){
+      sets.crystal(player);
+    }
+  }
+  if(game.session==='battle'&&!tutorial.needsPractice&&!foes.length&&!stageBossSpawned&&!(game.stage===0&&duelistLoading)){
     const wave=game.stage===5?twinBossWave:[[stageBossModels[game.stage]??'warden',0,-11]];
     const strength=(1.9+game.stage*.11)*(wave.length===2 ? .7 : 1);
     const bosses=wave.map(([modelId,x,z],i)=>enemies.spawn('warden',x,z,game.stage,i,game.difficulty,
@@ -680,7 +729,8 @@ function chooseStage(){
   draft(run,stages[run.stage],()=>{
     game.stage=run.stage;
     reset();
-    enterBattle();
+    if(run.lesson)tutorial.begin(run,enterBattle,()=>el('home').click());
+    else enterBattle();
   },()=>{reset('menu');setMode('menu');});
 }
 el('beginCampaign').onclick=()=>{
@@ -710,7 +760,7 @@ const openDeveloper=setupDeveloper(stages,(stage,difficulty,ids)=>{
   reset();
   enterBattle();
 });
-el('developer').onclick=()=>{cameraInput.reset();openDeveloper();};
+el('developer').onclick=()=>{cameraInput.reset();chooseInput(openDeveloper);};
 function selectedDifficulty(){
   return stageSelect.querySelector('input[name="difficulty"]:checked').value;
 }
@@ -721,8 +771,8 @@ function openStageSelect(endless=false){
   el('endlessDescription').hidden=el('beginEndless').hidden=!endless;
   stageSelect.showModal();
 }
-el('start').onclick=()=>openStageSelect();
-el('endlessStart').onclick=()=>openStageSelect(true);
+el('start').onclick=()=>chooseInput(()=>openStageSelect());
+el('endlessStart').onclick=()=>chooseInput(()=>openStageSelect(true));
 el('beginEndless').onclick=()=>{
   if(graphicsLost) return;
   spellAudio.unlock();
@@ -731,7 +781,7 @@ el('beginEndless').onclick=()=>{
   reset('endless');
   enterBattle();
 };
-el('trainingStart').onclick=()=>{spellAudio.unlock();reset('training');enterBattle();};
+el('trainingStart').onclick=()=>chooseInput(()=>{spellAudio.unlock();reset('training');enterBattle();});
 el('resetDamage').onclick=()=>{
   if (!dummy) return;
   dummy.resetDamage();
@@ -810,7 +860,18 @@ el('testTrigger').onclick=()=>{
   else if(sets.school==='otherworld') notify('依序施放六招後再使用普通招式');
   else receiveDamage(20,dummy);
 };
+el('retryLesson').onclick=()=>{
+  const school=run.lesson;
+  reset('menu');
+  setMode('menu');
+  startLesson(new LessonRun(school));
+};
 el('resume').onclick=()=>{
+  if(run?.lesson&&run.stage===4){
+    el('home').click();
+    el('start').click();
+    return;
+  }
   spellAudio.unlock();
   if(run && game.mode!=='paused'){
     if(game.mode==='lose'||run.stage===stages.length){
@@ -913,11 +974,7 @@ surface.addEventListener('pointerdown',event=>{
 addEventListener('keydown',event=>{
   if(deathNote.active) return;
   if(game.mode!=='play') return;
-  if(event.code==='Enter'&&tutorial.active){
-    event.preventDefault();
-    if(!event.repeat) tutorial.skip();
-    return;
-  }
+
   if(event.code==='KeyY'&&dummy){
     if(!event.repeat) openTrainingReport();
     return;
@@ -938,20 +995,24 @@ addEventListener('keydown',event=>{
     return;
   }
   if(event.code==='KeyQ'||event.code==='KeyE'){
-    if(!event.repeat) trackEnemy(event.code==='KeyQ'?-1:1);
+    if(!event.repeat){
+      const before=locked;
+      trackEnemy(event.code==='KeyQ'?-1:1);
+      if(locked&&locked!==before)tutorial.record('switch');
+    }
     return;
   }
   keys.add(event.code);
   if (event.code==='Space') {
     event.preventDefault();
-    if (!event.repeat&&mobility.jump()&&mobility.jumpCount===2) tutorial.record('jump');
+    if (!event.repeat&&mobility.jump()) tutorial.record('jump');
   }
   if (event.code==='ShiftLeft'||event.code==='ShiftRight') {
     if (!event.repeat&&mobility.dodge(motionClock,readMovement(),locked?facingYaw:camera.rotation.y)) {
       pulse(player,0x88e6ff,2.15,.28);
       sets.dodge();
       avatar.dodge();
-      tutorial.record('dodge');
+      if(tutorial.slow)tutorial.record('dodge');
     }
   }
   const slot=/^Digit([1-7])$/.exec(event.code);
@@ -987,7 +1048,7 @@ function animate(now) {
   }
   const gentle=reducedMotion.matches||reducedEffects;
   const active=game.mode==='play'||game.mode==='win'||game.mode==='lose';
-  const motionDt=active?feedback.step(dt,gentle):dt;
+  const motionDt=(active?feedback.step(dt,gentle):dt)*tutorial.timeScale;
   const steps=Math.ceil(motionDt/.035);
   for(let step=0;step<steps && game.mode==='play';step++) update(motionDt/steps);
   if (game.mode==='win') {ultimates.update(dt,game.clock);visuals.update(dt);terrainMarks.update(dt);enemies.updateEffects(dt);}

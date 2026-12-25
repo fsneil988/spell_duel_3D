@@ -1,60 +1,168 @@
-import {names,slotPoses,ultimateGesture,ultimateWindow} from './gestures.js';
+import {Campaign,schools,finishers} from './campaign.js';
+import {names,slotPoses,ultimateGesture} from './gestures.js';
+import {spells,categories} from './spells.js';
+import {bonuses} from './set-info.js';
 
-const instructions='伸出食指、中指、無名指，收起小指。看到「接著 張掌」後，在 '+ultimateWindow/1000+' 秒內張開五指。';
-const steps=[
-  ['move','用 W A S D 移動','試著往木樁靠近。視角會自動鎖敵，多名敵人時可按 Q 或 E 切換。'],
-  ['jump','空白鍵 × 2　練習二段跳','先按一次起跳，放開後趁還在空中再按一次。落地後可以重試。'],
-  ['dodge','按 Shift 閃避','按住方向鍵再按 Shift，朝移動方向閃避。沒有按方向鍵時會往前閃。'],
-  ['spell','對木樁施放任一普通技能','按 2 或握拳可施放預設的火球。若已換裝，請依下方技能格的按鍵或手勢施放。'],
-  ['ultimate','按 7 或做出「'+ultimateGesture+'」',instructions+' 訓練場不需充能。']
-];
+const label=key=>categories[key].replace(/類$/,'');
+const el=id=>document.getElementById(id);
+const actions={
+  metal:'靠近敵人，讓黃金守衛每 5 秒揮劍命中。',
+  wood:'藤甲存在時讓敵人擊中你，反彈傷害。藤甲每 25 秒再生。',
+  water:'擊殺後走過冰晶，讓水柱擊中另一名敵人。首領戰會補充冰晶。',
+  fire:'靠近敵人，用環繞身旁的火球命中。',
+  earth:'在攻擊命中前按 Shift 閃避，以地震波擊中敵人。',
+  otherworld:'六招各施放一次，再用普通招觸發時停。按 F 投刀，時間恢復時結算傷害。'
+};
+const palette=['#ffd570','#77e0a0','#77caff','#ff826b','#d7a274','#c89aff'];
+const goals={move:'WASD 移動',jump:'空白鍵跳躍',switch:'Q / E 切換目標',spell:'施放普通招式',dodge:'Shift 閃避攻擊'};
+
+export class LessonRun extends Campaign {
+  constructor(school){
+    super(spells);
+    this.lesson=school;
+    this.beginDraft();
+  }
+  draw(){
+    const cards=super.draw();
+    if(!this.lesson||cards.some(id=>spells[id].category===this.lesson))return cards;
+    const pool=this.available().filter(id=>spells[id].category===this.lesson&&
+      !(this.blockedUntil.get(id)>=this.stage));
+    cards[Math.floor(this.random()*4)]=pool[Math.floor(this.random()*pool.length)];
+    return cards;
+  }
+  get needsRefresh(){return this.stage===2&&this.price===1;}
+  choose(id){
+    if(this.needsRefresh||spells[id]?.category!==this.lesson)return false;
+    return super.choose(id);
+  }
+  refresh(){return this.needsRefresh&&super.refresh();}
+}
 
 export function setupTutorial(start,camera){
-  const el=id=>document.getElementById(id);
-  const panel=el('lesson'),dialog=el('primer');
-  let index=-1;
-  el('lessonProgress').max=steps.length;
-  for(const node of document.querySelectorAll('[data-ultimate]')) node.textContent=ultimateGesture;
-  dialog.querySelector('[data-instructions]').textContent=instructions;
-  slotPoses.forEach((pose,i)=>{
-    const cell=document.createElement('div'),key=document.createElement('kbd');
-    key.textContent=i+1;
-    cell.append(key,' '+names[pose]);
-    el('lessonSlots').append(cell);
-  });
-  el('learn').onclick=()=>{
-    camera.reset();
-    el('lessonCamera').hidden=camera.active;
-    dialog.showModal();
-  };
-  el('lessonCamera').onclick=()=>{camera.start();begin();};
-  el('beginLesson').onclick=begin;
-  function begin(){
-    dialog.close();
-    start();
-    index=0;
-    render();
-  }
-  function render(){
-    const current=steps[index];
-    panel.hidden=false;
-    panel.classList.toggle('completed',!current);
-    el('lessonStep').textContent=current?'新手教學　'+(index+1)+' / '+steps.length:'新手教學　✓ 完成';
-    el('lessonSkip').textContent=current?'Enter 跳過這步 · P 暫停':'Enter 自由練習';
-    el('lessonProgress').value=index;
-    el('lessonTitle').textContent=current?.[1]??'接下來可以自由練習';
-    el('lessonTip').textContent=current?.[2]??'T 更換技能，Y 查看傷害分析。按 P 暫停後可返回首頁，開始闖關。';
-  }
-  function clear(){index=-1;panel.hidden=true;}
-  return {
-    get active(){return index>=0;},
-    clear,
-    record(action){
-      if(steps[index]?.[0]===action){index++;render();}
-    },
-    skip(){
-      if(!steps[index]) clear();
-      else {index++;render();}
+  const dialog=el('primer'),panel=el('lesson');
+  const grid=(render,count=6)=>'<div class="schoolGrid">'+schools.slice(0,count).map((key,i)=>
+    '<div style="--ink:'+palette[i]+'"><b>'+label(key)+'</b> '+render(key)+'</div>').join('')+'</div>';
+  const examples=['spark','gust','ice','fire'];
+  const pages=[
+    ['闖關流程','<div class="route">選擇招式 → 清除小兵 → 擊敗首領<br>↓<br>獲得點數 → 選招或替換 → 下一關</div>'+
+      '<p>正式闖關共十關。教學共四關，受擊免扣血，技能冷卻減半。第二關有大招試煉，第四關視進度追加首領。</p>'+
+      '<div id="lessonSlots">'+slotPoses.map((p,i)=>'<div><kbd>'+(i+1)+'</kbd> '+names[p]+'</div>').join('')+'</div>'],
+    ['四件套 · 解鎖大招','<div class="route">● ● ● ● ○ ○　→　◉ 大招</div>'+grid(k=>spells[finishers[k]].name)+
+      '<p>集齊同流派四招，每關從零充能。普通招式可重複施放，六次充滿，異界需十次。按 7 或做出「'+ultimateGesture+'」。</p>'],
+    ['六件套 · 專屬能力',grid(k=>'<strong>'+bonuses[k][0]+'</strong><p>'+bonuses[k][1]+'</p>')+
+      '<p>同流派六招即可啟動。替換成其他流派後會解除六件套。</p>'],
+    ['四選一 · 點數與替換',grid((k)=>{const spell=spells[examples[schools.indexOf(k)]];return spell.name+' · 冷卻 '+spell.cooldown+' 秒';},4)+
+      '<p>首關選三次，之後每關一次。看流派、傷害與冷卻選招。未選及刷掉的牌會暫停出現三關。</p>'+
+      '<p>過關得 1 點。每關刷新依次花 1、2、3… 點，7 點可自選。開戰時每保留 1 點加 1% 傷害。</p>'+
+      '<p>滿六招可跳過或替換，丟棄的招式本輪不再出現。教學請跟著箭頭選牌。</p>']
+  ];
+  function show(title,body,buttons){
+    el('primerTitle').textContent=title;
+    el('guideBody').innerHTML=body;
+    const bar=el('guideActions');
+    bar.replaceChildren();
+    for(const [text,click] of buttons){
+      const button=document.createElement('button');
+      button.textContent=text;
+      button.onclick=click;
+      bar.append(button);
     }
-  };
+    if(!dialog.open)dialog.showModal();
+    dialog.scrollTop=0;
+    bar.lastChild.focus({preventScroll:true});
+  }
+  function page(i){
+    const [title,body]=pages[i];
+    const buttons=i?[['上一步',()=>page(i-1)]]:[];
+    buttons.push([i===3?'選擇流派':'下一步',()=>i===3?pick():page(i+1)]);
+    show((i+1)+' / 4　'+title,body,buttons);
+  }
+  function pick(){
+    show('選擇想體驗的流派','<p>四關皆會提供指定流派，第二關解鎖大招，第四關啟動六件套。</p>',
+      schools.map(k=>[label(k),()=>{dialog.close();start(new LessonRun(k));}]));
+  }
+  el('learn').onclick=()=>{camera.reset();page(0);};
+  for(const node of document.querySelectorAll('[data-ultimate]'))node.textContent=ultimateGesture;
+  const done=new Set();
+  let run,slow=false,previous='',highlightUntil=0;
+  function clear(){
+    run=null;
+    highlightUntil=0;
+    slow=false;
+    done.clear();
+    previous='';
+    panel.hidden=true;
+  }
+  function record(action){if(run)done.add(action);}
+  function begin(current,play,exit){
+    run=current;
+    const k=run.lesson;
+    function resume(action){
+      return ()=>{
+        dialog.oncancel=null;
+        el('guideExit').hidden=false;
+        dialog.close();
+        action();
+      };
+    }
+    const buttons=[['退出教學',resume(exit)],['開始實戰',resume(play)]];
+    if(run.stage===1||run.stage===3){
+      el('guideExit').hidden=true;
+      dialog.oncancel=e=>e.preventDefault();
+      if(run.stage===1){
+        const spell=spells[run.ultimate];
+        show('四件套解鎖 · '+spell.name,'<p>'+spell.description+'</p><p>施放普通招式 '+run.chargeLimit+
+          ' 次充滿。首領現身後，按 7 或做出「'+ultimateGesture+'」一擊擊破。伸出食指、中指和無名指後，於 1.15 秒內張掌。</p>',buttons);
+      }else show('六件套啟動 · '+bonuses[k][0],'<p>'+bonuses[k][1]+'</p><p>'+actions[k]+
+        '</p><p>若清場時尚未命中，請用六件套擊破試煉首領。</p>',buttons);
+    }else play();
+  }
+  function update(foes,clock,ready){
+    if(!run)return;
+    const stage=run.stage;
+    const pending=Object.keys(goals).filter(k=>!done.has(k));
+    const boss=foes.some(f=>f.boss);
+    slow=stage===0&&!done.has('dodge')&&ready&&foes.some(f=>f.plan&&f.windup>clock&&f.windup-clock<=.22);
+    let title='清除剩餘敵人',tip='完成後進入下一關選卡';
+    if(slow){
+      title='現在按 Shift 閃避！';
+      tip='時間放慢至 10% · WASD 搭配 Shift 可指定方向';
+    }else if(stage===0&&pending.length){
+      title=goals[pending[0]];
+      tip=pending.map(k=>goals[k]).join('　·　');
+      if(pending[0]==='dodge')tip='靠近敵人，等待攻擊預警再按 Shift。';
+    }else if(stage===1){
+      const full=run.charge===run.chargeLimit;
+      title=boss?'首領只受四件套大招傷害':'擊敗小兵，為大招充能';
+      tip=full?(boss?'施放大招　'+(camera.active?ultimateGesture:'7'):'等首領出現後施放大招'):
+        '施放普通招式 → 大招充能 '+run.charge+' / '+run.chargeLimit;
+    }else if(stage===2){
+      title='清除敵人，練習利用掩體';
+      tip='靠近綠色光圈可回血。教學期間受擊免扣血。';
+    }else if(stage===3&&!done.has('set')){
+      title=boss?'僅六件套可擊破首領':bonuses[run.lesson][0]+' · 命中一次';
+      tip=actions[run.lesson];
+    }
+    if(stage===0&&pending[0]==='switch'&&foes.length===1)tip='先清掉最後一名敵人，再對新出現的兩名敵人練習切換。';
+    if(previous===title+tip)return;
+    previous=title+tip;
+    panel.classList.toggle('urgent',slow);
+    el('lessonStep').textContent='新手教學　'+(stage+1)+' / 4';
+    el('lessonSkip').textContent='P 暫停';
+    el('lessonProgress').max=4;
+    el('lessonProgress').value=stage+1;
+    el('lessonTitle').textContent=title;
+    el('lessonTip').textContent=tip;
+  }
+  return {clear,begin,record,update,
+    charged(){
+      if(run?.stage===1&&!highlightUntil)highlightUntil=performance.now()+1200;
+    },
+    get timeScale(){
+      if(slow)return .1;
+      return performance.now()<highlightUntil ? .25 : 1;
+    },
+    get active(){return !!run;},get slow(){return slow;},
+    get needsPractice(){return run?.stage===0&&Object.keys(goals).some(k=>!done.has(k));},
+    get needsBoss(){return run?.stage===1||run?.stage===3&&!done.has('set');}};
 }
