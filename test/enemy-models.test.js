@@ -428,3 +428,62 @@ for(const [id,base] of [['gojoBlade','blade'],['gojoBrute','brute'],['gojoShoote
     assert.ok(hand().distanceTo(rest)<.04);
   });
 }
+
+for(const [id,base] of [['milkDragon','blade'],['niuLai','brute'],['meituan','shooter'],['meituanStorm','oracle']]){
+  test(id+' moves, attacks and lands on the stage floor',()=>{
+    const type=enemyTypes[base],model=createEnemyModel(id,type);
+    const bone=name=>model.root.getObjectByName(name);
+    const floor=.86;
+    model.root.position.y=floor+type.height;
+    const paw=bone('paw-1'),rest=paw.quaternion.clone();
+    let lifted=false;
+    for(let i=0;i<42;i++){
+      if(i===24) model.release(.96);
+      model.draw(i*.04,i<12?1:0,i>=12&&i<24?(i-11)/12:0,floor);
+      model.root.updateMatrixWorld(true);
+      const feet=[-1,1].map(s=>new Box3().setFromObject(bone('step'+s),true).min.y);
+      assert.ok(Math.min(...feet)>=floor-.001);
+      if(i<12 && Math.max(...feet)>floor+.05) lifted=true;
+      if(i===23) assert.ok(rest.angleTo(paw.quaternion)>.1);
+      if(i>=12) assert.ok(Math.abs(Math.min(...feet)-floor)<.002);
+    }
+    assert.ok(lifted);
+    assert.ok(rest.angleTo(paw.quaternion)<.001);
+  });
+}
+
+for(const id of ['milkEgg','milkDog','milkBean','littleFrog','milkMouse']){
+  test(id+' laughs from a moving mouth and returns to rest',()=>{
+    const model=createEnemyModel(id,enemyTypes.shooter);
+    const rest=model.mouthOrigin();
+    model.release(1);
+    model.draw(1.1,0,0);
+    const laughing=model.mouthOrigin();
+    assert.ok(laughing.distanceTo(rest)>.01);
+    model.draw(2*Math.PI/3,0,0); // Compare at the same point in the breathing cycle.
+    assert.ok(model.mouthOrigin().distanceTo(rest)<.001);
+  });
+}
+
+test('Zegion animates the claws for each stage nine combat role',()=>{
+  for(const role of ['blade','brute','shooter','oracle']){
+    const model=createEnemyModel('zegion',enemyTypes[role]);
+    const claw=model.root.getObjectByName('chitin1');
+    const rest=claw.quaternion.clone();
+    model.draw(.75,1,1);
+    assert.ok(rest.angleTo(claw.quaternion)>.5);
+    model.release(.75);
+    model.draw(.85,0,0);
+    assert.ok(rest.angleTo(claw.quaternion)>.25);
+  }
+});
+
+test('Rimuru keeps both eyes aligned to the head while casting',()=>{
+  const model=createEnemyModel('rimuru',enemyTypes.warden);
+  model.draw(.3,0,1);
+  for(const side of [-1,1]){
+    const eye=model.root.getObjectByName('amberEye'+side);
+    assert.equal(eye.parent.name,'slimeLord');
+    assert.ok(eye.rotation.y*side>0);
+  }
+});

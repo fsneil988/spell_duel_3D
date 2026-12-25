@@ -1,6 +1,6 @@
 """Enemy AI, windup schedules, projectile ballistics and hit tests."""
 
-from math import atan2, cos, floor, hypot, sin, sqrt
+from math import radians, atan2, cos, floor, hypot, sin, sqrt
 
 from encounters import DIFFICULTIES, enemyAttacks, enemyTypes
 from physics import projectile_segment, PLAYER_HEIGHT, PLAYER_RADIUS, cylinder_blocks, segment_gap_squared, xyz
@@ -83,6 +83,18 @@ def choose_attack(enemy_id, sequence, distance):
 
 
 def boss_action(model, enemy_id, sequence, distance, phase):
+    if model == 'milkFrog':
+        return 'orb'
+    if model == 'lionGuard':
+        if distance > enemyAttacks['lionSlash']['range'] or sequence % 2:
+            return 'storm'
+        return 'lionSlash'
+    if model == 'blackDragon':
+        return 'slam' if sequence % 2 else 'storm'
+    if model == 'raider':
+        return 'storm' if sequence % 2 else 'orb'
+    if model == 'martial':
+        return 'slash' if sequence % 2 else 'orb'
     if model == 'mahoraga':
         attack = 'slam' if sequence % 2 else 'slash'
         return attack if distance <= enemyAttacks[attack]['range'] else ''
@@ -136,7 +148,9 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
         clear = not terrain.blocks(pos, player)
         model = getattr(foe, 'modelId', '')
         attack = boss_action(model, foe.id, foe.sequence, distance, phase) if now >= foe.attack else ''
-        if attack and (clear or attack == 'storm'):
+        if attack == 'lionSlash' and not clear:
+            attack = 'storm'
+        if attack and (clear or attack == 'storm' or model == 'blackDragon' or (model == 'martial' and attack == 'slash')):
             foe.sequence += 1
             boss_windup = .78 if getattr(foe, 'boss', False) else 1
             foe.windup = now + attack_profile(attack, phase, difficulty)[0] * boss_windup
@@ -184,7 +198,10 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
 def finish_attack(foe, kind, now, phase=1, difficulty='normal'):
     foe.windup = 0
     boss_tempo = .68 if getattr(foe, 'boss', False) else 1
-    foe.attack = now + enemyAttacks[kind]['cooldown'] * (.78 if phase == 2 else 1) * DIFFICULTIES[difficulty]['tempo'] * boss_tempo
+    cooldown = enemyAttacks[kind]['cooldown']
+    if getattr(foe, 'laugher', False):
+        cooldown = 2.4 if foe.boss else 3.6
+    foe.attack = now + cooldown * (.78 if phase == 2 else 1) * DIFFICULTIES[difficulty]['tempo'] * boss_tempo
 
 
 def attack_hits(kind, origin, center, direction, player, terrain):
@@ -196,10 +213,11 @@ def attack_hits(kind, origin, center, direction, player, terrain):
     height = 4.8 if kind == 'storm' else .69 if kind == 'slam' else .92
     if py - 1.65 - cy > height:
         return False
-    if kind == 'slash' and dist >= .35:
+    if kind in ('slash', 'lionSlash') and dist >= .35:
+        limit = cos(radians(enemyAttacks[kind]['arcDegrees'] / 2)) if kind == 'lionSlash' else .52
         dx, dz = px - origin.x, pz - origin.z
         length = hypot(dx, dz)
-        if not length or (dx * direction.x + dz * direction.z) / length <= .52:
+        if not length or (dx * direction.x + dz * direction.z) / length <= limit:
             return False
     return kind == 'storm' or not terrain.blocks_xyz((cx, cy + .75, cz), (px, py, pz))
 
