@@ -48,9 +48,7 @@ for(const [i,key] of schools.entries()){
   r.held=group(key).slice(0,6);
   r.beginDraft();
   assert(r.choose(null));
-  assert.equal(r.damage,1.25);
-  assert.equal(r.speed,1.2);
-  assert.equal(r.incoming,0.8);
+  assert.equal(r.damage,1.05);
   assert.equal(r.ultimate,['lances','slashes','rainbow','godblade','doom','death_note'][i]);
   if(r.ultimate){
     assert(!r.cast(r.ultimate));
@@ -95,3 +93,24 @@ for(let n=0;n<300;n++){
   }
   assert.equal(r.stage,10);
 }
+
+for(let stage=0;stage<10;stage++){
+  for(let count=0;count<=6;count++){
+    const selected=group('water').slice(0,count);
+    const dev=Campaign.developerRun(spells,stage,selected);
+    assert.equal(dev.ultimate,count>=4?'rainbow':undefined);
+    assert.equal(dev.developer,true);
+    assert.equal(dev.remaining,0);
+    assert.equal(dev.points,0);
+    assert.deepEqual(dev.held,selected);
+    dev.clearStage();
+    assert.equal(dev.points,1);
+    assert.equal(dev.stage,stage+1);
+    assert.equal(dev.remaining,stage===9?0:1);
+    if(stage!==9)assert.equal(dev.offer.length,4);
+  }
+}
+assert.throws(()=>Campaign.developerRun(spells,10,[]));
+assert.throws(()=>Campaign.developerRun(spells,0,['fire','fire']));
+assert.throws(()=>Campaign.developerRun(spells,0,['death_note']));
+assert.throws(()=>Campaign.developerRun(spells,0,group('water').slice(0,7)));

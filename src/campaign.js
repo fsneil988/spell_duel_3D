@@ -1,6 +1,6 @@
 export const schools = ['metal','wood','water','fire','earth','otherworld'];
 export const types = [...schools,'time','space'];
-const finishers = {metal:'lances',wood:'slashes',water:'rainbow',fire:'godblade',earth:'doom',otherworld:'death_note'};
+export const finishers = {metal:'lances',wood:'slashes',water:'rainbow',fire:'godblade',earth:'doom',otherworld:'death_note'};
 
 export class Campaign {
   constructor(spells, random=Math.random) {
@@ -80,15 +80,27 @@ export class Campaign {
     this.excludeOffer();
     this.blockedUntil.delete(id);
     this.offer=--this.remaining ? this.draw() : [];
-    if(!this.remaining){
+    if(!this.remaining) this.applyBonuses();
+    return true;
+  }
+  static developerRun(spells,stage,ids){
+    const run=new Campaign(spells);
+    if(!Number.isInteger(stage)||stage<0||stage>=10||ids.length>6||
+       new Set(ids).size!==ids.length||ids.some(id=>!run.pool.includes(id))){
+      throw new RangeError('Invalid developer settings');
+    }
+    run.developer=true;
+    run.stage=stage;
+    run.held=ids.slice();
+    run.remaining=0;
+    run.offer=[];
+    run.applyBonuses();
+    return run;
+  }
+  applyBonuses(){
       const counts=this.counts();
       this.ultimate=finishers[schools.find(key=>counts[key]>=4)];
-      const full=Object.values(counts).includes(6);
-      this.speed=full?1.2:1;
-      this.incoming=full?0.8:1;
-      this.damage=(100+this.points+(full?20:0))/100;
-    }
-    return true;
+      this.damage=1+this.points/100;
   }
   get chargeLimit() {
     return this.ultimate==='death_note'?10:6;

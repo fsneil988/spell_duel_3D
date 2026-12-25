@@ -15,7 +15,7 @@ export function setupUltimates({scene,terrain,foes,hurt,impact=()=>{}}){
     fx.group.position.set(center.x,terrain.heightAt(center.x,center.z)+.075,center.z);
     fx.group.userData.transientSpell=true;
     scene.add(fx.group);
-    active.add({fx,spell,next:0});
+    active.add({fx,spell,next:0,rolls:new WeakSet()});
   }
   function dispose(item){
     active.delete(item);
@@ -30,7 +30,7 @@ export function setupUltimates({scene,terrain,foes,hurt,impact=()=>{}}){
       while(item.next<spell.beats.length && fx.elapsed>=spell.beats[item.next]){
         const damage=spell.hits[item.next++];
         // A lethal hit removes the victim from the live array.
-        for(const foe of [...foes]) hurt(foe,damage,spell);
+        for(const foe of [...foes]) hurt(foe,damage,spell,'direct',item.rolls);
         impact(spell);
       }
       if(fx.finished) dispose(item);

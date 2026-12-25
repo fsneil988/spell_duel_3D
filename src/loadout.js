@@ -22,7 +22,7 @@ export function setupLoadout(onChange) {
   for(const [id,label] of Object.entries(categories)) {
     const tab=document.createElement('button');
     const count=Object.values(spells).filter(spell=>spell.category===id).length;
-    tab.textContent=label+' '+count;
+    tab.textContent=label.replace(/類/g,'')+' '+count;
     tab.dataset.category=id;
     tab.setAttribute('aria-controls','skillGrid');
     tab.onclick=()=>{category=id;refresh();};

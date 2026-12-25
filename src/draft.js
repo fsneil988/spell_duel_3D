@@ -1,4 +1,5 @@
-import {types} from './campaign.js';
+import {bonuses} from './set-info.js';
+import {types,finishers} from './campaign.js';
 import {cardDamage} from './card-damage.js';
 import {spells,categories} from './spells.js';
 
@@ -34,6 +35,16 @@ export function draft(run,stage,ready,quit){
       item.style.color=color(s.category);
       item.textContent=(i+1)+' · '+s.name;
       deck.append(item);
+    }
+    for(const [school,count] of Object.entries(run.counts())){
+      if(count<4) continue;
+      const ultimate=spells[finishers[school]];
+      const info=document.createElement('div');
+      info.style.color=color(school);
+      info.style.marginTop='8px';
+      info.textContent=label(school)+' · 四件套「'+ultimate.name+'」每 '+(school==='otherworld'?10:6)+' 次普通施法充滿 · '+ultimate.description;
+      if(count===6) info.append(document.createElement('br'),'六件套「'+bonuses[school][0]+'」'+bonuses[school][1]);
+      deck.after(info);
     }
     dialog.scrollTop=0;
     return {grid,actions};

@@ -16,7 +16,7 @@ class GameState:
 
     def reset(self, session):
         self.session = session
-        self.health = 100
+        self.max_health = self.health = 100
         self.clock = self.shield = 0
         self.cooldowns = {}
         self.releases = []
@@ -27,7 +27,7 @@ class GameState:
         return self.clock
 
     def heal(self, amount):
-        self.health = min(100, self.health + amount)
+        self.health = min(self.max_health, self.health + amount)
 
     def damage(self, amount):
         self.health = max(0, self.health - amount)

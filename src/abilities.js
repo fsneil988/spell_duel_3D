@@ -25,22 +25,23 @@ function clampFloor(position){
 }
 
 function pushFrom(foe,center,length){
-  python.push_from(foe,center,length,radius-.15);
+  python.push_from(foe,center,foe.boss?length*.5:length,radius-.15);
 }
 
 export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,teleport,shortenCooldowns=()=>{},groundHeight=()=>0,distanceToCover=(_origin,_direction,distance)=>distance,onCeremonyImpact=()=>{}}) {
   const active=[],ending=[];
   const state=python.AbilitiesState();
   const callbacks=new WeakMap();
-  let sourceId=null;
-  function asSpell(id,action){
+  let sourceId=null,rolls=null;
+  function asSpell(id,action,castRolls=new WeakSet()){
+    const oldRolls=rolls;rolls=castRolls;
     const previous=sourceId;
     sourceId=id;
     try {return action();}
-    finally {sourceId=previous;}
+    finally {sourceId=previous;rolls=oldRolls;}
   }
   function hurt(foe,damage,kind){
-    onHurt(foe,damage,spells[sourceId],kind);
+    onHurt(foe,damage,spells[sourceId],kind,rolls);
   }
   function createVisual(id,center,range,duration,source,show) {
     const group=new T.Group();
@@ -154,7 +155,7 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
   function field(id,center,time,duration,pulse=null,interval=0,end=null,source=null,show=true) {
     const spell=spells[id];
     const visual=createVisual(id,center,spell.range||1.8,duration,source,show);
-    const item={...visual,id,start:time,until:time+duration,next:time,pulse,interval,end};
+    const item={...visual,rolls,id,start:time,until:time+duration,next:time,pulse,interval,end};
     active.push(item);
     return item;
   }
@@ -186,6 +187,7 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
   }
   function poison(foe,time,duration,strength,drain=false,source=sourceId) {
     if (!foes.includes(foe)) return;
+    foe.poisonRolls=rolls??new WeakSet();
     python.poison_record(foe,time,duration,strength,drain,source??null,
       (until,next,strength,source)=>({until,next,strength,source,drainUntil:0}));
   }
@@ -315,13 +317,15 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
       drops.instanceMatrix.needsUpdate=true;
     };
   }
+  let currentTime=0;
   function update(time,dt,health,aimTarget=null) {
+    currentTime=time;
     state.sample(time,player,health);
     let drained=false;
     for(const foe of [...foes]){
       if(!foe.poison) continue;
       python.update_poison(foe,time,(victim,damage,source,drain)=>{
-        asSpell(source,()=>hurt(victim,damage,'periodic'));
+        asSpell(source,()=>hurt(victim,damage,'periodic'),victim.poisonRolls);
         if(drain){
           heal(2);
           trail('siphon',victim.body.position,player,time,.62);
@@ -349,7 +353,7 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
           if(item.model) item.model.visible=false;
           ending.push(item);
         }
-        try{if(item.end) asSpell(item.id,item.end);}
+        try{if(item.end) asSpell(item.id,item.end,item.rolls);}
         finally{if(!ending.includes(item)) dispose(item.group);}
         continue;
       }
@@ -357,7 +361,7 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
       item.move?.(time,dt,aimTarget);
       if(item.pulse&&time>=item.next){
         item.next=time+item.interval;
-        asSpell(item.id,()=>item.pulse(time));
+        asSpell(item.id,()=>item.pulse(time),item.rolls);
       }
       item.draw((time-item.start)/(item.until-item.start));
     }
@@ -382,7 +386,7 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
     }
   },constrain(foe){
     for(const item of active){
-      if(!item.bound?.has(foe)) continue;
+      if(!item.bound?.has(foe) || (foe.boss && currentTime>=(item.start+item.until)/2)) continue;
       python.constrain_to_circle(foe.body.position,item.center,item.range-.12,radius-.15);
     }
   },speed:time=>state.speed(time),clear(){

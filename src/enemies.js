@@ -138,7 +138,7 @@ function effectGroup(scene,position){
   return group;
 }
 
-export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}){
+export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain,guardFor=()=>null,hitGuard=()=>{}}){
   const shots=[],effects=[];
   const physics=terrain?.logic??python.Terrain();
   let now=0;
@@ -158,6 +158,15 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
     const foe={id,type,model,body,hp,maxHp:hp,difficulty,strength,attackStrength,boss,phase:1,attack:now+attack,side,
       collisionRadius,collisionHeight,collisionBase:ground,
       windup:0,slow:0,flash:0,sequence:0,plan:null,marker:null};
+    // All spell stuns use absolute deadlines. Scale only new durations, never
+    // re-apply resistance when a shorter effect retains a previous deadline.
+    if(boss){
+      let until=0;
+      Object.defineProperty(foe,'frozenUntil',{
+        get:()=>until,
+        set:end=>{if(end!==until)until=end<=now?end:Math.max(until,now+(end-now)*.5);}
+      });
+    }
     foes.push(foe);
     return foe;
   }
@@ -229,15 +238,16 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
       part.material.opacity=.85-i*.16;
       return part;
     });
-    shots.push({group,velocity,life:1.85,damage:plan.attack.damage,label:foe.type.name,color:foe.type.color,core,tail});
+    shots.push({foe,guard:plan.guard,group,velocity,life:1.85,damage:plan.attack.damage,label:foe.type.name,color:foe.type.color,core,tail});
   }
 
-  function aim(foe,kind,direction){
+  function aim(foe,kind,direction,guard){
+    const victim=guard?.position??player;
     const [delay,damage,spreads]=pythonTuple(python.attack_profile(kind,foe.phase,foe.difficulty,foe.attackStrength));
     const attack={...enemyAttacks[kind],delay,damage};
     const origin=foe.body.position.clone();
-    const target=player.clone();
-    [origin.y,target.y]=pythonTuple(python.attack_heights(kind,origin,player,physics));
+    const target=victim.clone();
+    [origin.y,target.y]=pythonTuple(python.attack_heights(kind,origin,victim,physics));
     const floor=kind==='storm'?target:origin;
     const group=effectGroup(scene,floor);
     group.rotation.y=Math.atan2(direction.x,direction.z);
@@ -251,7 +261,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
       charge=t=>{uniform.charge.value=t;};
     }
     foe.marker={group,charge};
-    foe.plan={kind,attack,spreads,phase:foe.phase,origin,target,direction:direction.clone()};
+    foe.plan={guard,kind,attack,spreads,phase:foe.phase,origin,target,direction:direction.clone()};
   }
 
   function fire(foe){
@@ -264,7 +274,11 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
     }else{
       const center=kind==='storm'?target:origin;
       hitEffect(kind,center,foe.type.color,attack.range,Math.atan2(direction.x,direction.z));
-      if(python.attack_hits(kind,origin,center,direction,player,physics)) receiveDamage(attack.damage,foe.type.name);
+      const guard=plan.guard?.hp>0?plan.guard:null;
+      if(python.attack_hits(kind,origin,center,direction,guard?.position??player,physics)){
+        if(guard) hitGuard(attack.damage);
+        else receiveDamage(attack.damage,foe);
+      }
     }
     clearMarker(foe);
     foe.plan=null;
@@ -274,8 +288,9 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
   function updateFoe(foe,dt,selected){
     const {body,type,model}=foe;
     if(foe.id==='warden') foe.phase=python.enemy_phase(foe.id,foe.hp,foe.maxHp);
+    const guard=guardFor(foe);
     const [action,cancelled,yaw,dx,dz,moving,charge,frozen,turn]=pythonTuple(
-      python.step_enemy(foe,player,foes,physics,now,dt,Boolean(foe.plan),foe.plan?.attack.delay??0,foe.difficulty));
+      python.step_enemy(foe,guard?.position??player,foes,physics,now,dt,Boolean(foe.plan),foe.plan?.attack.delay??0,foe.difficulty));
     if(cancelled){
       clearMarker(foe);
       foe.plan=null;
@@ -283,7 +298,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
     if(turn&&!frozen) body.rotation.y=yaw;
     if(!frozen && foe.plan) foe.marker?.charge(charge);
     if(action==='fire') fire(foe);
-    else if(action) aim(foe,action,new T.Vector3(dx,0,dz));
+    else if(action) aim(foe,action,new T.Vector3(dx,0,dz),guard);
     constrain(foe);
     python.flat_limit(body.position,radius-1);
     foe.flash=Math.max(0,foe.flash-dt);
@@ -300,8 +315,9 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
     for(let i=shots.length-1;i>=0;i--){
       const shot=shots[i];
       const {group}=shot;
-      const result=python.step_projectile(shot,player,physics,dt,radius);
-      if(result===2) receiveDamage(shot.damage,shot.label);
+      const guard=shot.guard?.hp>0?shot.guard:null;
+      const result=python.step_projectile(shot,guard?.position??player,physics,dt,radius);
+      if(result===2){if(guard) hitGuard(shot.damage);else receiveDamage(shot.damage,shot.foe);}
       if(result){
         hitEffect('orb',group.position,shot.color,1);
         dispose(group);
@@ -327,9 +343,18 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
 
   return {
     spawn,remove,updateEffects,
+    pause(time,dt){
+      // Player time advances, so defer absolute enemy deadlines by the same amount.
+      now=time;
+      for(const foe of foes){
+        if(!foe.id)continue;
+        foe.attack+=dt;
+        if(foe.windup)foe.windup+=dt;
+      }
+    },
     update(time,dt,selected){
       now=time;
-      for(const foe of foes) if(foe.id) updateFoe(foe,dt,selected);
+      for(const foe of [...foes]) if(foe.id&&foes.includes(foe)) updateFoe(foe,dt,selected);
       updateShots(dt);
       updateEffects(dt);
     },

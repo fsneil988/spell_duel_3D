@@ -1,3 +1,7 @@
+import {drawFreeze} from './freeze-view.js';
+import {setupDeveloper} from './developer.js';
+import {setupSets} from './sets.js';
+import {fullSchool,bonuses} from './set-info.js';
 import {setupHealingPools} from './healing-pools.js';
 import {loadDuelist} from './duelist.js';
 import {Campaign} from './campaign.js';
@@ -46,7 +50,7 @@ recovery.style.cssText='position:fixed;left:53%;top:57%;z-index:4;color:#adffcb;
 document.body.append(recovery);
 function recover(amount){
   const before=game.health;
-  if(before<=0||before>=100) return;
+  if(before<=0||before>=game.max_health) return;
   game.heal(amount);
   recovery.textContent='+'+damageFormat.format(game.health-before);
   recovery.animate([{opacity:0},{opacity:1,offset:.15},{opacity:0,transform:'translateY(-50px)'}],800);
@@ -79,8 +83,8 @@ let lockRequest=0, lockTimeout, lockSince=0, pointerPosition=null;
 const stageSelect=el('stageSelect');
 const trainingReport=el('trainingReport');
 const spellIds=new Map(Object.entries(spells).map(([id,spell])=>[spell,id]));
-const cameraInput = setupCamera({emit:castSlot,onPose:avatar.setPose,accept:()=>!deathNote.active&&!graphicsLost&&!frameSuspended&&!document.hidden&&
-  (game.mode==='play'||(game.mode==='menu'&&!loadout.open&&!stageSelect.open&&!el("draft").open))});
+const cameraInput = setupCamera({emit:slot=>castSlot(slot,true),onPose:avatar.setPose,accept:()=>!deathNote.active&&!graphicsLost&&!frameSuspended&&!document.hidden&&
+  (game.mode==='play'||(game.mode==='menu'&&!loadout.open&&!stageSelect.open&&!el("devSetup").open&&!el("draft").open))});
 
 const loadout=setupLoadout(cameraInput.reset);
 const abilities=setupAbilities({scene,player,foes,hurt,groundHeight:terrain.heightAt,distanceToCover:terrain.distanceToCover,
@@ -95,7 +99,7 @@ const abilities=setupAbilities({scene,player,foes,hurt,groundHeight:terrain.heig
   teleport:(position,hp)=>{
     mobility.teleport(position);
     arena.syncTerrain(player);
-    if(hp!==undefined) game.health=hp;
+    if(hp!==undefined&&!run?.developer) game.health=hp;
     trackEnemy();
   }
 });
@@ -104,10 +108,27 @@ const ultimates=setupUltimates({scene,terrain,foes,hurt,
   impact:spell=>presentSpell('ultimates-impact-audio',()=>spellAudio.play(spellIds.get(spell),true))
 });
 
-const enemies=setupEnemies({scene,foes,player,receiveDamage,constrain:abilities.constrain,terrain});
+let trainingSets=false, motionClock=0;
+const sets=setupSets({scene,camera,player,foes,terrain,game,heal:recover,notify,bound:()=>radius,
+  hit:(f,n,key)=>hurt(f,n,{color:0xffce61,key},'set')});
+function equipSets(){
+  const ids=run?.held??(dummy&&trainingSets?loadout.ids.slice(0,-1):[]);
+  const school=fullSchool(ids,spells);
+  sets.reset(school);
+  game.max_health=school==='water'?180:100;
+  game.health=game.max_health;
+  el('health').max=game.max_health;
+  pools.reset(run||school==='water'?radius:0,school==='water'?5:3);
+  el('testSet').textContent=trainingSets?'套裝開啟':'套裝關閉';
+  el('testSet').setAttribute('aria-pressed',String(trainingSets));
+  el('testTrigger').hidden=!dummy||!school;
+  if(dummy&&trainingSets&&!school)notify('請裝備同流派六招');
+}
+const enemies=setupEnemies({scene,foes,player,receiveDamage,guardFor:sets.guardFor,hitGuard:sets.hitGuard,constrain:abilities.constrain,terrain});
 
 function receiveDamage(damage,attacker) {
-  if (mobility.dodging(game.clock)) {
+  if (mobility.dodging(motionClock)) {
+    sets.evade();
     notify('成功閃避');
     return;
   }
@@ -117,12 +138,16 @@ function receiveDamage(damage,attacker) {
     notify('護盾擋下攻擊');
     return;
   }
-  if(run) damage=Number((damage*run.incoming).toFixed(2));
+  damage=Number(sets.receive(damage,attacker).toFixed(2));
   feedback.hit(player.clone().add(new T.Vector3(0,-.46,0)),damage,{color:0xff6584});
   avatar.struck();
   presentSpell('enemy-contact',()=>spellAudio.contact(damage));
+  if(run?.developer){
+    notify((attacker.type?.name??'敵人')+'命中 · 免扣血');
+    return;
+  }
   game.damage(damage);
-  notify(attacker+'命中 · −'+damage);
+  notify((attacker.type?.name??'木樁')+'命中 · −'+damage);
 }
 
 function notify(message) {
@@ -144,7 +169,8 @@ function setMode(next,pauseText) {
   el('aim').hidden=game.mode!=='play';
   el('lockMarker').hidden=true;
   el('practiceButton').hidden=game.mode==='menu';
-  el('trainingEquip').hidden=!dummy||game.mode!=='play';
+  el('testTrigger').hidden=!dummy||!sets.school||game.mode!=='play';
+  el('testSet').hidden=el('trainingEquip').hidden=!dummy||game.mode!=='play';
   el('overlay').hidden=game.mode==='menu'||game.mode==='play';
   if (el('overlay').hidden) return;
   const copy={
@@ -160,7 +186,7 @@ function setMode(next,pauseText) {
     const won=game.mode==='win', done=run.stage===stages.length;
     if(done) el('overlayTitle').textContent='十關全破';
     if(won) el('overlayText').textContent+=' · +1 點（共 '+run.points+' 點）';
-    el('resume').textContent=won&&!done?'下一關 · 選招':'重新闖關';
+    el('resume').textContent=won&&!done?'下一關 · 選招':run.developer?'重新設定測試':'重新闖關';
   }
 }
 function removeFoe(foe,defeated=false) {
@@ -171,6 +197,9 @@ function removeFoe(foe,defeated=false) {
   foes.splice(foes.indexOf(foe),1);
 }
 function reset(session='battle') {
+  sets.reset(null);
+  motionClock=0;
+  trainingSets=false;
   deathNote.clear();
   lock.reset();
   stageBossSpawned=false;
@@ -197,7 +226,7 @@ function reset(session='battle') {
   reducedEffects=false;
   failedDraws=0;
   game.reset(session);
-  pools.reset(session==='battle'?radius:0);
+
   recovery.getAnimations().forEach(animation=>animation.cancel());
   target=null;
   lastSpellId=null;
@@ -216,10 +245,11 @@ function reset(session='battle') {
       enemies.spawn(id,x,z,game.stage,index,game.difficulty);
     }
   }
+  equipSets();
   trackEnemy();
   el('enemies').hidden=Boolean(dummy);
   el('stage').hidden=Boolean(dummy);
-  el('stage').textContent=(session==='endless'?'無盡模式':
+  el('stage').textContent=(run?.developer?'開發者 · 免扣血 ｜ ':'')+(session==='endless'?'無盡模式':
     '第 '+(game.stage+1)+' / '+stages.length+' 關 · '+stages[game.stage].name)+' · '+difficultyNames[game.difficulty];
   el('dummyStats').hidden=!dummy;
   el('survivalHud').hidden=session!=='endless';
@@ -281,8 +311,8 @@ function updateTrainingStats() {
 }
 function updateHud() {
   el('health').value=game.health;
-  el('hp').textContent=damageFormat.format(game.health);
-  const remaining=mobility.dodgeRemaining(game.clock);
+  el('hp').textContent=damageFormat.format(game.health)+' / '+game.max_health;
+  const remaining=mobility.dodgeRemaining(motionClock);
   el('dodgeMeter').value=dodgeCooldown-remaining;
   el('dodgeStatus').textContent=remaining?'冷卻 '+remaining.toFixed(1)+' 秒':'就緒';
   if (!dummy) {
@@ -337,15 +367,19 @@ function disposeEffect(effect) {
   effect.mesh.material.dispose();
   effect.mesh.geometry.dispose();
 }
-function hurt(foe,damage,spell,kind='direct') {
+function hurt(foe,damage,spell,kind='direct',rolls) {
   if (!(damage>0)||!foes.includes(foe)) return;
-  const dealt=python.damage_enemy(foe,damage*(run ? run.damage : game.damage_multiplier()),game.clock,foe===dummy);
+  const fixed=kind==='set';
+  const multiplier=(run?.damage??game.damage_multiplier())+sets.attack;
+  const dealt=fixed?damage:python.damage_enemy(foe,damage*multiplier,game.clock,foe===dummy);
+  if(fixed && foe!==dummy) foe.hp-=damage;
+  if(!fixed) sets.critical(foe,dealt,rolls);
   foe.flash=.18;
   feedback.hit(foe.body.position,dealt,spell);
   presentSpell('spell-contact',()=>spellAudio.contact(dealt));
   foe.model?.impact(1);
   if (foe===dummy) {
-    dummy.record(dealt,game.clock,spellIds.get(spell)??'unknown',kind,loadout.ids);
+    dummy.record(dealt,game.clock,spell.key??spellIds.get(spell)??'unknown',kind,loadout.ids);
     updateTrainingStats();
     return;
   }
@@ -355,11 +389,17 @@ function hurt(foe,damage,spell,kind='direct') {
       const reward=python.experience_reward(foe.id,foe.strength,foe.difficulty);
       experienceGems.drop(position,reward,terrain.heightAt(position.x,position.z));
     }
+    sets.crystal(position);
     removeFoe(foe,true);
     presentSpell('guard-defeat',()=>pulse(position,0xff7797,2,.35));
   }
 }
 function trackEnemy(direction=0){
+  if(sets.stop&&foes.length){
+    locked=sets.focus(direction);
+    facingYaw=chase.follow(player,locked.body.position,locked);
+    return;
+  }
   const casting=game.casting || abilities.casting();
   locked=lock.update(player,foes,game.clock,null,casting,direction);
   facingYaw=chase.follow(player,locked?lock.aim:null,locked);
@@ -381,15 +421,15 @@ function findTarget(projectile=false) {
   return player.distanceToSquared(point)<=extendSpellRange(26)**2 &&
     (projectile||!terrain.blocks(camera.position,point))?locked:null;
 }
-function damageArea(position,range,spell,except) {
+function damageArea(position,range,spell,except,rolls=new WeakSet()) {
   const targets=[...foes];
   python.damage_area(targets,position,range,targets.indexOf(except),terrain.logic,foe=>{
     if (spell.slow) foe.slow=Math.max(foe.slow,game.clock+spell.slow);
     if (spell.poison) abilities.poison(foe,game.clock,spell.poison,4,false,'snare');
-    hurt(foe,spellPower(spell).damage,spell);
+    hurt(foe,spellPower(spell).damage,spell,'direct',rolls);
   });
 }
-function castSlot(slot){
+function castSlot(slot,gesture=false){
   const id=slotSpell(loadout.ids,slot);
   if(id) cast(id);
   else notify('欄位 '+slot+' 尚未裝備技能');
@@ -400,6 +440,10 @@ function cast(id) {
   if (game.mode!=='play') return;
   if (!loadout.ids.includes(id)) {notify(spell.name+'未裝備');return;}
   if(deathNote.active) return;
+  if(spell.type!=='ultimate'&&sets.beginStop(locked)){
+    cameraInput.reset();
+    return;
+  }
   const ultimate=run && id===run.ultimate;
   if(ultimate && run.charge<run.chargeLimit){
     notify('大招充能 '+run.charge+'/'+run.chargeLimit);
@@ -425,6 +469,7 @@ function cast(id) {
     return;
   }
   if(run){run.cast(id);loadout.meter(run);}
+  if(spell.type!=='ultimate')sets.ordinary(loadout.ids.indexOf(id)+1);
   notify(spell.name);
   lastSpellId=id;
   presentSpell('cast-pose',()=>avatar.cast(id,buildup));
@@ -485,10 +530,12 @@ function readMovement() {
     -Math.sin(yaw)*sideways-Math.cos(yaw)*forward).normalize();
 }
 function update(dt) {
+  motionClock+=dt;
   game.tick(dt);
-  const speed=mobility.update(game.clock,dt,readMovement(),5.8*abilities.speed(game.clock)*(run?.speed??1),foes);
+  sets.update(dt);
+  const speed=mobility.update(motionClock,dt,readMovement(),5.8*abilities.speed(game.clock)*sets.speed,foes);
   arena.syncTerrain(player);
-  if(game.session==='battle') pools.update(dt,player,eyeHeight,!mobility.airborne,recover);
+  if(run||sets.school==='water') pools.update(dt,player,eyeHeight,!mobility.airborne,recover);
   if(game.session==='endless') spawnSurvivalEnemies();
   trackEnemy();
   avatar.update(player,facingYaw,speed,dt,mobility.airborne);
@@ -499,7 +546,8 @@ function update(dt) {
   ultimates.update(dt,game.clock);
   dummy?.update(dt);
   if(target&&!foes.includes(target)) target=findTarget();
-  enemies.update(game.clock,dt,target);
+  if(sets.stop) enemies.pause(game.clock,dt);
+  else enemies.update(game.clock,dt,target);
   for (let i=shots.length-1;i>=0;i--) {
     const shot=shots[i];
     const position=shot.visual.group.position;
@@ -520,8 +568,9 @@ function update(dt) {
     shots.splice(i,1);
     const {id,spell,velocity}=shot;
     if (hit) {
-      hurt(hit,spellPower(spell).damage,spell);
-      if (spell.blast) damageArea(position,spell.blast,spell,hit);
+      const rolls=new WeakSet();
+      hurt(hit,spellPower(spell).damage,spell,'direct',rolls);
+      if (spell.blast) damageArea(position,spell.blast,spell,hit,rolls);
     }
     const playedImpact=shot.visual.hit&&!shot.visualFailed&&presentSpell('impact-effect',()=>{
       shot.visual.hit(projectileLifetime-shot.life,velocity.clone().normalize().negate(),terrain.heightAt(position.x,position.z));
@@ -546,6 +595,7 @@ function update(dt) {
     effect.mesh.scale.setScalar(effect.size*Math.max(.14,fraction));
     if (fraction>=1) {disposeEffect(effect);effects.splice(i,1);}
   }
+  if(sets.stop) sets.frozenStep(dt);
   trackEnemy();
   target=findTarget();
   showLock();
@@ -605,14 +655,29 @@ el('beginCampaign').onclick=()=>{
   spellAudio.unlock();
   game.difficulty=selectedDifficulty();
   stageSelect.close();
+  prepareDuelist();
+  run=new Campaign(spells);
+  chooseStage();
+};
+function prepareDuelist(){
+  if(duelistAsset||duelistLoading)return;
   duelistLoading=true;
   loadDuelist().then(asset=>{duelistAsset=asset;}).catch(error=>{
     console.error('Duelist load failed',error);
     notify('第一關首領模型載入失敗，暫時使用裂隙領主');
   }).finally(()=>{duelistLoading=false;});
-  run=new Campaign(spells);
-  chooseStage();
-};
+}
+const openDeveloper=setupDeveloper(stages,(stage,difficulty,ids)=>{
+  if(graphicsLost)return;
+  spellAudio.unlock();
+  if(stage===0)prepareDuelist();
+  game.difficulty=difficulty;
+  run=Campaign.developerRun(spells,stage,ids);
+  game.stage=stage;
+  reset();
+  enterBattle();
+});
+el('developer').onclick=()=>{cameraInput.reset();openDeveloper();};
 function selectedDifficulty(){
   return stageSelect.querySelector('input[name="difficulty"]:checked').value;
 }
@@ -639,9 +704,9 @@ el('resetDamage').onclick=()=>{
   dummy.resetDamage();
   updateTrainingStats();
 };
-const damageKinds={direct:'技能命中',periodic:'毒傷',summon:'召喚物'};
+const damageKinds={set:'套裝',direct:'技能命中',periodic:'毒傷',summon:'召喚物'};
 const number=value=>damageFormat.format(value);
-const spellName=id=>spells[id]?.name??'未歸類技能';
+const spellName=id=>spells[id]?.name??bonuses[id]?.[0]??'未歸類技能';
 function reportRows(id,rows,empty){
   el(id).replaceChildren(...(rows.length?rows:[empty]).map(line=>{
     const item=document.createElement('li');
@@ -685,19 +750,45 @@ for(const slot of ['A','B']) el('saveTraining'+slot).onclick=()=>{
   drawTrainingReport();
 };
 function openTrainingEquipment() {
-  if (!dummy||game.mode!=='play') return;
+  if (!dummy||sets.stop||game.mode!=='play') return;
   setMode('paused');
   if (document.pointerLockElement===surface) document.exitPointerLock();
   loadout.openTraining(()=>{
+    if(trainingSets)equipSets();
     updateHud();
     setMode(graphicsLost||document.hidden?'paused':'play');
   });
 }
 el('trainingEquip').onclick=openTrainingEquipment;
+el('testSet').onclick=()=>{
+  if(!dummy||sets.stop||game.mode!=='play')return;
+  trainingSets=!trainingSets;
+  equipSets();
+  updateHud();
+};
+el('testTrigger').onclick=()=>{
+  if(!dummy||game.mode!=='play'||sets.stop)return;
+  if(sets.school==='water'){
+    game.damage(20);
+    sets.crystal(player);
+  }else if(sets.school==='earth'){
+    sets.dodge();sets.evade();
+  }else if(sets.school==='metal')sets.hitGuard(70);
+  else if(sets.school==='otherworld') notify('依序施放六招後再使用普通招式');
+  else receiveDamage(20,dummy);
+};
 el('resume').onclick=()=>{
   spellAudio.unlock();
   if(run && game.mode!=='paused'){
-    if(game.mode==='lose'||run.stage===stages.length) run=new Campaign(spells);
+    if(game.mode==='lose'||run.stage===stages.length){
+      if(run.developer){
+        reset('menu');
+        setMode('menu');
+        openDeveloper();
+        return;
+      }
+      run=new Campaign(spells);
+    }
     chooseStage();
     return;
   }
@@ -734,7 +825,7 @@ surface.addEventListener('webglcontextlost',event=>{
   pointerPosition=null;
   cancelLockRequest();
   updatePointerStatus();
-  el('trainingStart').disabled=el('start').disabled=el('endlessStart').disabled=el('resume').disabled=true;
+  el('developer').disabled=el('trainingStart').disabled=el('start').disabled=el('endlessStart').disabled=el('resume').disabled=true;
   el('graphicsStatus').textContent='3D 畫面暫時中斷，恢復後會接續戰鬥。';
 });
 surface.addEventListener('webglcontextrestored',()=>{
@@ -742,7 +833,7 @@ surface.addEventListener('webglcontextrestored',()=>{
   failedDraws=0;
   frameSuspended=false;
   lastDrawnMode=undefined;
-  el('trainingStart').disabled=el('start').disabled=el('endlessStart').disabled=el('resume').disabled=false;
+  el('developer').disabled=el('trainingStart').disabled=el('start').disabled=el('endlessStart').disabled=el('resume').disabled=false;
   el('graphicsStatus').textContent='';
   updatePointerStatus();
   notify('3D 畫面已恢復');
@@ -804,6 +895,10 @@ addEventListener('keydown',event=>{
     return;
   }
   if (graphicsLost||document.hidden) return;
+  if(event.code==='KeyF'&&sets.stop){
+    if(!event.repeat)sets.throwKnife();
+    return;
+  }
   if(event.code==='KeyQ'||event.code==='KeyE'){
     if(!event.repeat) trackEnemy(event.code==='KeyQ'?-1:1);
     return;
@@ -814,8 +909,9 @@ addEventListener('keydown',event=>{
     if (!event.repeat) mobility.jump();
   }
   if (event.code==='ShiftLeft'||event.code==='ShiftRight') {
-    if (!event.repeat&&mobility.dodge(game.clock,readMovement(),locked?facingYaw:camera.rotation.y)) {
+    if (!event.repeat&&mobility.dodge(motionClock,readMovement(),locked?facingYaw:camera.rotation.y)) {
       pulse(player,0x88e6ff,2.15,.28);
+      sets.dodge();
       avatar.dodge();
     }
   }
@@ -863,7 +959,7 @@ function animate(now) {
     if (reducedEffects) {
       scene.traverse(object=>{if (object.userData.transientSpell) object.visible=false;});
     }
-    const cue=game.mode==='menu'||reducedEffects?null:abilities.ceremony(game.clock);
+    const cue=sets.stop||game.mode==='menu'||reducedEffects?null:abilities.ceremony(game.clock);
     const castLight=cue&&gentle?{...cue,flash:cue.flash*.31,shake:0,fov:0}:cue;
     const impact=feedback.cue(gentle);
     const renderCue={shake:Math.min(1.95,impact.shake+(castLight?.shake??0)),
@@ -871,7 +967,9 @@ function animate(now) {
     ceremonyOverlay.style.opacity=String(castLight?Math.min(.84,castLight.shadow*.68+castLight.flash*.23):0);
     if(castLight) ceremonyOverlay.style.setProperty('--ceremony-tint','#'+castLight.color.toString(16).padStart(6,'0'));
     arena.setStorm(game.mode==='menu'||reducedEffects?0:visuals.stormIntensity*(gentle?.35:1),castLight);
-    arena.draw(now,renderCue,ultimates.render);
+    document.body.classList.toggle('time-stop',!!sets.stop);
+    arena.draw(now,sets.stop?null:renderCue,sets.stop?
+      (r,c)=>drawFreeze(r,c,scene,foes,sets.stop):ultimates.render);
     drawing=false;
     if (failedDraws) {
       failedDraws=0;
