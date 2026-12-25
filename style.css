@@ -187,3 +187,22 @@ body:has(#lesson:not([hidden])) #lookMode{display:none}
   body.play #spells:has(.spell.ultimate) .spell.ultimate{min-width:148px}
   body.play #spells:has(.spell.ultimate) .spell:not(.ultimate) i{display:none}
 }
+
+#inputChoice,#primer{width:min(650px,94vw);color:var(--white);background:#191327;border:1px solid #a27fbd88;border-radius:16px;padding:24px}
+#inputChoice::backdrop{background:#10091dda}
+#guideActions{justify-content:flex-end;margin-top:20px}
+#guideActions button:last-child,#keyboardChoice{background:#f6d796;color:#28183a}
+#guideBody .route{margin:16px 0;padding:16px;border-radius:12px;text-align:center;background:#322248;color:#ffdb96;font-weight:700;line-height:2}
+.schoolGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.schoolGrid>div{padding:12px;border-radius:9px;background:#302441;border-left:3px solid var(--ink)}
+.schoolGrid b{color:var(--ink);margin-right:8px}
+#guideBody .schoolGrid p{margin:6px 0 0;font-size:13px}
+#draft button.suggested{outline:2px solid #ffe3a5;box-shadow:0 0 18px #efb75766}
+#draft button.suggested:before{content:'➜ ';color:#ffda84}
+#lesson.urgent{border-color:#ffc668;background:#412716f5;color:#ffde98}
+body.gestureMode .keyboardHint,body:not(.gestureMode) .gestureHint{display:none}
+body:has(#lesson:not([hidden])) #ultMeter.ready{outline:2px solid #ffe68c}
+body:not(.gestureMode) #spells .spell span,body:not(.gestureMode) #ultMeter small,body.gestureMode #spells kbd{display:none!important}
+body:not(.gestureMode) #ultMeter span:before{content:'7 · '}
+body.gestureMode #spells .spell span{display:block!important;font-size:12px}
+@media(max-width:520px){.schoolGrid{grid-template-columns:1fr}}

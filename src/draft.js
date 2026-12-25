@@ -25,7 +25,7 @@ export function draft(run,stage,ready,quit){
   function show(title){
     dialog.innerHTML='<div class="draft-top"><small></small><b></b></div><h2 id="draftTitle"></h2>'+
       '<div class="choices"></div><div class="draft-actions"></div><div class="deck"></div>';
-    dialog.querySelector('small').textContent='第 '+(run.stage+1)+' / 10 關　'+stage.name;
+    dialog.querySelector('small').textContent='第 '+(run.stage+1)+(run.lesson?' / 4 關　':' / 10 關　')+stage.name;
     dialog.querySelector('b').textContent='◆ '+run.points+' 點';
     dialog.querySelector('h2').textContent=title;
     const grid=dialog.querySelector('.choices'), actions=dialog.querySelector('.draft-actions');
@@ -69,9 +69,13 @@ export function draft(run,stage,ready,quit){
     for(const id of ids){
       const s=spells[id], key=s.category;
       const card=button(grid,'',()=>select(id,paid,back),false,key);
+      if(run.lesson){
+        card.disabled=run.needsRefresh||key!==run.lesson;
+        if(!card.disabled)card.classList.add('suggested');
+      }
       const damage=cardDamage(id);
       card.classList.add('draft-card');
-      const rows=[['small',label(key)],['small','冷卻 '+s.cooldown+' 秒'],
+      const rows=[['small',label(key)],['small','冷卻 '+(run.lesson?s.cooldown/2:s.cooldown)+' 秒'],
         ['strong',s.name],['span',s.description]];
       if(damage) rows.push(['small','傷害 '+damage]);
       for(const [tag,value] of rows){
@@ -97,7 +101,12 @@ export function draft(run,stage,ready,quit){
   function offer(){
     const {grid,actions}=show('選擇招式'+(run.stage===0?'　'+(4-run.remaining)+' / 3':''));
     cards(grid,run.offer,false,offer);
-    button(actions,'刷新 · '+run.price+' 點',()=>{if(run.refresh()) offer();},run.points<run.price);
+    if(run.lesson){
+      dialog.querySelector('h2').textContent=run.needsRefresh?'↓ 先花 1 點刷新，下一次需 2 點':
+        '選擇亮起的'+label(run.lesson)+'系招式　'+(run.held.length+1)+' / 6';
+    }
+    const refresh=button(actions,'刷新 · '+run.price+' 點',()=>{if(run.refresh()) offer();},run.points<run.price||Boolean(run.lesson&&!run.needsRefresh));
+    if(run.needsRefresh)refresh.classList.add('suggested');
     button(actions,'自選 · 7 點',library,run.points<7);
     if(run.held.length===6) button(actions,'跳過',()=>commit(null,-1,false));
     button(actions,'放棄闖關',()=>{

@@ -26,7 +26,7 @@
   <div class="controls"><kbd>W A S D</kbd> 移動　 自動鎖敵　<kbd>Q / E</kbd> 切換　 <kbd>空白鍵 ×2</kbd> 二段跳　 <kbd>Shift</kbd> 閃避　 <kbd>P</kbd> 暫停</div>
   <div class="hint">普通技能 1～6 · 大招 7　<span data-ultimate></span></div>
 </main>
-<section id="overlay" hidden><h2 id="overlayTitle"></h2><p id="overlayText"></p><button id="resume"></button><button id="home">返回首頁</button></section>
+<section id="overlay" hidden><h2 id="overlayTitle"></h2><p id="overlayText"></p><button id="resume"></button><button id="retryLesson" hidden>重新教學</button><button id="home">返回首頁</button></section>
 <div id="hud" hidden><div id="stage"></div><div class="health-label">生命 <b id="hp">100</b></div><progress id="health" max="100" value="100"></progress><div id="enemies"></div><div id="setStatus" hidden></div>
   <section id="survivalHud" hidden aria-label="無盡模式進度">
     <div id="survivalTime"></div>
@@ -60,17 +60,15 @@
   <div id="sequence"></div>
 </aside>
 <footer id="spells" aria-label="已裝備技能"></footer>
+<dialog id="inputChoice">
+  <h2>選擇施法提示</h2>
+  <p>使用攝影機辨識手勢，或在技能欄顯示數字鍵。</p>
+  <button id="keyboardChoice">使用鍵盤</button>
+  <button id="gestureChoice">使用攝影機</button>
+</dialog>
 <dialog id="primer" aria-labelledby="primerTitle">
-  <div class="loadout-head"><h2 id="primerTitle">新手教學</h2><form method="dialog"><button>返回</button></form></div>
-  <p>跟著提示在訓練場完成五個動作。全程可用鍵盤，練習配置不會覆蓋你的裝備。</p>
-  <h3>普通技能 · 每格一個手勢</h3>
-  <div id="lessonSlots"></div>
-  <section class="ultimateLesson">
-    <strong>大招　<kbd>7</kbd>　<span data-ultimate></span></strong>
-    <p data-instructions></p>
-    <p>闖關時，在金、木、水、火、土或異界任一流派集齊四招即可解鎖。施放普通技能 6 次充滿，死亡筆記本需 10 次並鎖定敵人。訓練場可直接發動。</p>
-  </section>
-  <div class="lessonActions"><button id="beginLesson">開始實作</button><button id="lessonCamera">開啟攝影機並開始</button></div>
+  <div class="loadout-head"><h2 id="primerTitle"></h2><form method="dialog"><button id="guideExit">返回</button></form></div>
+  <div id="guideBody"></div><div class="lessonActions" id="guideActions"></div>
 </dialog>
 <section id="lesson" hidden aria-live="polite" aria-label="新手教學進度">
   <div><b id="lessonStep"></b><span id="lessonSkip"></span></div>
@@ -121,7 +119,7 @@
   </fieldset>
   <p id="endlessDescription" hidden>敵人會持續出現，每五分鐘出現一名首領。靠近擊敗敵人留下的經驗結晶，即可吸收並升級。</p>
   <button id="beginEndless" type="button" hidden>開始無盡</button>
-  <div id="stageList"><p>依序挑戰十關。首關選三招，之後每關選一招。集齊同流派四招解鎖大招，六招啟動流派專屬能力。異界大招「死亡筆記本」需施放 10 次普通招式並鎖定敵人，其他大招需 6 次。充能完成後按 7 或做出「<span data-ultimate></span>」。</p><button id="beginCampaign">進入選招</button></div>
+  <div id="stageList"><p>依序挑戰十關。首關選三招，之後每關選一招。集齊同流派四招解鎖大招，六招啟動流派專屬能力。異界大招「死亡筆記本」需施放 10 次普通招式並鎖定敵人，其他大招需 6 次。充能完成後<span class="keyboardHint">按 7</span><span class="gestureHint">做出「<span data-ultimate></span>」</span>。</p><button id="beginCampaign">進入選招</button></div>
 </dialog>
 <dialog id="loadout" aria-labelledby="loadoutTitle">
   <div class="loadout-head">
