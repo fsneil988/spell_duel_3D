@@ -10,7 +10,8 @@ export class PoolCycle {
     this.random=random;
     this.reset(0);
   }
-  reset(bound){
+  reset(bound,count=3){
+    this.count=count;
     this.bound=bound;
     this.age=this.stay=0;
     this.sites=[];
@@ -25,13 +26,13 @@ export class PoolCycle {
       // Test the whole circle against scenery, including raised platforms.
       if(this.terrain.canOccupy(p,0,poolRadius+.08,0)) this.sites.push(p);
     };
-    for(let i=0;i<96 && this.sites.length<3;i++){
+    for(let i=0;i<96 && this.sites.length<this.count;i++){
       const a=this.random()*tau,d=Math.sqrt(this.random())*limit;
       tryPlace(d*Math.cos(a),d*Math.sin(a));
     }
     // Fallback for crowded arenas.
-    for(let r=2;r<limit && this.sites.length<3;r+=2)
-      for(let i=0;i<32 && this.sites.length<3;i++)
+    for(let r=2;r<limit && this.sites.length<this.count;r+=2)
+      for(let i=0;i<32 && this.sites.length<this.count;i++)
         tryPlace(r*Math.cos(i*tau/32),r*Math.sin(i*tau/32));
   }
   advance(dt,feet,grounded,heal){
@@ -109,7 +110,7 @@ export function setupHealingPools(scene,terrain){
   const cycle=new PoolCycle(terrain);
   const age={value:0},fade={value:1};
   const disc=new T.PlaneGeometry(poolRadius*2.8,poolRadius*2.8);
-  const groups=Array.from({length:3},()=>{
+  const groups=Array.from({length:5},()=>{
     const group=new T.Group();
     const uniforms={age,fade,boost:{value:0}};
     const light=new T.Mesh(disc,new T.ShaderMaterial({
@@ -152,7 +153,7 @@ export function setupHealingPools(scene,terrain){
     });
   }
   return {
-    reset(bound=0){cycle.reset(bound);draw();},
+    reset(bound=0,count=3){cycle.reset(bound,count);draw();},
     update(dt,player,eyeHeight,grounded,heal){
       feet.copy(player);
       feet.y-=eyeHeight;

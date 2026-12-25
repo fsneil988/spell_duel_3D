@@ -11,7 +11,7 @@
 <body>
 <div id="world"></div>
 <div id="ceremonyOverlay" aria-hidden="true"></div>
-<header><div class="brand"><b>✦</b> 裂隙術士 <small>ARCANE RIFT</small></div><div class="header-actions"><button id="relock" type="button" hidden>重新鎖定滑鼠</button><button id="sound" type="button" aria-pressed="false">靜音</button><button id="trainingEquip" hidden>換技能 <kbd>T</kbd></button><button id="practiceButton" hidden>手勢練習</button></div></header>
+<header><div class="brand"><b>✦</b> 裂隙術士 <small>ARCANE RIFT</small></div><div class="header-actions"><button id="relock" type="button" hidden>重新鎖定滑鼠</button><button id="sound" type="button" aria-pressed="false">靜音</button><button id="testTrigger" hidden>模擬觸發</button><button id="testSet" hidden aria-pressed="false">套裝關閉</button><button id="trainingEquip" hidden>換技能 <kbd>T</kbd></button><button id="practiceButton" hidden>手勢練習</button></div></header>
 <main id="menu">
   <div class="eyebrow">第三人稱 · 3D 手勢施法</div>
   <h1>裂隙術士</h1>
@@ -21,11 +21,12 @@
   <button id="endlessStart">無盡模式</button>
   <button id="enable">開啟攝影機練習</button>
   <button id="equipment">技能裝備</button>
+  <button id="developer">開發者模式</button>
   <div class="controls"><kbd>W A S D</kbd> 移動　 自動鎖敵　<kbd>Q / E</kbd> 切換　 <kbd>空白鍵 ×2</kbd> 二段跳　 <kbd>Shift</kbd> 閃避　 <kbd>P</kbd> 暫停</div>
   <div class="hint">普通技能 1～6 · 大招 7</div>
 </main>
 <section id="overlay" hidden><h2 id="overlayTitle"></h2><p id="overlayText"></p><button id="resume"></button><button id="home">返回首頁</button></section>
-<div id="hud" hidden><div id="stage"></div><div class="health-label">生命 <b id="hp">100</b></div><progress id="health" max="100" value="100"></progress><div id="enemies"></div>
+<div id="hud" hidden><div id="stage"></div><div class="health-label">生命 <b id="hp">100</b></div><progress id="health" max="100" value="100"></progress><div id="enemies"></div><div id="setStatus" hidden></div>
   <section id="survivalHud" hidden aria-label="無盡模式進度">
     <div id="survivalTime"></div>
     <div id="survivalLevel"></div>
@@ -73,6 +74,19 @@
     <ul id="trainingComparison"></ul>
   </section>
 </dialog>
+<dialog id="devSetup" aria-labelledby="devTitle">
+  <div class="loadout-head"><h2 id="devTitle">開發者模式</h2><form method="dialog"><button>返回</button></form></div>
+  <div class="dev-options">
+    <label>起始關卡 <select id="devStage"></select></label>
+    <label>難度 <select id="devDifficulty"><option value="easy">簡單</option><option value="normal" selected>普通</option><option value="hard">困難</option></select></label>
+    <b>免扣血</b>
+  </div>
+  <p>可選 0～6 招，依點選順序裝備。直接進入戰鬥，過關後恢復四選一。</p>
+  <div id="devTypes" aria-label="招式分類"></div>
+  <div id="devSkills"></div>
+  <div id="devDeck" aria-label="已選招式"></div>
+  <div class="dev-actions"><span id="devCount" aria-live="polite"></span><button id="devClear">清空</button><button id="devBegin">開始測試</button></div>
+</dialog>
 <dialog id="stageSelect" aria-labelledby="stageSelectTitle">
   <div class="loadout-head">
     <h2 id="stageSelectTitle">開始闖關</h2>
@@ -86,7 +100,7 @@
   </fieldset>
   <p id="endlessDescription" hidden>敵人會持續出現，每五分鐘出現一名首領。靠近擊敗敵人留下的經驗結晶，即可吸收並升級。</p>
   <button id="beginEndless" type="button" hidden>開始無盡</button>
-  <div id="stageList"><p>依序挑戰十關。首關選三招，之後每關選一招。集齊同流派四招解鎖大招，六招提升移速、傷害與減傷各 20%。異界大招「死亡筆記本」需施放 10 次普通招式並鎖定敵人，其他大招需 6 次。</p><button id="beginCampaign">進入選招</button></div>
+  <div id="stageList"><p>依序挑戰十關。首關選三招，之後每關選一招。集齊同流派四招解鎖大招，六招啟動流派專屬能力。異界大招「死亡筆記本」需施放 10 次普通招式並鎖定敵人，其他大招需 6 次。</p><button id="beginCampaign">進入選招</button></div>
 </dialog>
 <dialog id="loadout" aria-labelledby="loadoutTitle">
   <div class="loadout-head">

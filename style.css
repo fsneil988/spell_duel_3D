@@ -120,3 +120,33 @@ body.death-note::after{display:none}
   .choices .draft-card{grid-template-columns:1fr;grid-template-rows:auto auto auto 1fr auto}
   .draft-card>:nth-child(2){text-align:left}
 }
+
+#setStatus{margin-top:7px;white-space:pre-line;font-size:.85rem;color:#ffdf95;line-height:1.55;text-shadow:0 1px 4px #140d20;max-width:265px}
+#testSet[aria-pressed=true]{background:#51402a;border-color:#ffdc88}
+.critical-hit{position:fixed;z-index:6;pointer-events:none;font:bold 32px system-ui;color:#ffdb44;text-shadow:0 2px 4px #682912,0 0 10px #ffd64a}
+
+#developer{color:#a2ffde;border-color:#79d9bd77}
+#devSetup{width:min(840px,95vw);max-height:94dvh;background:linear-gradient(140deg,#27203b,#141020);border:1px solid #6c5b8b;border-radius:18px;color:var(--white);padding:clamp(14px,3vw,26px)}
+#devSetup::backdrop{background:#090716cb;backdrop-filter:blur(6px)}
+#devSetup h2{margin:0}
+#devSetup p{color:var(--muted);font-size:.9rem}
+.dev-options,#devTypes,.dev-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.dev-options{margin-top:12px;gap:16px}
+.dev-options b{color:#9dffda}
+.dev-options select{border:1px solid var(--line);background:#181326;border-radius:7px;font:inherit;padding:6px}
+#devSetup button{padding:7px 11px;font-size:.9rem}
+#devSetup button:disabled{cursor:default;opacity:.48}
+#devSetup [aria-pressed=true]{background:#493266;border-color:#ddbbff}
+#devSkills,#devDeck{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:14px 0}
+#devSkills{max-height:34dvh;overflow:auto;scrollbar-color:#766192 transparent}
+#devSkills button{text-align:left;border-left:3px solid var(--accent)}
+#devSkills small{display:block;color:#d3c7e1;font-weight:400}
+#devDeck{grid-template-columns:repeat(6,minmax(0,1fr))}
+#devDeck button{font-size:.78rem;padding:7px 3px}
+#devCount{margin-right:auto;color:#dac9f6}
+#devBegin{background:#b8f6d7;color:#112b26}
+#devBegin:hover{background:#e3fff0}
+@media(max-width:640px){#devSkills{grid-template-columns:repeat(2,minmax(0,1fr))}#devDeck{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-height:640px){#menu{max-height:78vh;overflow:auto}}
+
+body.time-stop::after{display:none}
