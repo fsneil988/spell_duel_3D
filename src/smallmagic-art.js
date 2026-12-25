@@ -28,6 +28,7 @@ const styles={
   spring:['echo',0xffc795,5,.66,5.1,.74,'trace'],
   triplet:['blade',0x58eec9,3,-.93,5.7,.63,'slash'],
   cloud:['bolt',0x5e86fd,8,1.46,3.6,1.42,'trace'],
-  heel:['flame',0xff5526,6,1.33,4.8,.81,'flame']
+  heel:['flame',0xff5526,6,1.33,4.8,.81,'flame'],
+  eclipse:['portal',0xc9484f,9,1.20,5.5,1.04,'flame']
 };
 export const smallMagicStyle=form=>styles[form];
