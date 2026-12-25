@@ -1,3 +1,4 @@
+import {spawnSentry,updateSentry} from '../src/ambush.js';
 import {test} from 'node:test';
 import {cardDamage} from '../src/card-damage.js';
 import {createGroupLock} from '../src/target-lock.js';
@@ -853,5 +854,27 @@ test('Rimuru hits only the player within 60% of the arena radius',()=>{
     for(let i=0;i<120;i++) combat.update(.1);
     assert.deepEqual(hits,distance<17.4?spells.slashes.hits.map(hit=>hit*.36):[]);
     assert.equal(scene.children.length,0);
+  }
+});
+
+
+test('maze sentries spot the metal guard independently of the player',()=>{
+  for(const index of [0,2]){
+    const f={body:{position:new Vector3(),rotation:{}},type:{height:1}};
+    spawnSentry(index,()=>f);
+    const player=new Vector3(0,1.65,24);
+    const guard={hp:250,position:f.sentry.anchor.clone().add(new Vector3(2,0,0))};
+    guard.position.y=1.65;
+    const terrain={blocks:()=>true};
+    const step=()=>updateSentry(f,player,terrain,.88,1,.1,guard);
+    step();
+    assert.ok(f.sentry&&!f.sentry.landing);
+    terrain.blocks=()=>false;
+    guard.hp=0;
+    step();
+    assert.ok(f.sentry&&!f.sentry.landing);
+    guard.hp=250;
+    for(let i=0;i<7&&f.sentry;i++)step();
+    assert.equal(f.sentry,null);
   }
 });

@@ -44,13 +44,15 @@ export function sight(post,player,terrain,width){
   return forward>0?'alert':'behind';
 }
 
-export function updateSentry(f,player,terrain,width,now,dt){
+export function updateSentry(f,player,terrain,width,now,dt,guard=null){
   const post=f.sentry;
   const {anchor,dx,dz,high}=post;
   const p=f.body.position;
   if(!post.landing){
     p.copy(anchor);
-    if(f.frozenUntil>now||sight(post,player,terrain,width)!=='alert')return true;
+    if(f.frozenUntil>now)return true;
+    const seesGuard=guard?.hp>0&&sight(post,guard.position,terrain,width)==='alert';
+    if(!seesGuard&&sight(post,player,terrain,width)!=='alert')return true;
     if(!high){
       f.sentry=null;
       f.attack=now+.35;
