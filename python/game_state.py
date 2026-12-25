@@ -22,7 +22,14 @@ class GameState:
         self.releases = []
         self.survival = Survival()
 
-    def tick(self, dt):
+    def tick(self, dt, freeze_player=False):
+        if freeze_player:
+            for key, end in self.cooldowns.items():
+                if end > self.clock:
+                    self.cooldowns[key] += dt
+            if self.shield > self.clock:
+                self.shield += dt
+            self.releases = [(key, end+dt) for key, end in self.releases]
         self.clock += dt
         return self.clock
 

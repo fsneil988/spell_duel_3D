@@ -1,3 +1,4 @@
+import {arrowName} from './campaign.js';
 import {python} from './python-runtime.js';
 import {names,slotPoses,ultimateGesture} from './gestures.js';
 import {categories,defaultLoadout,maxEquipped,ultimateIds,normalizeLoadout,spellPower,spells} from './spells.js';
@@ -99,8 +100,13 @@ export function setupLoadout(onChange) {
       meter.id='ultMeter';
       meter.innerHTML='<strong></strong><span></span><small></small>';
       meter.querySelector('small').textContent=ultimateGesture;
-      meter.querySelector('strong').textContent=run.ultimate?spells[run.ultimate].name:'未解鎖';
-      meter.title=run.ultimate?spells[run.ultimate].name:'任一流派集齊四招';
+      meter.querySelector('strong').textContent=run.unity?arrowName:run.ultimate?spells[run.ultimate].name:'未解鎖';
+      meter.title=run.unity?arrowName:run.ultimate?spells[run.ultimate].name:'任一流派集齊四招';
+      if(run.unity){
+        meter.className='unity';
+        meter.querySelector('strong').textContent='虹彩神矢';
+        meter.insertAdjacentHTML('afterbegin','<div class="prismDial"></div>');
+      }
       bar.append(meter);
       this.meter(run);
     },
@@ -108,6 +114,17 @@ export function setupLoadout(onChange) {
       const meter=document.getElementById('ultMeter');
       meter.style.setProperty('--fill',(run.ultimate?run.charge*100/run.chargeLimit:0)+'%');
       meter.classList.toggle('ready',Boolean(run.ultimate)&&run.charge===run.chargeLimit);
+      if(run.unity){
+        const colors=[['#513915','#ab780d','#ffdf53'],['#143923','#217e49','#67ff91'],['#132846','#2469ac','#6feaff'],['#431620','#ac3321','#ff6046'],['#382434','#8c573b','#ffab68']];
+        const wedges=run.sectors.map((n,i)=>colors[i][n]+' '+i*72+'deg '+(i+1)*72+'deg');
+        const gleam=run.sectors.map((n,i)=>(n===2?'#fff':'transparent')+' '+i*72+'deg '+(i+1)*72+'deg');
+        const dial=meter.querySelector('.prismDial');
+        dial.style.setProperty('--sectors','conic-gradient('+wedges.join(',')+')');
+        dial.style.setProperty('--shine','conic-gradient('+gleam.join(',')+')');
+        meter.querySelector('span').textContent=run.charge+'/10';
+        meter.querySelector('strong').textContent=run.resonance?'共鳴 × '+run.resonance:'虹彩神矢';
+        return;
+      }
       meter.querySelector('span').textContent=run.ultimate?(run.charge===run.chargeLimit?'可發動':run.charge+'/'+run.chargeLimit):'同流派四招';
     },
     get open(){return dialog.open;},

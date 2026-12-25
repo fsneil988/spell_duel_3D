@@ -1,4 +1,7 @@
 export const schools = ['metal','wood','water','fire','earth','otherworld'];
+export const five=schools.slice(0,5);
+export const arrowId='prism_arrow';
+export const arrowName='六界終焉・虹彩神矢';
 export const types = [...schools,'time','space'];
 export const finishers = {metal:'lances',wood:'slashes',water:'rainbow',fire:'godblade',earth:'doom',otherworld:'death_note'};
 
@@ -100,13 +103,41 @@ export class Campaign {
   }
   applyBonuses(){
       const counts=this.counts();
-      this.ultimate=finishers[schools.find(key=>counts[key]>=4)];
-      this.damage=1+this.points/100;
+      this.unity=five.every(key=>counts[key]>0);
+      this.sectors=five.map(()=>0);
+      this.charge=this.resonance=this.comboTime=this.awake=0;
+      this.previous=null;
+      this.ultimate=this.unity?arrowId:finishers[schools.find(key=>counts[key]>=4)];
+      this.damage=1+this.points/100+(this.unity?.2:0);
   }
   get chargeLimit() {
-    return this.ultimate==='death_note'?10:6;
+    return this.unity||this.ultimate==='death_note'?10:6;
+  }
+  advance(dt){
+    if(!this.unity)return;
+    this.awake=Math.max(0,this.awake-dt);
+    this.comboTime=Math.max(0,this.comboTime-dt);
+    if(!this.comboTime){this.previous=null;this.resonance=0;}
   }
   cast(id) {
+    if(this.unity){
+      if(id===arrowId&&this.charge===10){
+        this.sectors.fill(0);
+        this.charge=0;
+        this.awake=8;
+        return true;
+      }
+      if(!this.held.includes(id))return false;
+      const i=five.indexOf(this.spells[id].category);
+      if(i<0)return false;
+      if(this.previous!==null&&this.previous!==i){
+        this.resonance=Math.min(6,this.resonance+1);
+        this.comboTime=6;
+      }else if(this.previous===null)this.comboTime=6;
+      this.previous=i;
+      if(this.sectors[i]<2){this.sectors[i]++;this.charge++;}
+      return true;
+    }
     if(this.held.includes(id)) this.charge=Math.min(this.chargeLimit,this.charge+1);
     else if(this.ultimate && id===this.ultimate && this.charge===this.chargeLimit) this.charge=0;
     else return false;

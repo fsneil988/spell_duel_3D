@@ -2,7 +2,7 @@ import {classify,names,GestureSequence} from './gestures.js';
 
 const edges = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[17,0]];
 
-export function setupCamera({emit,accept,onPose}) {
+export function setupCamera({emit,accept,onPose,onStop}) {
   const get = id => document.getElementById(id);
   const video = get('video');
   const canvas = get('hand');
@@ -32,6 +32,7 @@ export function setupCamera({emit,accept,onPose}) {
     enable.disabled=false;
     stream?.getTracks().forEach(track=>track.stop());
     stream = video.srcObject = null;
+    onStop?.();
     reset();
     feed.hidden = toggle.hidden = true;
     enable.textContent = '開啟攝影機練習';

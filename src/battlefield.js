@@ -481,7 +481,11 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
     if(!charge.hit&&gap(player,p)<2.1){harm(25);charge.hit=true;}
     if(pillar||t>=charge.end||Math.hypot(p.x,p.z)>limit-1){boss.ramming=false;charge=null;}
   }
-  function update(dt){
+  function update(dt,suspended=false){
+    if(suspended){
+      if(slow>t)slow+=dt;
+      if(invincible>t)invincible+=dt;
+    }
     t+=dt;
     for(const item of [...boxes])if(item.end<=t)dropBox(item);
     for(let i=pads.length-1;i>=0;i--)if(t>=pads[i].end)dispose(pads.splice(i,1)[0].node);
@@ -510,7 +514,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
         terrain.move(p,d.multiplyScalar(dt*4.5),goblin.collisionBase,.48);
       }
     }
-    for(const door of doors)if(t>=portalReady&&gap(player,door.from)<1.55){
+    for(const door of doors)if(!suspended&&t>=portalReady&&gap(player,door.from)<1.55){
       const exit=door.to.clone();
       exit.z-=Math.sign(exit.z)*5.35;
       if(!warp(exit.setY(1.65)))continue;
@@ -577,7 +581,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
     }
     for(const [f,node] of tags)if(!visible.has(f)){node.remove();tags.delete(f);}
   }
-  return {get maze(){return mazeWalls.length>0;},clearMaze,props,reset,start,update,draw,bosses,dead,phaseDamage,area,visual,thermal,wall,strike,movement,
+  return {get edge(){return limit;},get maze(){return mazeWalls.length>0;},clearMaze,props,reset,start,update,draw,bosses,dead,phaseDamage,area,visual,thermal,wall,strike,movement,
     addDamage(k,n){damageLog[k]=(damageLog[k]??0)+n;},
     speed:()=> (slow>t?.7:1)*(1+(run?.haste??0)),
     protected:f=>f.portalShield>t,
