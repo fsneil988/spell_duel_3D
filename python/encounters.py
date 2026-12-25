@@ -48,7 +48,7 @@ DIFFICULTIES = {
 }
 
 stages.extend([
-    dict(name='沉月廢都', setting='月蝕石環', detail='斷牆迴廊 · 領主與巨衛', accent='#c6a9ff',
+    dict(name='沉月廢都', setting='月蝕石環', detail='斷牆迴廊 · 魔虛羅與兩面宿儺', accent='#c6a9ff',
          enemies=[['brute',0,7],['blade',-5,6],['blade',6,7],['shooter',-10,0],
                   ['shooter',9,-3],['oracle',0,-12],['brute',-6,-8],['warden',5,-10]]),
     dict(name='霜蝕深窟', setting='極光冰壁', detail='交錯冰階 · 赤鬃獅王', accent='#8cead6',

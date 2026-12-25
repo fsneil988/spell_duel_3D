@@ -390,3 +390,41 @@ for(const [id,base] of [['ringHook','blade'],['ringSlam','brute'],['ringShot','s
     assert.ok(fists().every((p,j)=>p.distanceTo(rest[j])<.05));
   });
 }
+
+test('sixth stage bosses have independent animated rigs and planted feet',()=>{
+  const type=enemyTypes.warden;
+  for(const [id,feature] of [['mahoraga','eightSpokes'],['sukuna','sealArm1']]){
+    const model=createEnemyModel(id,type);
+    const bone=name=>model.root.getObjectByName(name);
+    model.root.position.y=type.height+.43;
+    const rest=bone(feature).quaternion.clone();
+    for(let i=0;i<30;i++){
+      if(i===20) model.release(1);
+      model.draw(i*.05,i<10?1:0,i>=10&&i<20?(i-9)/10:0,.43,i<15?1:2);
+      model.root.updateMatrixWorld(true);
+      const feet=[-1,1].map(s=>new Box3().setFromObject(bone('ankle'+s),true).min.y);
+      assert.ok(Math.abs(Math.min(...feet)-.43)<.004);
+      if(i===22) assert.ok(rest.angleTo(bone(feature).quaternion)>.1);
+    }
+  }
+});
+
+for(const [id,base] of [['gojoBlade','blade'],['gojoBrute','brute'],['gojoShooter','shooter'],['gojoOracle','oracle']]){
+  test(id+' plants its boots and returns to the two-finger stance after casting',()=>{
+    const type=enemyTypes[base],model=createEnemyModel(id,type),floor=.86;
+    model.root.position.y=floor+type.height;
+    const bone=name=>model.root.getObjectByName(name);
+    assert.ok(bone('blindfold'));
+    const hand=()=>bone('signHand').getWorldPosition(new Vector3());
+    const rest=hand();
+    for(let i=0;i<44;i++){
+      if(i===24) model.release(.96);
+      model.draw(i*.04,i<12?1:0,i>=12&&i<24?(i-11)/12:0,floor);
+      model.root.updateMatrixWorld(true);
+      const feet=[-1,1].map(s=>new Box3().setFromObject(bone('ankle'+s),true).min.y);
+      assert.ok(Math.abs(Math.min(...feet)-floor)<.004);
+      if(i===26) assert.ok(hand().distanceTo(rest)>.24);
+    }
+    assert.ok(hand().distanceTo(rest)<.04);
+  });
+}

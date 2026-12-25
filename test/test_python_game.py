@@ -86,6 +86,20 @@ class GameStateTests(unittest.TestCase):
 
 
 class PhysicsAndEnemyTests(unittest.TestCase):
+    def test_twin_boss_roles_and_clear_condition(self):
+        from enemies import boss_action
+        for phase in (1, 2):
+            self.assertEqual(boss_action('mahoraga', 'warden', 0, 7, phase), '')
+            self.assertEqual(boss_action('mahoraga', 'warden', 0, 2, phase), 'slash')
+            self.assertEqual(boss_action('mahoraga', 'warden', 1, 2, phase), 'slam')
+            self.assertEqual(boss_action('sukuna', 'warden', 0, 7, phase), 'barrage')
+            self.assertEqual(boss_action('sukuna', 'warden', 1, 7, phase), 'storm')
+        game = GameState()
+        game.stage = 5
+        game.reset('battle')
+        self.assertEqual([game.outcome(n) for n in (2, 1, 0)], ['', '', 'win'])
+
+
     def test_stage_architecture_matches_cover_and_spawn_clearance(self):
         from stage_models import stage_models
         from model_config import LAYOUTS

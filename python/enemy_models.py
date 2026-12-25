@@ -2033,10 +2033,355 @@ def ring_pose(kind,time,moving,windup,age):
     return stride,pose
 
 
+def twin_legs(white):
+    thigh,shin,foot=[Bone([],name) for name in ('thigh','shin','foot')]
+    cloth=0x191b20 if white else 0x444859
+    skin=0xe9e6e1 if white else 0xc58069
+    thigh.hull(cloth,ZERO,[(-.477,.193,.196),(-.361,.174,.192),
+                           (-.143,.152,.157),(.076,.153,.154)],24)
+    if white:
+        shin.hull(skin,ZERO,[(-.357,.074,.078),(-.265,.082,.091),(-.123,.127,.134),(.046,.117,.12)],18)
+        shin.hull(INK,ZERO,[(-.324,.093,.097),(-.29,.094,.098)])
+    else:
+        shin.hull(cloth,ZERO,[(-.303,.094,.101),(-.252,.152,.162),(-.14,.178,.191),(.07,.161,.17)],20)
+        for y in (-.212,-.132,-.049):
+            shin.oval(0x333749,(0,y,0),(.169,.052,.184),(.14,0,.13))
+    for j in range(13):
+        a=j*2*pi/13
+        thigh.rod(0x11121a if white else 0x272b39,(.15*sin(a),0,.157*cos(a)),
+                  (.193*sin(a),-.467,.195*cos(a)),.004,.011)
+    for j in range(-2,3):
+        foot.oval(skin,(j*.035,-.078,.241-.008*abs(j)),(.022,.029,.054))
+    return dict(hip=thigh.parts,knee=shin.parts,ankle=foot.parts)
+
+
+def twin_body(rig,body,white):
+    skin=0xe9e6e1 if white else 0xd58f78
+    pants=0x16181e if white else 0x404452
+    w=.39 if white else .325
+    body.hull(skin,ZERO,[(-.117,.236,.177),(.136,.245,.177),(.362,w,.213),
+              (.51,w,.186),(.61,.142,.133)],22)
+    body.hull(pants,ZERO,[(-.274,.301,.189),(-.106,.271,.197),(-.041,.226,.178)])
+    for j in range(3):
+        body.hull(0x574b4a if white else INK,ZERO,[(j*.029-.12,.264,.212),(j*.029-.091,.262,.208)])
+    body.oval(INK,(0,-.088,.224),(.078,.065,.05))
+    for s in SIDES:
+        body.rod(INK,(0,-.091,.226),(s*.087,-.307,.237),.032,.014)
+        body.oval(skin,(s*w*.487,.393,.135),(w*.547,.14,.111),(0,s*.143,s*.101))
+        body.oval(skin,(s*.228,.511,-.039),(.238,.115,.166),(0,0,-s*.32))
+        for j in range(3):
+            body.oval(skin,(s*.097,.228-.083*j,.156),(.108,.062,.062))
+        arm=Bone(rig,'upper'+str(s),(s*w,.472,0))
+        arm.oval(skin,(0,-.037,0),(.159,.162,.154))
+        arm.oval(skin,(0,-.213,.004),(.127,.196,.14))
+        fore=Bone(rig,'lower'+str(s),(0,-.366,0),'upper'+str(s))
+        fore.oval(skin,(0,-.059,0),(.114,.155,.119))
+        fore.hull(skin,ZERO,[(-.35,.07,.073),(-.155,.102,.104),(0,.104,.1)])
+        fore.hull(INK,ZERO,[(-.33,.085,.088),(-.297,.09,.09)])
+        fore.oval(skin,(0,-.383,.012),(.087,.102,.081))
+        for j in range(4):
+            x=(j-1.5)*.037
+            fore.rod(skin,(x,-.396,.054),(x*1.36,-.482 if white else -.546+.012*abs(j-1),.072),.022,.015)
+        if white and s<0:
+            for j in range(6):
+                y=-.275+j*.041
+                r=.096+j*.005
+                fore.hull(0x41393f,ZERO,[(y,r,r),(y+.037,r+.004,r+.005)],16)
+            blade=Bone(rig,'executionBlade',(0,-.32,.092),'lower-1')
+            blade.rod(0x343343,ZERO,(0,0,.788),.055,.002,6)
+            blade.rod(0xa09fa9,(0,.047,0),(0,0,.786),.015,0)
+        if not white:
+            arm.hull(INK,ZERO,[(-.266,.132,.141),(-.202,.134,.15)])
+    return skin,pants
+
+
+def mahoraga(rig,body):
+    skin,pants=twin_body(rig,body,True)
+    head=Bone(rig,'facetedHead',(0,.682,.105))
+    head.hull(skin,ZERO,[(-.148,.092,.123),(-.083,.134,.158),(.079,.189,.181),
+                        (.188,.157,.148),(.276,.044,.057)],18)
+    head.oval(INK,(0,-.063,.156),(.108,.047,.029))
+    for j in range(-5,6):
+        head.rod(0xbfb7ac,(j*.017,-.091,.174),(j*.017,-.037,.175),.007)
+    head.shape('lock',skin,ZERO,([(0,.227,0,.047),(0,.301,-.116,.035),
+               (.082,.266,-.295,.027),(.189,.143,-.44,.002)],))
+    for s in SIDES:
+        for row in range(2):
+            y=.022+.104*row
+            head.chain(skin,[(s*.049,y,.155,.045),(s*.211,y+.032,.062,.057),
+                       (s*.415,y+.049,-.052,.038),(s*.588,y+.171+.09*row,-.13,.001)])
+            for j in range(7):
+                x=.176+.048*j
+                head.rod(0xd4d0ce,(s*x,y+.044,-.023),(s*(x+.113),y+.13+.011*j+.052*row,-.113),.036,.002)
+        for j in range(4):
+            x=s*(j+.5)*.088
+            y=.407+.012*j*j
+            body.rod(INK,(x,y,.247),(x-s*.089,y-.021,.248),.014)
+            body.jewel(INK,(x,y-.028,.251),.022,.054,.016,-s*.36)
+    wheel=Bone(rig,'eightSpokes',(0,.377,-.046),'facetedHead')
+    wheel.ring(BRONZE,ZERO,.349,.028,(pi/2,0,0))
+    wheel.ring(GILT,ZERO,.322,.009,(pi/2,0,0))
+    for j in range(8):
+        a=j*pi/4
+        tip=(.412*cos(a),0,.412*sin(a))
+        wheel.rod(GILT,ZERO,tip,.024,.014)
+        wheel.oval(BRONZE,tip,(.051,.051,.051))
+    wheel.oval(GILT,ZERO,(.085,.046,.085))
+    return (.174,.119,.921,skin,pants),(0,.396,.249),0xffdd8a,0xffecb2
+
+
+def sukuna_head(rig,skin):
+    head=Bone(rig,'markedHead',(0,.639,.092))
+    profile=[(-.128,.039,.071,.058),(-.107,.074,.104,.039),(-.064,.102,.119,.029),
+             (-.015,.132,.132,.024),(.031,.148,.141,.017),(.085,.151,.144,.014),
+             (.143,.154,.146,.007),(.204,.134,.122,0),(.249,.082,.08,0)]
+    head.hull(skin,ZERO,profile,48)
+
+    def surface(x,y):
+        for (lo,a,b,c),(hi,d,e,f) in zip(profile,profile[1:]):
+            if y<=hi:
+                t=(y-lo)/(hi-lo)
+                w=a+(d-a)*t
+                return c+(f-c)*t+(b+(e-b)*t)*max(0,1-(x/w)**2)**.5
+        raise ValueError('Face detail outside head profile')
+
+    # Vertical sections of each marking wrap around the cheek and jaw.
+    def band(color,columns,depth):
+        # Subdivide tall panels so they follow the convex temples.
+        rows=1+int(max(top-bottom for _,bottom,top in columns)/.036)
+        for row in range(rows):
+            vertices=[]
+            for x,bottom,top in columns:
+                for k in (row,row+1):
+                    y=bottom+(top-bottom)*k/rows
+                    vertices.extend((x,y,surface(x,y)+depth))
+            head.shape('faceBand',color,ZERO,(vertices,))
+
+    def line(color,path,depth):
+        head.chain(color,[(x,y,surface(x,y)+depth,r) for x,y,r in path])
+
+    mask=0x8f392d
+    band(mask,[(-.145,.034,.103),(-.131,.001,.151),(-.114,-.012,.162),
+               (-.096,-.024,.145),(-.069,-.032,.124),(-.043,-.036,.104),
+               (-.025,-.039,.091),(-.011,-.023,.047)],.014)
+    line(0x65241e,[(-.138,.129,.011),(-.095,.133,.013),(-.049,.096,.013),
+                   (-.019,.063,.009),(-.015,-.027,.006)],.017)
+    line(0xc6674b,[(-.139,.104,.004),(-.113,.13,.005),(-.074,.106,.003)],.025)
+    # The enlarged eye sits inside the red ridge, with a second slit below.
+    for x,y,w,h,tilt in [(-.083,.065,.057,.032,-.66),(-.089,.006,.035,.009,-.53)]:
+        z=surface(x,y)
+        head.oval(0x432127,(x,y,z+.017),(w+.006,h+.006,.013),(0,-.49,tilt))
+        head.oval(0xe6d9ea,(x,y,z+.025),(w,h,.012),(0,-.49,tilt))
+    head.oval(0x372637,(-.075,.061,.181),(.021,.024,.008),(0,-.38,0))
+    head.oval(0xab7f81,(-.075,.061,.186),(.016,.019,.006),(0,-.38,0))
+    head.oval(INK,(-.072,.061,.192),(.006,.012,.004))
+    head.oval(BONE,(-.078,.069,.194),(.004,.005,.002))
+
+    band(0xf5d6ca,[(.022,.031,.032),(.041,.027,.043),(.065,.031,.055),
+                    (.085,.042,.062),(.106,.068,.07)],.005)
+    head.oval(0x78251e,(.058,.042,.154),(.013,.014,.006))
+    head.oval(INK,(.058,.043,.159),(.005,.009,.003))
+    line(0x39171c,[(.014,.028,.003),(.049,.043,.005),(.086,.06,.005),(.119,.083,.001)],.011)
+    line(0x552020,[(.011,.038,.004),(.032,.046,.008),(.073,.078,.007),(.11,.102,.001)],.01)
+    line(0x963e32,[(.006,.041,.002),(.032,.079,.003),(.045,.099,.001)],.005)
+    line(INK,[(.041,.021,.001),(.08,.027,.004),(.105,.041,.002)],.006)
+    head.rod(INK,(.113,.039,.111),(.129,.063,.102),.006,.002)
+    head.hull(skin,ZERO,[(-.031,.012,.009,.165),(-.021,.024,.023,.167),
+              (-.008,.017,.023,.172),(.049,.009,.008,.155)],12)
+    for s in SIDES:
+        head.oval(0x78382e,(s*.012,-.024,.183),(.006,.003,.003))
+        head.oval(skin,(s*.141,.016,.011),(.022,.045,.023),(0,0,-s*.25))
+        head.oval(0xa44c3f,(s*.15,.02,.026),(.011,.03,.009))
+        line(INK,[(s*.092,-.019,.002),(s*.083,-.036,.004),(s*.066,-.049,.002)],.007)
+        line(INK,[(s*.012,-.099,.003),(s*.03,-.092,.004),(s*.041,-.087,.002)],.006)
+        line(INK,[(s*.018,-.1,.005),(s*.016,-.117,.003)],.005)
+
+    def grin(x):
+        u=(x/.086)**2
+        return x,-.086+.057*u,-.047+.018*u
+    band(0x260f17,[grin(j*.0086) for j in range(-10,11)],.005)
+    for j in range(-5,6):
+        teeth=[grin(.013*j+offset) for offset in (-.0056,0,.0056)]
+        band(0xffe9ce,[(x,b+.53*(t-b),t-.003) for x,b,t in teeth],.008)
+        band(0xd7b3a5,[(x,b+.004,b+.414*(t-b)) for x,b,t in teeth],.008)
+
+    # Swept locks grow from a central widow's peak, with shorter temple strands.
+    head.oval(0xc15671,(0,.169,-.014),(.162,.116,.161))
+    for j in range(-8,9):
+        t=j/8
+        x=.146*t
+        z=.156-.083*t*t
+        y=.096+.052*abs(t)
+        head.shape('lock', (0xe86886,0xfa8396,0xd15270)[j%3],ZERO,([
+            (x,y,z-.01,.009),(1.06*x,y+.036,z+.01,.022),
+            (1.13*x,y+.089,z+.013,.018),(1.16*x,y+.147+.013*sin(j),z-.021,.001)],))
+    for j in range(82):
+        a=j*2.39996
+        r=(j/82)**.5
+        x,z=.148*r*sin(a),.145*r*cos(a)
+        y=.222-.104*r*r-.04*max(0,cos(a))**8*r
+        tip=.133+.026*sin(7.1*j)
+        head.shape('lock',(0xf17990,0xff9bab,0xcd516c,0xee728f)[j%4],ZERO,([
+            (x*.85,y,z*.84,.022),(1.13*x,y+.045,z*1.09,.034),
+            (1.23*x,y+tip*.69,z*.97-.017,.022),
+            (1.32*x+.009*sin(j),y+tip,z*.91-.039,.001)],))
+
+
+def sukuna(rig,body):
+    skin,pants=twin_body(rig,body,False)
+    sukuna_head(rig,skin)
+    body.oval(INK,(0,.106,.208),(.129,.11,.041))
+    body.oval(0xb52345,(0,.073,.239),(.084,.066,.018))
+    for j in range(-4,5):
+        body.jewel(BONE,(j*.022,.167,.244),.012,.02,.009)
+    for s in SIDES:
+        body.chain(INK,[(s*.072,.391,.244,.009),(s*.15,.447,.24,.025),
+                   (s*.221,.409,.237,.018),(s*.25,.504,.181,.026),(s*.119,.559,.112,.012)])
+        seal=Bone(rig,'sealArm'+str(s),(s*.237,.265,.036))
+        seal.rod(skin,ZERO,(s*.143,-.104,.143),.086,.072)
+        seal.rod(skin,(s*.143,-.104,.143),(s*-.149,.014,.286),.092,.059)
+        seal.rod(INK,(s*-.096,-.007,.263),(s*-.127,.007,.278),.071)
+        seal.oval(skin,(-s*.171,.048,.291),(.059,.079,.046))
+        for j in range(3):
+            seal.rod(skin,(-s*(.154+j*.021),.086,.294),(-s*(.232-j*.016),.18-j*.012,.3),.015,.009)
+    return (.165,.119,.92,skin,pants),(0,.136,.251),0xff5137,0xff765f
+
+
+def twin_pose(kind,time,moving,windup,age,phase):
+    white=kind=='mahoraga'
+    stride=sin(time*(7.4 if white else 5.7))*moving*.39
+    hit=max(0,1-abs(age-.08)/(.08 if age<.08 else .345))
+    load=windup if age>.425 else max(0,1-age/.08)
+    twist=stride*.32+.49*(hit-load) if white else stride*.26
+    pose=[('torso',.064+.02*sin(time*3)+.19*hit-.108*load,twist,0),
+          ('facetedHead' if white else 'markedHead',.028+.04*load,-twist*.6,0)]
+    if white:
+        pose.extend([('eightSpokes',.079*sin(time*2),time*(1.38 if phase==2 else .66),0),
+                     ('executionBlade',.67-.58*hit,-.28+.6*hit,0)])
+    for s in SIDES:
+        if white:
+            active=1 if s<0 else .42
+            pose.extend([('upper'+str(s),-.17-s*stride*.58-active*(1.98*load+1.32*hit),0,s*(.34+.41*load)),
+                         ('lower'+str(s),-.35-.36*load+.34*hit,0,-s*.196)])
+        else:
+            pose.extend([('upper'+str(s),-.14-s*stride*.39-.63*hit,0,s*(.77+.65*load)),
+                         ('lower'+str(s),-.66-.246*load,0,s*.41),
+                         ('sealArm'+str(s),.027*sin(time*3)-.37*hit,0,s*.04*load)])
+    return stride,pose
+
+
+GOJO_ROLES={'gojoBlade':'slash','gojoBrute':'slam','gojoShooter':'orb','gojoOracle':'storm'}
+UNIFORM, FOLD, BLINDFOLD = 0x29263e, 0x534c75, 0x080810
+
+
+def gojo_legs():
+    thigh,shin,boot=[Bone([],n) for n in ('thigh','shin','boot')]
+    thigh.hull(UNIFORM,ZERO,[(-.46,.075,.082,.01),(-.398,.086,.09,.02),
+               (-.356,.08,.088),(-.146,.103,.108),(.022,.101,.105)],16)
+    shin.hull(UNIFORM,ZERO,[(-.362,.054,.061),(-.313,.069,.076),(-.267,.064,.068),
+              (-.118,.081,.087),(-.042,.075,.082),(.015,.089,.089)],16)
+    for j in range(3):
+        shin.rod(FOLD,(-.049,-.066-.108*j,.053),(.042,-.026-.108*j,.069),.011,.002)
+    boot.hull(BLINDFOLD,ZERO,[(-.065,.063,.088),(.04,.066,.081),(.126,.061,.068)],16)
+    boot.oval(0x292835,(0,-.052,.102),(.067,.052,.101))
+    return dict(hip=thigh.parts,knee=shin.parts,ankle=boot.parts)
+
+
+def gojo(rig,body):
+    skin=0xf1c4a6
+    body.hull(UNIFORM,ZERO,[(-.202,.192,.13),(-.152,.194,.132),(-.046,.166,.115),
+              (.083,.163,.111),(.312,.205,.126),(.41,.219,.114),(.489,.103,.083)],20)
+    body.hull(UNIFORM,ZERO,[(.416,.113,.104),(.502,.097,.098),(.562,.121,.112)],18)
+    body.hull(FOLD,ZERO,[(.554,.123,.115),(.565,.124,.115)],18)
+    body.chain(0x0e0c1a,[(0,-.202,.133,.006),(0,.07,.115,.006),
+               (0,.31,.128,.006),(0,.46,.104,.006),(0,.564,.118,.007)])
+    for s in SIDES:
+        body.rod(FOLD,(s*.03,.345,.126),(s*.192,.402,.052),.009,.003)
+        body.rod(FOLD,(s*.15,-.06,.064),(s*.084,.056,.093),.007,.002)
+    head=Bone(rig,'blindfold',(0,.631,.026))
+    head.hull(skin,ZERO,[(-.102,.021,.036,.063),(-.077,.074,.089,.029),
+              (-.006,.105,.107,.013),(.083,.116,.114),(.157,.079,.076)],20)
+    head.oval(skin,(0,-.008,.118),(.015,.021,.016))
+    head.chain(0x7d4840,[(-.033,-.044,.119,.003),(0,-.048,.121,.003),(.031,-.04,.117,.002)])
+    head.hull(BLINDFOLD,ZERO,[(.007,.112,.114,.012),(.03,.121,.122,.009),
+              (.068,.119,.124,.005),(.098,.123,.121)],24,(-.086,0,0))
+    for s in SIDES:
+        head.oval(skin,(s*.108,-.001,-.006),(.017,.037,.022))
+        head.rod(0x373249,(s*.023,.032,.133),(s*.109,.068,.059),.005,.001)
+    head.oval(0xe7e4ff,(0,.12,-.014),(.129,.089,.125))
+    for j in range(58):
+        a=j*2.39996
+        r=(j/58)**.5
+        x,z=.113*r*sin(a),.11*r*cos(a)
+        y=.174-.072*r*r
+        h=.109+.034*cos(j*1.79)
+        head.shape('lock',(0xfffaff,0xd8d3ef,0xf2f4ff)[j%3],ZERO,([
+            (x,y,z-.008,.041),(x*1.24,y+h*.47,z*1.25-.012,.026),
+            (x*1.52+.015*sin(j),y+h*.82,z*1.47-.029,.012),
+            (x*1.68+.024*sin(j),y+h,z*1.65-.043,.001)],))
+    for s in SIDES:
+        sleeve=Bone(rig,'sleeve'+str(s),(s*.191,.38,0))
+        sleeve.hull(UNIFORM,ZERO,[(-.297,.063,.072),(-.224,.077,.075),
+                    (-.057,.081,.079),(.016,.08,.072),(.048,.05,.046)],14)
+        cuff=Bone(rig,'cuff'+str(s),(0,-.277,0),'sleeve'+str(s))
+        cuff.hull(UNIFORM,ZERO,[(-.256,.061,.061),(-.193,.059,.065),(-.128,.071,.075),
+                  (-.06,.064,.068),(.031,.076,.071)],14)
+        cuff.hull(FOLD,ZERO,[(-.253,.063,.063),(-.242,.065,.065)],16)
+        cuff.rod(FOLD,(-.045,-.112,.049),(.038,-.077,.063),.009,.002)
+        hand=Bone(rig,'signHand' if s<0 else 'restHand',(0,-.246,0),'cuff'+str(s))
+        hand.oval(skin,(0,-.04,0),(.037,.062,.03))
+        if s<0:
+            for j in range(2):
+                hand.chain(skin,[(-.011+j*.019,-.071,0,.011),
+                           (-.014+j*.018,-.126,0,.01),(.007-j*.021,-.175+j*.009,0,.007)])
+            for j in range(2):
+                hand.rod(skin,(-.034,-.061-j*.018,-.014),(.013,-.06-j*.018,-.029),.011)
+            hand.rod(skin,(.028,-.031,0),(.055,-.077,-.009),.013,.009)
+        else:
+            for j in range(4):
+                hand.oval(skin,(-.024+j*.016,-.078,.008),(.011,.028,.019))
+            hand.oval(skin,(-.028,-.055,.023),(.016,.029,.013),(0,0,-.32))
+    return (.099,.081,.912,BLINDFOLD,UNIFORM),(.02,.363,.127),0x94dcff,0xffffff
+
+
+def gojo_pose(kind,time,moving,windup,age):
+    role=GOJO_ROLES[kind]
+    stride=sin(time*(5.9 if role=='slam' else 8.1))*moving*.4
+    release=max(0,1-abs(age-.077)/(.077 if age<.077 else .32))
+    load=windup if age>.398 else max(0,1-age/.077)
+    twist=.23*stride+(.52 if role=='slash' else .21)*(release-load)
+    pose=[('torso',.023+.014*sin(time*2.8)+(.41 if role=='slam' else .097)*release,twist,0),
+          ('blindfold',-.025-.1*load,-.74*twist,-.053+.04*stride)]
+    for s in SIDES:
+        active=s<0 or role=='slam'
+        arm=-.18-.32*s*stride
+        elbow=-.21
+        spread=.31
+        if active:
+            arm-=.29+.26*load
+            elbow=-2.19+.16*stride
+            if role=='storm':
+                arm-=1.94*load+.81*release
+                elbow+=1.77*load+1.48*release
+            else:
+                if role=='slam':
+                    arm-=1.21*load
+                    elbow+=.96*load
+                if role=='slash':
+                    spread+=.82*load
+                arm-=1.05*release
+                elbow+=2.12*release
+        pose.extend([('sleeve'+str(s),arm,0,s*spread),
+                     ('cuff'+str(s),elbow,0,-s*(.126 if active else .714))])
+    return stride,pose
+
+
 def enemy_model(kind):
     bones=[]
     body=Bone(bones,'torso',parent='base')
-    if kind in RING_CREW:
+    if kind in GOJO_ROLES:
+        legs,aura,light,hot=gojo(bones,body)
+    elif kind in RING_CREW:
         legs,aura,light,hot=ring_fighter(bones,body,kind)
     elif kind in CINDER:
         legs,aura,light,hot=cinder_knight(bones,body,kind)
@@ -2049,6 +2394,10 @@ def enemy_model(kind):
     else:
         legs,aura,light,hot=BUILDERS[kind](bones,body)
     ornaments=leg_ornaments(*legs[1:]) if legs else {}
+    if kind in GOJO_ROLES:
+        ornaments=gojo_legs()
+    if kind in ('mahoraga','sukuna'):
+        ornaments=twin_legs(kind=='mahoraga')
     if kind in RING_CREW:
         ornaments=ring_legs()
     if kind=='tigerChampion':
@@ -2075,12 +2424,16 @@ def enemy_model(kind):
     return json.dumps(dict(bones=bones,legs=legs,ornaments=ornaments,aura=aura,light=light,hot=hot))
 
 
-BUILDERS={'tigerChampion':tiger_champion,'lionGuard':lion_guard,'blackDragon':black_dragon,'martial':martial,'raider':raider,'ashigaru':ashigaru,'ashigaruBow':lambda rig,body:ashigaru(rig,body,True),
+BUILDERS={'mahoraga':mahoraga,'sukuna':sukuna,'tigerChampion':tiger_champion,'lionGuard':lion_guard,'blackDragon':black_dragon,'martial':martial,'raider':raider,'ashigaru':ashigaru,'ashigaruBow':lambda rig,body:ashigaru(rig,body,True),
           'ronin':ronin,'reaper':reaper,'blade':blade,'shooter':shooter,'brute':brute,'oracle':oracle,'warden':warden}
 
 
 def enemy_pose(kind,time,moving,windup,since_release,phase):
     """Euler rotations per moving bone. Release follows the actual AI strike."""
+    if kind in GOJO_ROLES:
+        return gojo_pose(kind,time,moving,windup,since_release)
+    if kind in ('mahoraga','sukuna'):
+        return twin_pose(kind,time,moving,windup,since_release,phase)
     if kind in RING_CREW:
         return ring_pose(kind,time,moving,windup,since_release)
     if kind in CINDER:

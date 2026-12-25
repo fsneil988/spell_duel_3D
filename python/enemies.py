@@ -82,6 +82,21 @@ def choose_attack(enemy_id, sequence, distance):
     return action if distance <= kind['far'] else ''
 
 
+def boss_action(model, enemy_id, sequence, distance, phase):
+    if model == 'mahoraga':
+        attack = 'slam' if sequence % 2 else 'slash'
+        return attack if distance <= enemyAttacks[attack]['range'] else ''
+    if model == 'sukuna':
+        if distance <= enemyAttacks['slash']['range']:
+            return 'slash'
+        if distance <= enemyTypes[enemy_id]['far']:
+            return 'storm' if sequence % 2 else 'barrage'
+        return ''
+    if phase == 2 and 3.4 < distance <= enemyTypes[enemy_id]['far']:
+        return 'barrage' if sequence % 2 == 0 else 'storm'
+    return choose_attack(enemy_id, sequence, distance)
+
+
 def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='normal'):
     pos = foe.body.position
     x, _, z = xyz(pos)
@@ -119,9 +134,8 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
             action = 'fire'
     else:
         clear = not terrain.blocks(pos, player)
-        attack = choose_attack(foe.id, foe.sequence, distance) if now >= foe.attack else ''
-        if phase == 2 and now >= foe.attack and 3.4 < distance <= kind['far']:
-            attack = 'barrage' if foe.sequence % 2 == 0 else 'storm'
+        model = getattr(foe, 'modelId', '')
+        attack = boss_action(model, foe.id, foe.sequence, distance, phase) if now >= foe.attack else ''
         if attack and (clear or attack == 'storm'):
             foe.sequence += 1
             boss_windup = .78 if getattr(foe, 'boss', False) else 1
@@ -129,6 +143,8 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
             action = attack
         else:
             mx, mz, movement = tactical_motion(foe.id, dx, dz, distance, clear, kind['near'], foe.side)
+            if model == 'sukuna':
+                mx, mz, movement = tactical_motion('shooter', dx, dz, distance, clear, 6, foe.side)
             if foe.id == 'blade' and distance > 3:
                 intercept = screen_direction(pos, player, foes, distance)
                 if intercept:
@@ -136,6 +152,8 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
                     movement = 1
             length = hypot(mx, mz) or 1
             speed = kind['speed'] * (.35 if foe.slow > now else 1) * DIFFICULTIES[difficulty]['speed']
+            if model == 'mahoraga':
+                speed *= 1.48
             player_base = player.y - 1.65
             def clears_player(x, z, nx, nz, feet):
                 return not cylinder_blocks(x, z, nx, nz, feet, height,

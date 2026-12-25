@@ -99,7 +99,14 @@ function sculpt(parent,[kind,color,position,rotation,args],paint){
     return;
   }
   let part;
-  if(kind==='mantle') part=piece(parent,mantle(a),mat);
+  if(kind==='faceBand'){
+    const strip=new T.BufferGeometry(),indices=[];
+    strip.setAttribute('position',new T.Float32BufferAttribute(a,3));
+    for(let i=0;i<a.length/3-2;i+=2) indices.push(i,i+2,i+1,i+1,i+2,i+3);
+    strip.setIndex(indices);
+    strip.computeVertexNormals();
+    part=piece(parent,strip,mat);
+  }else if(kind==='mantle') part=piece(parent,mantle(a),mat);
   else if(kind==='lock') part=piece(parent,hairLock(a),mat);
   else if(kind==='sail') part=piece(parent,sail(a,b,c),mat);
   else if(kind==='plate') part=plate(parent,a,b,mat,...position,c);
@@ -143,7 +150,7 @@ function template(id){
     const [spacing,width,length,metal,trim]=spec.legs;
     const materials={shell:paint(metal),trim:paint(trim),dark:paint(0x151322)};
     for(const side of [-1,1]){
-      const leg=articulatedLeg(root,spacing*side,-.16,width,length,materials,1,id!=='raider'&&id!=='martial'&&!id.startsWith('north')&&!id.startsWith('shadow')&&!id.startsWith('goblin')&&!id.startsWith('ring'));
+      const leg=articulatedLeg(root,spacing*side,-.16,width,length,materials,1,!['mahoraga','sukuna','raider','martial'].includes(id)&&!id.startsWith('north')&&!id.startsWith('shadow')&&!id.startsWith('goblin')&&!id.startsWith('ring')&&!id.startsWith('gojo'));
       for(const key of ['hip','knee','ankle']){
         leg[key].name=key+side;
         for(const part of spec.ornaments[key]??[]) sculpt(leg[key],part,paint);
@@ -190,7 +197,7 @@ function twoHandedGrip(bones){
 
 export function createEnemyModel(id,type){
   if(id==='milkFrog') return createMilkFrog(type);
-  const {root:source,spec}=template(id);
+  const {root:source,spec}=template(id.startsWith('gojo')?'gojoBlade':id);
   const root=source.clone();
   root.name='enemy-'+id;
   root.scale.setScalar(type.scale);

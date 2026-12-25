@@ -6,6 +6,7 @@ import {radius} from './arena.js';
 import {createDuelist} from './duelist.js';
 import {createEnemyModel} from './enemy-models.js';
 
+const mutedTint=new Set(['blackDragon','lionGuard','tigerChampion','mahoraga','sukuna']);
 const ringNames={ringHook:'赤拳鬥士',ringSlam:'震地力士',ringShot:'氣勁拳手',ringStorm:'雷紋鬥士'};
 const cinderNames={cinderPike:'赤纓槍衛',cinderGuard:'赤纓重衛',cinderBolt:'赤纓弩衛',cinderRite:'赤纓祭衛'};
 const goblinNames={goblinBlade:'哥布林斧兵',goblinBrute:'哥布林重槌兵',goblinShooter:'哥布林弩手',goblinOracle:'哥布林薩滿'};
@@ -148,9 +149,12 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
 
   function spawn(id,x,z,stage,index,difficulty='normal',{strength=1,boss=false,duelist=null,modelId=id}={}){
     const type=duelist?{...enemyTypes[id],name:'緋髮劍姬',color:0xffb739}:
+      modelId.startsWith('gojo')?{...enemyTypes[id],name:'五條悟'}:
       ringNames[modelId]?{...enemyTypes[id],name:ringNames[modelId]}:
       cinderNames[modelId]?{...enemyTypes[id],name:cinderNames[modelId]}:
       goblinNames[modelId]?{...enemyTypes[id],name:goblinNames[modelId]}:
+      modelId==='mahoraga'?{...enemyTypes[id],name:'魔虛羅',color:0xe4c260}:
+      modelId==='sukuna'?{...enemyTypes[id],name:'兩面宿儺',color:0xee4565}:
       modelId==='tigerChampion'?{...enemyTypes[id],name:'金虎拳王',color:0xffba41}:
       modelId==='lionGuard'?{...enemyTypes[id],name:'赤鬃獅王',color:0xff9045}:
       modelId==='blackDragon'?{...enemyTypes[id],name:'黑曜翼龍',color:0xe48542}:
@@ -168,7 +172,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
     scene.add(body);
     const [hp,attack,side]=pythonTuple(python.spawn_stats(id,stage,index,difficulty,strength));
     const attackStrength=strength*(1+stage*.037);
-    const foe={id,type,model,body,hp,maxHp:hp,difficulty,strength,attackStrength,boss,phase:1,attack:now+attack,side,
+    const foe={id,modelId,type,model,body,hp,maxHp:hp,difficulty,strength,attackStrength,boss,phase:1,attack:now+attack,side,
       collisionRadius,collisionHeight,collisionBase:ground,
       windup:0,slow:0,flash:0,sequence:0,plan:null,marker:null};
     foes.push(foe);
@@ -305,8 +309,8 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain}
     model.shell.emissive.setHex(foe.flash?0xffffff:frozen?0xcab5ff:foe.poison?0x7bc743:foe.phase===2?0xff305d:type.color);
     model.shell.emissiveIntensity=hit>0 ? .28+hit*2.6 : foe.plan ? .19 : foe===selected ? .083 : foe.phase===2||frozen||foe.poison ? .12 : .012;
     // Avoid washing out the bosses' skin and scale colours under targeting glow.
-    if((body.name==='enemy-blackDragon'||body.name==='enemy-lionGuard'||body.name==='enemy-tigerChampion') && !hit && !frozen && !foe.poison) model.shell.emissiveIntensity*=.056;
-    if((body.name.startsWith('enemy-goblin')||body.name.startsWith('enemy-cinder')||body.name.startsWith('enemy-ring')) && !hit && !frozen && !foe.poison) model.shell.emissiveIntensity*=.15;
+    if(foe.boss && !hit && !frozen && !foe.poison && mutedTint.has(foe.modelId)) model.shell.emissiveIntensity*=.056;
+    if((body.name.startsWith('enemy-goblin')||body.name.startsWith('enemy-cinder')||body.name.startsWith('enemy-ring')||body.name.startsWith('enemy-gojo')) && !hit && !frozen && !foe.poison) model.shell.emissiveIntensity*=.15;
     model.aura.material.opacity=foe.plan ? .36 : foe===selected ? .28 : .16;
     const windup=foe.plan?T.MathUtils.clamp(1-(foe.windup-now)/foe.plan.attack.delay,0,1):0;
     model.draw(now,moving,windup,foe.collisionBase,foe.phase);

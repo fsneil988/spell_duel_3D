@@ -166,13 +166,14 @@ function removeFoe(foe,defeated=false) {
   foes.splice(foes.indexOf(foe),1);
 }
 const stageBossModels={1:'ronin',2:'raider',3:'martial',4:'blackDragon',6:'lionGuard',7:'tigerChampion',[stages.length-1]:'milkFrog'};
+const twinBossWave=[['mahoraga',-4,-8],['sukuna',4,-12]];
 const stageModels=[
   {blade:'reaper'},
   {blade:'ashigaru',shooter:'ashigaruBow'},
   {blade:'northAxe',brute:'northMaul',shooter:'northBow'},
   {brute:'shadowGuard',shooter:'shadowDart',oracle:'shadowSeal'},
   {blade:'goblinBlade',brute:'goblinBrute',shooter:'goblinShooter',oracle:'goblinOracle'},
-  null,
+  {blade:'gojoBlade',brute:'gojoBrute',shooter:'gojoShooter',oracle:'gojoOracle'},
   {blade:'cinderPike',brute:'cinderGuard',shooter:'cinderBolt',oracle:'cinderRite'},
   {blade:'ringHook',brute:'ringSlam',shooter:'ringShot',oracle:'ringStorm'}
 ];
@@ -285,25 +286,29 @@ function updateTrainingStats() {
   el('totalDamage').textContent=damageFormat.format(dummy.totalDamage);
   el('hitCount').textContent=damageFormat.format(dummy.hits);
 }
+function showBoss(foe,prefix){
+  el(prefix+'Name').textContent=foe.type.name;
+  el(prefix+'Hp').textContent=Math.max(0,Math.ceil(foe.hp))+' / '+foe.maxHp;
+  el(prefix+'Health').max=foe.maxHp;
+  el(prefix+'Health').value=Math.max(0,foe.hp);
+}
+
 function updateHud() {
   el('health').value=game.health;
   el('hp').textContent=damageFormat.format(game.health);
   const remaining=mobility.dodgeRemaining(game.clock);
   el('dodgeMeter').value=dodgeCooldown-remaining;
   el('dodgeStatus').textContent=remaining?'冷卻 '+remaining.toFixed(1)+' 秒':'就緒';
-  if (!dummy) {
-    const boss=foes.find(foe=>foe.boss);
-    el('bossBar').hidden=!boss;
-    if(boss){
-      el('bossName').textContent=boss.type.name;
-      el('bossHp').textContent=Math.max(0,Math.ceil(boss.hp))+' / '+boss.maxHp;
-      el('bossHealth').max=boss.maxHp;
-      el('bossHealth').value=Math.max(0,boss.hp);
-    }
-    el('enemies').textContent=boss
-      ?'首領 '+boss.type.name+' · '+Math.max(0,Math.ceil(boss.hp))+' / '+boss.maxHp
-      :'剩餘守衛 '+foes.length;
-  }
+  const boss=foes.find(foe=>foe.boss);
+  const partner=game.session==='battle'&&game.stage===5&&boss
+    ?foes.find(foe=>foe.boss&&foe!==boss):null;
+  el('bossBar').hidden=!boss;
+  el('bossPartner').hidden=!partner;
+  if(boss) showBoss(boss,'boss');
+  if(partner) showBoss(partner,'partner');
+  if(!dummy) el('enemies').textContent=partner?'雙首領 · 剩餘 2 名':boss
+    ?'首領 '+boss.type.name+' · '+Math.max(0,Math.ceil(boss.hp))+' / '+boss.maxHp
+    :'剩餘守衛 '+foes.length;
   if(game.session==='endless'&&game.clock>=survivalHudAt){
     const [level,xp,required,nextBoss]=pythonTuple(game.survival_status());
     el('survivalTime').textContent='存活 '+formatClock(game.clock);
@@ -571,12 +576,16 @@ function update(dt) {
     }
   }
   if(game.session==='battle'&&!foes.length&&!stageBossSpawned&&!(game.stage===0&&duelistLoading)){
-    const strength=1.9+game.stage*.11;
-    const boss=enemies.spawn('warden',0,-11,game.stage,0,game.difficulty,
-      {strength,boss:true,duelist:game.stage===0?duelistAsset:null,modelId:stageBossModels[game.stage]??'warden'});
-    if(boss){
+    const wave=game.stage===5?twinBossWave:[[stageBossModels[game.stage]??'warden',0,-11]];
+    const strength=(1.9+game.stage*.11)*(wave.length===2 ? .7 : 1);
+    const bosses=wave.map(([modelId,x,z],i)=>enemies.spawn('warden',x,z,game.stage,i,game.difficulty,
+      {strength,boss:true,duelist:game.stage===0?duelistAsset:null,modelId}));
+    if(bosses.every(Boolean)){
       stageBossSpawned=true;
-      notify('首領現身 · '+boss.type.name);
+      notify('首領現身 · '+bosses.map(foe=>foe.type.name).join('、'));
+    }else{
+      // Retry the entire wave if one spawn was obstructed.
+      for(const foe of bosses) if(foe) removeFoe(foe);
     }
   }
   updateHud();
