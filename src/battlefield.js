@@ -1,3 +1,4 @@
+import {tower,magma} from './forge-art.js';
 import {masonry,arch,drawMap} from './arena-details.js';
 import * as T from 'three';
 import {colors} from './elements.js';
@@ -99,7 +100,10 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
   function prop(kind,p,color,hp){
     const column=kind==='柱';
     const item=column?box(p.x,p.z,2,2,5,0x675a87):null;
-    const node=item?.node??mesh(kind==='寶箱'?new T.BoxGeometry(1.6,1.2,1.3):new T.OctahedronGeometry(1.13),color,new V(p.x,1.4,p.z));
+    const node=item?.node??(kind==='寶箱'
+      ?mesh(new T.BoxGeometry(1.6,1.2,1.3),color,new V(p.x,1.4,p.z))
+      :tower(kind,p,color));
+    if(!node.parent)root.add(node);
     const base=disk(p,1.65,color);
     const f={kind,body:node,item,base,hp,maxHp:hp,color,prop:true,type:{name:kind},collisionRadius:1};
     props.push(f);
@@ -189,10 +193,10 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
       const height=2.1;
       box(0,0,11,11,height,0x463e58,true);
       for(const s of [-1,1]){
-        box(17*s,0,9,9,height,0x463e58,true);
-        box(0,17*s,9,9,height,0x463e58,true);
-        box(9*s,0,7,3.6,height,0x745455,true);
-        box(0,9*s,3.6,7,height,0x745455,true);
+        box(17*s,0,7,9,height,0x463e58,true);
+        box(0,17*s,9,7,height,0x463e58,true);
+        box(9.5*s,0,8,3.6,height,0x745455,true);
+        box(0,9.5*s,3.6,8,height,0x745455,true);
         for(let i=0;i<10;i++){
           const distance=5.5+(i+.5)*.5;
           const rise=height*(10-i)/10;
@@ -200,8 +204,8 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
           box(-3.6,distance*s,3.2,.5,rise,0x745455,true);
         }
       }
-      lava=mesh(new T.CircleGeometry(29,96),0xff450c,new V(0,-.1,0),.78);
-      lava.rotation.x=-Math.PI/2;
+      lava=magma();
+      root.add(lava);
     }
     if(stage===8){run.broken=new Set();for(let i=0;i<3;i++)altar(i);}
     if(run?.event==='scroll')prop('寶箱',new V(0,0,8),amber,40);
@@ -296,8 +300,8 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
     const node=disk(p,r,amber);
     zones.push({type,p:p.clone(),r,node,due:t+delay,n});
   }
-  function safe(p){
-    return pads.some(a=>gap(a.node.position,p)<2.6)||floor(p)>.15;
+  function safe(p,feet=floor(p)){
+    return pads.some(a=>gap(a.node.position,p)<2.6)||feet>=lava.position.y;
   }
   function avoid(f,dt){
     if(f.frozenUntil>game.clock||f.rootUntil>game.clock||charge?.f===f&&charge.started)return;
@@ -379,12 +383,12 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
     if(lava){
       if(t>=nextRise){hotUntil=t+8;nextRise+=12;}
       const remaining=hotUntil-t;
-      lava.position.y=remaining>0?(remaining>5?.04:.12):-.1;
-      lava.material.color.setHex(remaining>5?amber:0xff450c);
+      lava.userData.animate(t,remaining);
+      for(const pad of pads)pad.node.position.y=Math.max(.18,lava.position.y+.06);
       if(remaining>0&&remaining<=5&&lastTick<=t){
         lastTick=t+1;
-        if(!safe(player)&&!move.airborne)harm(8);
-        for(const f of [...foes])if(!f.escape&&!safe(pos(f)))hit(f,8);
+        if(!safe(player,player.y-1.65)&&!move.airborne)harm(8);
+        for(const f of [...foes])if(!f.escape&&!safe(pos(f),f.collisionBase))hit(f,8);
       }
     }
     if(boss&&stage===9){
@@ -520,6 +524,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
         break;
       }
     }
+    for(const f of props)f.body.userData.animate?.(t);
     if(run.hazards!==false)hazards(dt,boss);
     else for(const f of foes)if(f.boss){f.evading=false;avoid(f,dt);}
     ram(boss,dt);
@@ -555,7 +560,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
       const a=f.auraStacks??{};
       if(!f.prop&&!f.flee&&!Object.keys(a).length&&!(f.iceUntil>game.clock))continue;
       const p=pos(f).clone();
-      p.y+=f.prop?1.5:1.55;
+      p.y+=f.prop?(f.body.userData.animate?2.85:1.5):1.55;
       p.project(camera);
       if(Math.abs(p.x)>1||Math.abs(p.y)>1||Math.abs(p.z)>1)continue;
       visible.add(f);

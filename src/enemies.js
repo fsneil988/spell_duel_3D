@@ -1,6 +1,7 @@
 import {bossUltimateScale,bossUltimates} from './ultimates.js';
 import {python,pythonTuple} from './python-runtime.js';
 import * as T from 'three';
+import {updateSentry} from './ambush.js';
 import {enemyAttacks,enemyTypes} from './encounters.js';
 import {vfxTexture} from './vfx-textures.js';
 import {radius} from './arena.js';
@@ -964,6 +965,10 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
 
   function updateFoe(foe,dt,selected){
     const {body,type,model}=foe;
+    if(foe.sentry&&updateSentry(foe,player,terrain,python.PLAYER_RADIUS*2,now,dt)){
+      drawFoe(foe,dt,selected,foe.frozenUntil>now,0);
+      return;
+    }
     if(foe.plan?.kind==='flurry'&&foe.plan.dashing){
       const plan=foe.plan;
       const step=Math.min(dt,plan.dashTime);

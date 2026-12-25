@@ -151,13 +151,19 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
     else:
         clear = not terrain.blocks(pos, player)
         model = getattr(foe, 'modelId', '')
+        route = None
+        if not getattr(foe, 'boss', False):
+            level = terrain.height_at(player.x, player.z)
+            if abs(level-base) > .015 or (not clear and (level or base)):
+                route = terrain.stair_route(x, z, base, radius, player, level)
+            distance = hypot(distance, level-base)
         attack = boss_action(model, foe.id, foe.sequence, distance, phase) if now >= foe.attack else ''
         first_boss = getattr(foe, 'firstBoss', False)
         if first_boss and now >= foe.attack and clear:
             attack = ('flurry' if foe.sequence % 2 else 'slash') if distance <= enemyAttacks['flurry']['range'] else ''
         if attack == 'lionSlash' and not clear:
             attack = 'storm'
-        if attack and (clear or attack == 'storm' or model == 'blackDragon' or (model == 'martial' and attack == 'slash')):
+        if route is None and attack and (clear or attack == 'storm' or model == 'blackDragon' or (model == 'martial' and attack == 'slash')):
             foe.sequence += 1
             boss_windup = .78 if getattr(foe, 'boss', False) and attack != 'flurry' else 1
             foe.windup = now + attack_profile(attack, phase, difficulty, first_boss=first_boss)[0] * boss_windup
@@ -171,6 +177,10 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
                 if intercept:
                     mx, mz = intercept
                     movement = 1
+            if route:
+                mx, mz = route
+                yaw = atan2(mx, mz)
+                movement = 1
             length = hypot(mx, mz) or 1
             slow_factor = .5 if (getattr(foe,'quakeUntil',0) or 0)>now else 1
             boss_speed = 1.4 if first_boss else 1.35 if getattr(foe, 'boss', False) else 1
@@ -185,7 +195,11 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
                 return not cylinder_blocks(x, z, nx, nz, feet, height,
                                            player.x, player.z, player_base,
                                            player_base + PLAYER_HEIGHT, radius + PLAYER_RADIUS)
-            terrain.steer_xz(pos, mx / length, mz / length, dt * movement * speed, base, radius, foe.side, clears_player)
+            if route:
+                scale = min(1, dt * speed / length)
+                terrain.move_xz(pos, mx * scale, mz * scale, base, radius, .48, clears_player)
+            else:
+                terrain.steer_xz(pos, mx / length, mz / length, dt * movement * speed, base, radius, foe.side, clears_player)
             for other in foes:
                 if other == foe:
                     continue

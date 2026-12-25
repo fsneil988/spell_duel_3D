@@ -108,7 +108,21 @@ export function drawMap(canvas,player,yaw,boxes,doors,foes,remaining){
   dot({x:0,z:0},29,'#161128df');
   ctx.fillStyle='#998cac';
   for(const {bounds:{min,max}} of boxes)ctx.fillRect(min.x,min.z,max.x-min.x,max.z-min.z);
-  for(const f of foes)dot(f.body.position,f.boss?1.15:.7,'#ff7967');
+  for(const f of foes){
+    const post=f.sentry;
+    if(post&&!post.landing){
+      ctx.save();
+      ctx.translate(post.anchor.x,post.anchor.z);
+      ctx.rotate(Math.atan2(post.dz,post.dx));
+      ctx.fillStyle=post.high?'#ffd581':'#ff9177';
+      ctx.beginPath();
+      ctx.moveTo(1.85,0);
+      ctx.lineTo(-.85,1.05);
+      ctx.lineTo(-.85,-1.05);
+      ctx.fill();
+      ctx.restore();
+    }else dot(f.body.position,f.boss?1.15:.7,'#ff7967');
+  }
   for(const door of doors){
     dot(door.from,1.75,door.tint);
     dot(door.from,1,remaining>0?'#726478':'#151027');
