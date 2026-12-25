@@ -693,7 +693,15 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
     foe.model.release(now);
     const plan=foe.plan;
     const {kind,attack,origin,target,direction}=plan;
-    if(target&&attack.damage&&kind!=='orb'&&kind!=='barrage')sceneryHit(target,attack.damage,attack.range??1,true);
+    if(kind==='flurry'){
+      plan.dashing=true;
+      plan.hit=false;
+      plan.dashTime=.82;
+      plan.dashBeat=0;
+      clearMarker(foe);
+      return;
+    }
+    if(target&&attack.damage&&kind!=='orb'&&kind!=='barrage'&&kind!=='flurry')sceneryHit(target,attack.damage,attack.range??1,true);
     if(foe.modelId==='martial'){
       clearMarker(foe);
       if(plan.dart){
@@ -857,6 +865,19 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
 
   function updateFoe(foe,dt,selected){
     const {body,type,model}=foe;
+    if(foe.plan?.kind==='flurry'&&foe.plan.dashing){
+      const plan=foe.plan;
+      const step=Math.min(dt,plan.dashTime);
+      const hit=python.flurry_step(foe,plan.direction,player,physics,step);
+      if(hit&&!plan.hit){receiveDamage(plan.attack.damage,foe);plan.hit=true;}
+      plan.dashBeat-=step;
+      if(plan.dashBeat<=0){hitEffect('slash',body.position,type.color,2.8,body.rotation.y);plan.dashBeat=.14;}
+      drawFoe(foe,dt,selected,false,1);
+      constrain(foe);
+      plan.dashTime-=step;
+      if(plan.dashTime<=0){foe.plan=null;python.finish_attack(foe,'flurry',now,foe.phase,foe.difficulty);}
+      return;
+    }
     if(foe.flee||foe.ramming||foe.evading&&!foe.plan){
       foe.collisionBase=foe.escape?body.position.y-type.height:terrain.heightAt(body.position.x,body.position.z);
       body.position.y=foe.collisionBase+type.height;
@@ -891,7 +912,13 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
       foe.plan=null;
     }
     if(turn&&!frozen) body.rotation.y=yaw;
-    if(!frozen && foe.plan) foe.marker?.charge(charge);
+    if(!frozen && foe.plan){
+      foe.marker?.charge(charge);
+      if(foe.plan.kind==='flurry'){
+        foe.plan.direction.set(player.x-body.position.x,0,player.z-body.position.z).normalize();
+        body.rotation.y=Math.atan2(foe.plan.direction.x,foe.plan.direction.z);
+      }
+    }
     if(action==='fire') fire(foe);
     else if(action) aim(foe,action,new T.Vector3(dx,0,dz),guard);
     constrain(foe);

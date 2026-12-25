@@ -222,3 +222,7 @@ body.gestureMode #spells .spell span{display:block!important;font-size:12px}
 
 #mazeMap{width:clamp(118px,16vw,188px);display:block;margin-top:10px;border:1px solid #cbb1ed70;border-radius:50%;box-shadow:0 4px 20px #10082266;pointer-events:none}
 #mazeMap[hidden]{display:none}
+
+#modeDialog{width:min(420px,92vw);padding:22px;color:var(--white);background:#191127;border:1px solid #a47bd366;border-radius:14px}
+#modeDialog::backdrop{background:#110a20b8;backdrop-filter:blur(5px)}
+.mode-options{display:grid;gap:10px;margin-top:20px}

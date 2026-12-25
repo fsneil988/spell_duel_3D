@@ -548,6 +548,14 @@ def ronin(rig, body):
     for i in range(5):
         fan.rod(brass if i in (0,4) else black,(0,.056,0),((i-2)*.014,-.281,0),.008,.012)
     fan.rod(brass,(-.024,-.039,0),(.024,-.039,0),.009)
+    gun=Bone(rig,'pistol',ZERO,'grip-1')
+    gun.rod(0x4a2f1d,(0,.02,-.02),(0,-.04,-.13),.026,.022,8)
+    gun.rod(black,(0,.02,0),(0,-.18,0),.032,.030,10)
+    gun.rod(steel,(0,-.16,0),(0,-.43,0),.021,.018,10)
+    for y in (-.10,-.26,-.40):
+        gun.rod(brass,(0,y-.012,0),(0,y+.012,0),.028,.028,10)
+    gun.rod(brass,(0,-.43,0),(0,-.445,0),.014,.014,8)
+    gun.oval(brass,(0,-.06,.032),(.013,.028,.02))
     return (.132,.137,.907,skin,black),(0,.007,.156),0xffedaf,0xc49457
 
 

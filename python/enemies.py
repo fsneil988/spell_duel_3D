@@ -148,11 +148,14 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
         clear = not terrain.blocks(pos, player)
         model = getattr(foe, 'modelId', '')
         attack = boss_action(model, foe.id, foe.sequence, distance, phase) if now >= foe.attack else ''
+        first_boss = getattr(foe, 'firstBoss', False)
+        if first_boss and now >= foe.attack and clear:
+            attack = ('flurry' if foe.sequence % 2 else 'slash') if distance <= enemyAttacks['flurry']['range'] else ''
         if attack == 'lionSlash' and not clear:
             attack = 'storm'
         if attack and (clear or attack == 'storm' or model == 'blackDragon' or (model == 'martial' and attack == 'slash')):
             foe.sequence += 1
-            boss_windup = .78 if getattr(foe, 'boss', False) else 1
+            boss_windup = .78 if getattr(foe, 'boss', False) and attack != 'flurry' else 1
             foe.windup = now + attack_profile(attack, phase, difficulty)[0] * boss_windup
             action = attack
         else:
@@ -166,7 +169,7 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
                     movement = 1
             length = hypot(mx, mz) or 1
             slow_factor = .5 if (getattr(foe,'quakeUntil',0) or 0)>now else 1
-            speed = kind['speed'] * (min(.675 if getattr(foe,'boss',False) else .35, slow_factor) if foe.slow > now else slow_factor) * DIFFICULTIES[difficulty]['speed']
+            speed = kind['speed'] * (1.4 if first_boss else 1) * (min(.675 if getattr(foe,'boss',False) else .35, slow_factor) if foe.slow > now else slow_factor) * DIFFICULTIES[difficulty]['speed']
             speed *= getattr(foe, 'elementSpeed', 1)
             if (getattr(foe, 'earthSlow', 0) or 0) > now:
                 speed = min(speed, kind['speed'] * .35 * DIFFICULTIES[difficulty]['speed'])
@@ -205,6 +208,18 @@ def finish_attack(foe, kind, now, phase=1, difficulty='normal'):
     if getattr(foe, 'laugher', False):
         cooldown = 2.4 if foe.boss else 3.6
     foe.attack = now + cooldown * (.78 if phase == 2 else 1) * DIFFICULTIES[difficulty]['tempo'] * boss_tempo
+
+
+def flurry_step(foe, direction, player, terrain, dt):
+    pos = foe.body.position
+    radius, _ = enemy_footprint(foe.id)
+    start = xyz(pos)
+    base = getattr(foe, 'collisionBase', 0)
+    terrain.move_xz(pos, direction.x * 11 * dt, direction.z * 11 * dt, base, radius, .48)
+    base = terrain.supports_at(pos.x, pos.z, base + .495, radius)
+    pos.y = base + enemyTypes[foe.id]['height']
+    foe.collisionBase = base
+    return segment_gap_squared(start, xyz(player), (pos.x, pos.y, pos.z)) < (radius + PLAYER_RADIUS + .45) ** 2
 
 
 def attack_hits(kind, origin, center, direction, player, terrain):

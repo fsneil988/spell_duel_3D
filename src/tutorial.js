@@ -81,7 +81,7 @@ export function setupTutorial(start,camera){
     show('選擇想體驗的流派','<p>四關皆會提供指定流派，第二關解鎖大招，第四關啟動六件套。</p>',
       schools.map(k=>[label(k),()=>{dialog.close();start(new LessonRun(k));}]));
   }
-  el('learn').onclick=()=>{camera.reset();page(0);};
+  el('learn').onclick=()=>{el('modeDialog').close();camera.reset();page(0);};
   for(const node of document.querySelectorAll('[data-ultimate]'))node.textContent=ultimateGesture;
   const done=new Set();
   let run,slow=false,previous='',highlightUntil=0;

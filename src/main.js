@@ -771,6 +771,7 @@ function update(dt) {
     const strength=(1.9+game.stage*.11)*(wave.length===2 ? .7 : 1);
     const bosses=wave.map(([modelId,x,z],i)=>enemies.spawn('warden',x,z,game.stage,i,game.difficulty,
       {strength,boss:true,duelist:game.stage===0?duelistAsset:null,modelId}));
+    if(game.stage===0) for(const boss of bosses) if(boss) boss.firstBoss=true;
     if(bosses.every(Boolean)){
       stageBossSpawned=true;
       world.bosses(bosses);
@@ -852,8 +853,9 @@ function openStageSelect(endless=false){
   el('endlessDescription').hidden=el('beginEndless').hidden=!endless;
   stageSelect.showModal();
 }
+el('modeSelect').onclick=()=>el('modeDialog').showModal();
 el('start').onclick=()=>chooseInput(()=>openStageSelect());
-el('endlessStart').onclick=()=>chooseInput(()=>openStageSelect(true));
+el('endlessStart').onclick=()=>{el('modeDialog').close();chooseInput(()=>openStageSelect(true));};
 el('beginEndless').onclick=()=>{
   if(graphicsLost) return;
   spellAudio.unlock();
@@ -862,7 +864,7 @@ el('beginEndless').onclick=()=>{
   reset('endless');
   enterBattle();
 };
-el('trainingStart').onclick=()=>chooseInput(()=>{spellAudio.unlock();reset('training');enterBattle();});
+el('trainingStart').onclick=()=>{el('modeDialog').close();chooseInput(()=>{spellAudio.unlock();reset('training');enterBattle();});};
 el('resetDamage').onclick=()=>{
   if (!dummy) return;
   dummy.resetDamage();
