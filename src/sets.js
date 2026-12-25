@@ -325,6 +325,7 @@ export function setupSets({scene,camera,player,foes,terrain,game,heal,hit,notify
   return {reset,update,critical,crystal,evade,hitGuard,beginStop,focus,throwKnife,frozenStep,
     get hasCrystal(){return crystals.length>0;},
     get school(){return key;},
+    get guardPosition(){return guard?.position;},
     get stop(){return stop;},
     get speed(){return key==='metal'?1.4:buff>clock?1.2:1;},
     get attack(){return key==='fire'?.30:buff>clock?.20:0;},
