@@ -230,8 +230,66 @@ body.gestureMode #spells .spell span{display:block!important;font-size:12px}
 
 /* Keep the home screen clear while preserving the original play HUD layout. */
 body:not(.play) header{border-bottom:0;background:transparent}
-body:not(.play) #sound,
 body:not(.play) .controls,
 body:not(.play) .hint,
 body:not(.play) #tracker,
 body:not(.play) #spells{visibility:hidden}
+
+/* Lobby */
+body:not(.play) header{padding:22px 3.7vw}
+body:not(.play) .brand{font-size:16px;letter-spacing:.05em}
+body:not(.play) .header-actions,.lobby-info{display:flex;align-items:center;gap:16px}
+.play .lobby-info,.play .daily,.play #sound svg,#sound .mute,#sound[aria-pressed=true] .waves{display:none}
+body:not(.play) .header-actions button{display:flex;align-items:center;gap:9px;padding:0;border:0;background:none;color:#b9aece}
+body:not(.play) .header-actions svg{width:22px;height:22px;fill:currentColor}
+body:not(.play) .header-actions button:disabled,.daily:disabled{opacity:1;cursor:default}
+body:not(.play) .header-actions .account,body:not(.play) .header-actions .gems{color:white;font-size:14px;font-weight:550}
+body:not(.play) .account svg{width:29px;height:29px;color:#aaa0c1}
+.account small{font-size:inherit;color:#b8aac8}
+.account span:after{content:'';display:block;background:linear-gradient(90deg,#e39cff 73%,#ffffff29 73%);height:4px;border-radius:5px}
+body:not(.play) .header-actions .gems{padding:0 20px 0 12px;border-right:1px solid #ffffff38;margin-right:4px}
+.gems i{width:14px;height:14px;background:conic-gradient(from 45deg,#daabff,#ad5dfb 25%,#7131b4 25%,#ae53e7 50%,#d492ff 50%,#ffe6ff 75%,#ae66ed 75%);transform:rotate(45deg)}
+body:not(.play) #sound span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#sound[aria-pressed=true] .mute{display:block}
+body:not(.play) #sound:hover{color:white}
+.daily{position:fixed;top:21%;right:3.5%;z-index:2;width:234px;text-align:left;padding:12px 15px;border-radius:9px;background:linear-gradient(120deg,#302548b0,#78618d77);border-color:#d9baff40;box-shadow:0 5px 14px #11072055;overflow:hidden}
+.daily strong:before{content:'✦';color:#e5b5ff;margin-right:7px;font-size:18px}
+.daily span{display:block;color:#c9bddc;font-size:13px;font-weight:400}
+.daily svg{position:absolute;width:42px;right:15px;top:13px;color:#d0bfea;transform:rotate(10deg);filter:drop-shadow(2px 3px 0 #201634)}
+.daily:before{content:'';position:absolute;inset:0;background:#c8aff615;clip-path:polygon(72% 0,88% 100%,55% 100%,100% 42%,100% 100%,58% 100%)}
+#menu{top:26%;left:6.8%;max-width:40vw;overflow:visible}
+#menu h1{font:500 clamp(72px,8vw,128px)/1.05 system-ui,sans-serif;letter-spacing:.046em;margin:0 0 1.4vw}
+#menu button{font-size:clamp(12px,.95vw,16px);padding:10px clamp(10px,1.04vw,19px);letter-spacing:.04em}
+#menu button:not(#start){background:#251837b8;border-color:#ccb1ef50}
+#menu button:not(#start):hover{background:#533872;border-color:#ebbfff}
+#menu #start:hover{background:#f3d7ff}
+body:not(.play) #tracker:has(#feed:not([hidden])),body:not(.play):has(#feed:not([hidden])) #spells{visibility:visible}
+@media(max-width:1100px){
+ #menu{max-width:37vw;display:grid;grid-template-columns:repeat(2,auto);gap:6px}
+ #menu h1,#menu .controls,#menu .hint{grid-column:1/-1}
+ #menu button{margin:0}
+ #start span{margin-left:5px}
+ .daily{width:192px;top:16%}
+}
+@media(max-aspect-ratio:1/1){
+ #menu{top:auto;bottom:8%;left:50%;transform:translateX(-50%);max-width:none;width:min(92vw,390px);text-align:center}
+ #menu h1{font-size:60px;margin-bottom:6px}
+ #menu .controls,#menu .hint{display:none}
+ .daily{top:11%;width:164px;padding:7px 9px;font-size:12px}
+ .daily svg{width:30px;right:9px;top:10px}
+ body:not(.play) .header-actions,.lobby-info{gap:9px}
+ body:not(.play) .header-actions .gems{padding:0 7px;margin:0}
+ body:not(.play) .header-actions .account,body:not(.play) .header-actions .gems{font-size:11px}
+ body:not(.play) .account svg{display:none}
+ body:not(.play) .brand{font-size:13px}
+}
+body:not(.play):after{background:radial-gradient(circle at 35% 17%,#ecb6ff2b,transparent 6%),linear-gradient(90deg,#0e081ac4,transparent 47%),linear-gradient(0deg,#10082070,transparent 38%,#12092355)}
+body:not(.play):has(#enable:disabled) #tracker{visibility:visible}
+@media(max-height:520px) and (orientation:landscape){
+ body:not(.play) header{padding:10px 3vw}
+ #menu{left:4%;top:24%;max-width:42vw}
+ #menu h1{font-size:clamp(42px,8vw,72px)}
+ #menu button{padding:7px 8px}
+ .daily{top:19%;width:168px;padding:6px 10px;font-size:12px}
+ .daily svg{width:29px;right:10px}
+}

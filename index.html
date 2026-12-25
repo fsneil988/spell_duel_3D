@@ -11,11 +11,19 @@
 <body>
 <div id="world"></div>
 <div id="ceremonyOverlay" aria-hidden="true"></div>
-<header><div class="brand"><b>✦</b> Boom</div><div class="header-actions"><button id="relock" type="button" hidden>重新鎖定滑鼠</button><button id="sound" type="button" aria-pressed="false">靜音</button><button id="testTrigger" hidden>模擬觸發</button><button id="testSet" hidden aria-pressed="false">套裝關閉</button><button id="trainingEquip" hidden>換技能 <kbd>T</kbd></button><button id="practiceButton" hidden>手勢練習</button></div></header>
+<header><div class="brand"><b>✦</b> Boom</div><div class="header-actions"><div class="lobby-info">
+  <button disabled class="account" aria-label="玩家資料，尚未開放"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" opacity=".22"/><circle cx="16" cy="12" r="6"/><path d="M5 27Q6 20 16 20T27 27Q16 37 5 27"/></svg><span>Player <small>/ Lv.12</small></span></button>
+  <button disabled class="gems" aria-label="寶石，尚未開放"><i></i>250</button>
+  <button disabled aria-label="信箱，尚未開放"><svg viewBox="0 0 24 24"><path d="M2 6Q2 4 4 4H20Q22 4 22 6L12 12ZM2 8L12 14L22 8V18Q22 20 20 20H4Q2 20 2 18Z"/></svg></button>
+  <button disabled aria-label="設定，尚未開放"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M9.8 1h4.4l.7 3 2.2 1.2 2.9-.9 2.2 3.8-2.2 2.2v3.4l2.2 2.2-2.2 3.8-2.9-.9-2.2 1.2-.7 3H9.8l-.7-3-2.2-1.2-2.9.9-2.2-3.8L4 13.7v-3.4L1.8 8.1 4 4.3l2.9.9L9.1 4ZM8.3 12a3.7 3.7 0 1 0 7.4 0 3.7 3.7 0 1 0-7.4 0"/></svg></button>
+</div>
+<button id="relock" type="button" hidden>重新鎖定滑鼠</button><button id="sound" type="button" aria-pressed="false"><span>靜音</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9H6L12 4V20L6 15H2Z"/><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path class="waves" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path class="mute" d="M16 9L22 15M22 9L16 15"/></g></svg></button><button id="testTrigger" hidden>模擬觸發</button><button id="testSet" hidden aria-pressed="false">套裝關閉</button><button id="trainingEquip" hidden>換技能 <kbd>T</kbd></button><button id="practiceButton" hidden>手勢練習</button></div></header>
+<button disabled class="daily"><strong>今日任務</strong><span>NEW: 限時挑戰</span>
+<svg viewBox="0 0 44 48" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><rect x="6" y="8" width="32" height="36" rx="3"/><rect x="14" y="5" width="16" height="6" rx="2" fill="#6b5685"/><circle cx="22" cy="3" r="2"/><path d="M12 18l2 2 4-5m4 3h9M12 27l2 2 4-5m4 3h9M12 36l2 2 4-5m4 3h9"/></svg></button>
 <main id="menu">
   <h1>Boom</h1>
   <button id="start">開始闖關 <span>↗</span></button>
-  <button id="enable">開啟攝影機</button>
+  <button id="enable">開啟攝影機練習</button>
   <button id="equipment">技能裝備</button>
   <button id="modeSelect">模式選擇</button>
   <div class="controls"><kbd>W A S D</kbd> 移動　 自動鎖敵　<kbd>Q / E</kbd> 切換　 <kbd>空白鍵 ×2</kbd> 二段跳　 <kbd>Shift</kbd> 閃避　 <kbd>P</kbd> 暫停</div>

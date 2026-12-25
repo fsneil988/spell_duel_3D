@@ -42,6 +42,7 @@ import {dodgeCooldown,setupPlayerMovement} from './player-movement.js';
 const el = id => document.getElementById(id);
 const eyeHeight=1.65;
 const arena = makeArena(el('world'));
+arena.showMenuArtwork(true);
 const {scene,camera,renderer,terrain} = arena;
 const spellLight=new T.PointLight(0xffffff,0,15,2);
 scene.add(spellLight);
@@ -1020,7 +1021,7 @@ el('sound').onclick=event=>{
   const button=event.currentTarget;
   const muted=button.getAttribute('aria-pressed')!=='true';
   button.setAttribute('aria-pressed',String(muted));
-  button.textContent=muted?'開啟音效':'靜音';
+  button.querySelector('span').textContent=muted?'開啟音效':'靜音';
   spellAudio.setMuted(muted);
   if(!muted) spellAudio.unlock();
 };
@@ -1173,11 +1174,12 @@ function animate(now) {
     return;
   }
   if(game.mode==='menu') {
-    player.set(0,eyeHeight+.67,0);
+    player.set(0,eyeHeight+.22,0);
     avatar.setVisible(true);
-    avatar.update(player,0,0,dt);
-    camera.position.set(.25+Math.sin(now*.00018)*.25,7.7,22);
-    camera.lookAt(0,2.6,-5.5);
+    avatar.update(player,0,0,dt,false,1.48);
+    const portrait=camera.aspect<1;
+    camera.position.set(.12,portrait?4.9:3.65,portrait?13:10.9);
+    camera.lookAt(0,portrait?.65:1.72,0);
   }
   const gentle=reducedMotion.matches||reducedEffects;
   const active=game.mode==='play'||game.mode==='win'||game.mode==='lose';

@@ -135,7 +135,39 @@ export function makeArena(container) {
   const menuArtwork=new T.Group();
   menuArtwork.name='menu-background-artwork';
   scene.add(menuArtwork);
-  menuArtwork.add(arch.clone(true));
+  const homePortal=arch.clone(true);
+  homePortal.position.set(7.4,-.38,-10);
+  homePortal.scale.setScalar(.75);
+  const vortex=homePortal.children[0];
+  vortex.material=portalMaterial.clone();
+  vortex.material.fragmentShader=`
+    uniform float uTime;
+    varying vec2 vUv;
+    void main(){
+      vec2 p=vUv*2.-1.;
+      float r=length(p);
+      float a=atan(p.y,p.x)+r*4.7-uTime*.56;
+      float band=sin(4.*a+.8*sin(7.*a+r*4.)+sin(17.*r-uTime));
+      float vein=pow(.5+.5*band,4.);
+      vec3 col=mix(vec3(.17,.10,.29),vec3(.61,.39,.83),r*.77+vein*.3);
+      col+=vec3(.56,.45,.54)*(vein*.46+smoothstep(.73,1.,r)+.44*exp(-abs(r-.89)*55.));
+      gl_FragColor=vec4(col,1.);
+    }`;
+  for(const shard of homePortal.children.slice(3))shard.visible=false;
+  menuArtwork.add(homePortal);
+  const gateLight=new T.PointLight(0xe5acff,80,12);
+  gateLight.position.set(7,3,-7);
+  menuArtwork.add(gateLight);
+  const twilight=new T.Mesh(new T.SphereGeometry(88,32,24),new T.ShaderMaterial({
+    side:T.BackSide,depthWrite:false,
+    vertexShader:'varying float h; void main(){h=position.y/88.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'varying float h;void main(){vec3 sky=mix(vec3(.41,.275,.53),vec3(.105,.063,.19),smoothstep(-.12,.37,h));gl_FragColor=vec4(sky,1.);}'
+  }));
+  twilight.renderOrder=-5;
+  menuArtwork.add(twilight);
+  const altarLight=new T.PointLight(0xefceff,52,12);
+  altarLight.position.set(-1,4.7,1);
+  menuArtwork.add(altarLight);
   const homeFloor=new T.Mesh(new T.PlaneGeometry(150,150),new T.MeshStandardMaterial({color:0x20172d,roughness:.98}));
   homeFloor.rotation.x=-Math.PI/2;homeFloor.position.set(0,-.53,-12);menuArtwork.add(homeFloor);
   const homeTileMaterials=[0x342945,0x3b2e4e,0x443455,0x302540].map(color=>new T.MeshStandardMaterial({color,roughness:.88,metalness:.08}));
@@ -145,42 +177,45 @@ export function makeArena(container) {
   for(const [index,positions] of homeTilePositions.entries()){
     const tilesMesh=new T.InstancedMesh(homeTileGeometry,homeTileMaterials[index],positions.length);
     positions.forEach(([x,z],i)=>tilesMesh.setMatrixAt(i,transform.makeTranslation(x,-.48,z)));
+    tilesMesh.rotation.y=-.23;
     menuArtwork.add(tilesMesh);
   }
-  const homeRune=new T.MeshBasicMaterial({color:0xe5caff});
+  const homeRune=new T.MeshBasicMaterial({color:0xe5caff,toneMapped:false,fog:false});
   function homeRing(r,width,y){const item=mesh(new T.RingGeometry(r-width,r,112),homeRune,menuArtwork,0,y,0);item.rotation.x=-Math.PI/2;return item;}
-  homeRing(8.25,.045,-.405);homeRing(7.98,.018,-.402);
+  homeRing(4.93,.026,-.405);homeRing(4.78,.015,-.402);
   for(let i=0;i<64;i++){
     const a=i*Math.PI/32,major=i%4===0;
-    const tick=mesh(new T.BoxGeometry(major?.085:.045,.018,major?.48:.25),homeRune,menuArtwork,Math.sin(a)*8.12,-.385,Math.cos(a)*8.12);
+    const tick=mesh(new T.BoxGeometry(major?.042:.026,.018,major?.29:.14),homeRune,menuArtwork,Math.sin(a)*4.59,-.385,Math.cos(a)*4.59);
     tick.rotation.y=a;
   }
+  const altar=new T.Group();
+  altar.scale.set(.8,.55,.8);altar.position.y=-.15;menuArtwork.add(altar);
   const altarSide=new T.MeshStandardMaterial({color:0x30203f,metalness:.42,roughness:.48,flatShading:true});
   const altarTop=new T.MeshStandardMaterial({color:0x80669a,metalness:.48,roughness:.36,flatShading:true});
   const altarEdge=new T.MeshStandardMaterial({color:0x4c3b60,metalness:.55,roughness:.4,flatShading:true});
   const altarGlow=new T.MeshBasicMaterial({color:0xe3baff});
-  mesh(new T.CylinderGeometry(2.35,2.55,.32,6),altarSide,menuArtwork,0,-.16,0).rotation.y=Math.PI/6;
-  mesh(new T.CylinderGeometry(2.05,2.27,.22,6),altarEdge,menuArtwork,0,.11,0).rotation.y=Math.PI/6;
-  mesh(new T.CylinderGeometry(1.72,1.96,.34,6),altarSide,menuArtwork,0,.39,0).rotation.y=Math.PI/6;
-  mesh(new T.CylinderGeometry(1.62,1.7,.11,6),altarTop,menuArtwork,0,.615,0).rotation.y=Math.PI/6;
-  const altarRing=mesh(new T.TorusGeometry(1.66,.025,8,64),altarGlow,menuArtwork,0,.68,0);altarRing.rotation.x=Math.PI/2;
+  mesh(new T.CylinderGeometry(2.35,2.55,.32,6),altarSide,altar,0,-.16,0).rotation.y=Math.PI/6;
+  mesh(new T.CylinderGeometry(2.05,2.27,.22,6),altarEdge,altar,0,.11,0).rotation.y=Math.PI/6;
+  mesh(new T.CylinderGeometry(1.72,1.96,.34,6),altarSide,altar,0,.39,0).rotation.y=Math.PI/6;
+  mesh(new T.CylinderGeometry(1.62,1.7,.11,6),altarTop,altar,0,.615,0).rotation.y=Math.PI/6;
+  const altarRing=mesh(new T.TorusGeometry(1.66,.025,8,64),altarGlow,altar,0,.68,0);altarRing.rotation.x=Math.PI/2;
   const homeCrystal=new T.OctahedronGeometry(1);
-  const homeCrystalMaterials=[0xb785f5,0x7b56bd,0xe0b8ff].map(color=>new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.35,metalness:.22,roughness:.34,flatShading:true}));
-  const crystalClusters=[[-8,-12,1.35],[-6.9,-12.7,.78],[10,-12,1.55],[11.4,-13,.82],[-3.2,-17,.62],[3.3,-17,.7]];
+  const homeCrystalMaterials=[0xb785f5,0x7b56bd,0xe0b8ff].map(color=>new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.58,metalness:.22,roughness:.34,flatShading:true}));
+  const crystalClusters=[[-5.2,-10,1.05],[-5.8,-10.7,.65],[10,-8,.95],[10.5,-9,.67],[-3.2,-17,.62],[3.3,-17,.7]];
   for(const [index,[x,z,height]] of crystalClusters.entries()){
     const count=index<4?3:2;
     for(let pieceIndex=0;pieceIndex<count;pieceIndex++){
       const shard=mesh(homeCrystal,homeCrystalMaterials[(index+pieceIndex)%homeCrystalMaterials.length],menuArtwork,
         x+(pieceIndex-(count-1)/2)*.64,.08+height*(pieceIndex===1?1:.68),z+(pieceIndex%2)*.24);
       shard.scale.set(.28+height*.15,height*(pieceIndex===1?1:.68),.3+height*.14);
-      shard.rotation.set(.06*pieceIndex,.7*pieceIndex,-.12+pieceIndex*.1);
+      shard.rotation.set(.06*pieceIndex,.7*pieceIndex,-.47+pieceIndex*.47);
     }
     if(index<4){const light=new T.PointLight(index%2?0x9d70ff:0xd5a0ff,12,8);light.position.set(x,.8+height,z);menuArtwork.add(light);}
   }
-  const monolithMaterial=new T.MeshStandardMaterial({color:0x171322,emissive:0x20122f,emissiveIntensity:.28,metalness:.3,roughness:.64,flatShading:true});
+  const monolithMaterial=new T.MeshStandardMaterial({color:0x291d3d,emissive:0x39234c,emissiveIntensity:.38,metalness:.3,roughness:.64,flatShading:true});
   for(const [x,z,height,lean,width] of [[-13,-13,12,-.08,1.1],[-9,-19,15,.08,1.25],[-4,-23,11,-.06,.8],[12,-15,13,.06,1.05],[9,-22,16,-.09,1.2],[15,-25,12,.12,.85]]){
     const monolith=mesh(new T.ConeGeometry(width,height,5),monolithMaterial,menuArtwork,x,height/2-1.2,z);
-    monolith.scale.x=1.7;monolith.rotation.z=lean;
+    monolith.scale.set(1.45,.73,1);monolith.position.y=height*.365-1.2;monolith.rotation.z=lean;
   }
   const lampBase=new T.MeshStandardMaterial({color:0x251b35,metalness:.5,roughness:.45,flatShading:true});
   for(const [x,z,size] of [[-11,-7,.8],[-5.8,-11,.65],[3.4,-12,.62],[13,-8,1]]){
@@ -189,18 +224,38 @@ export function makeArena(container) {
     const gem=mesh(homeCrystal,homeCrystalMaterials[2],menuArtwork,x,1.6,z);gem.scale.set(size,.9*size,size);
     const light=new T.PointLight(0xc891ff,9,7);light.position.set(x,1.8,z);menuArtwork.add(light);
   }
+  for(let i=0;i<35;i++){
+    const x=(i-17)*2.7;
+    const height=3+6*Math.abs(Math.sin(i*7.7));
+    const spire=mesh(new T.ConeGeometry(2+Math.sin(i),height,5),monolithMaterial,menuArtwork,
+      x,height/2-1,-26+5*Math.cos(i*13));
+    spire.rotation.z=.31*Math.cos(i);
+  }
   const rockMaterial=new T.MeshStandardMaterial({color:0x211a2d,roughness:.95,flatShading:true});
-  for(const [x,z,sx,sy,sz,rot] of [[-17,8,3.8,1.5,2.4,.2],[-14,11,2.4,1.1,1.8,-.3],[17,8,4.1,1.8,2.8,-.16],[14,11,2.8,1.15,1.9,.32]]){
+  for(const [x,z,sx,sy,sz,rot] of [[-8,5.4,2.5,1.24,1.4,.2],[-5.6,5.5,.91,.76,.92,-.3],[7.55,5.6,1.8,1.66,1.38,-.16],[5.54,5.7,.92,.78,.82,.32],[1.99,-.16,.29,.14,.24,.3],[-2,.25,.24,.16,.19,.5],[4.3,4,.22,.13,.18,.24]]){
     const rockMesh=mesh(new T.IcosahedronGeometry(1,1),rockMaterial,menuArtwork,x,-.1,z);
     rockMesh.scale.set(sx,sy,sz);rockMesh.rotation.set(.1,rot,.08);
   }
-  const moonMaterial=new T.MeshBasicMaterial({color:0xd9c9ee});
-  const moonDisk=mesh(new T.SphereGeometry(.82,20,16),moonMaterial,menuArtwork,-8,13,-34);moonDisk.scale.set(1,.82,.16);
-  const moonCut=mesh(new T.SphereGeometry(.73,20,16),new T.MeshBasicMaterial({color:0x21172f}),menuArtwork,-7.55,13.23,-33.76);moonCut.scale.set(1,.82,.17);
+  const crescent=new T.Shape();
+  crescent.absarc(0,0,1.64,1.67,6.15,false);
+  crescent.quadraticCurveTo(-.76,-.82,-.16,1.63);
+  mesh(new T.ShapeGeometry(crescent,5),new T.MeshBasicMaterial({color:0xeedcff,fog:false}),menuArtwork,-14,10.6,-26);
+  const constellation=[[-21,10],[-18.6,12.2],[-21,10],[-18,8]].map(([x,y])=>new T.Vector3(x,y,-25));
+  menuArtwork.add(new T.Line(new T.BufferGeometry().setFromPoints(constellation),
+    new T.LineBasicMaterial({color:0xe4cdff,transparent:true,opacity:.28,fog:false})));
+  for(const pt of constellation)mesh(homeCrystal,new T.MeshBasicMaterial({color:0xeadbff,fog:false}),menuArtwork,pt.x,pt.y,pt.z).scale.set(.095,.16,.095);
+  const shards=[];
+  for(let i=0;i<18;i++){
+    const x=(i%2?1:-1)*(5.3+((i*17)%13));
+    const stone=mesh(homeCrystal,homeCrystalMaterials[i%3],menuArtwork,x,2+(i*7%11)*.42,-13-i%6);
+    stone.scale.setScalar(.1+(i%4)*.084);
+    stone.rotation.set(.3*i,.5*i,.21*i);
+    shards.push(stone);
+  }
   const starPositions=new Float32Array(210*3);
   for(let i=0;i<starPositions.length;i+=3){starPositions[i]=(rand()-.5)*62;starPositions[i+1]=7+rand()*22;starPositions[i+2]=-25-rand()*26;}
   const starGeometry=new T.BufferGeometry();starGeometry.setAttribute('position',new T.BufferAttribute(starPositions,3));
-  menuArtwork.add(new T.Points(starGeometry,new T.PointsMaterial({color:0xe3caff,size:.11,transparent:true,opacity:.8})));
+  menuArtwork.add(new T.Points(starGeometry,new T.PointsMaterial({color:0xe3caff,size:.19,transparent:true,opacity:.8,fog:false})));
   menuArtwork.visible=false;
   const stars = new Float32Array(360*3);
   for (let i=0;i<stars.length;i+=3) {
@@ -284,6 +339,10 @@ export function makeArena(container) {
     scenery?.draw(time);
     dust.rotation.y=time*.000012;
     portal.material.uniforms.uTime.value=time*.001;
+    if(menuBackgroundVisible){
+      vortex.material.uniforms.uTime.value=time*.001;
+      shards.forEach((shard,i)=>{shard.rotation.y=time*.00034+i;shard.position.y=2+(i*7%11)*.42+.26*Math.sin(i+time*.001);});
+    }
     if(!cue?.shake&&!cue?.fov) {
       if(!renderUltimates?.(renderer,camera)) renderLibraryScene(renderer,scene,camera);
       return;

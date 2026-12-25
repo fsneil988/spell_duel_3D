@@ -64,7 +64,8 @@ export function setupAvatar(scene,eyeHeight) {
       orbitMaterial.color.setHex(0xd3a3ff);
       glow.color.setHex(0xd3a3ff);
     },
-    update(player,yaw,speed,dt,airborne=false){
+    update(player,yaw,speed,dt,airborne=false,scale=1){
+      root.scale.setScalar(scale);
       const lift=Math.max(0,player.y-eyeHeight);
       root.position.set(player.x,lift,player.z);
       root.rotation.y=yaw;
