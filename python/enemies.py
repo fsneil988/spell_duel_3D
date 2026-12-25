@@ -40,6 +40,8 @@ def attack_profile(kind, phase, difficulty='normal', strength=1, first_boss=Fals
     delay = 3.0 if first_boss and kind == 'flurry' else attack['delay'] * (.83 if phase == 2 else 1) * profile['tempo']
     damage = floor(attack['damage'] * (1.18 if phase == 2 else 1) * profile['damage'] * strength + .5)
     spreads = ((-.34, -.17, 0, .17, .34) if phase == 2 else (-.21, 0, .21)) if kind == 'barrage' else (0,)
+    if kind == 'roninFan':
+        spreads = tuple(radians(a) for a in (-30, -15, 0, 15, 30))
     return delay, damage, spreads
 
 
@@ -83,6 +85,8 @@ def choose_attack(enemy_id, sequence, distance):
 
 
 def boss_action(model, enemy_id, sequence, distance, phase):
+    if model == 'ronin':
+        return 'crescent' if sequence % 2 else 'roninFan'
     if model == 'milkFrog':
         return 'orb'
     if model == 'lionGuard':
@@ -257,7 +261,14 @@ def step_projectile(shot, player, terrain, dt, arena_radius):
     point.x, point.y, point.z = end
     shot.life -= dt
     near = (player.x, player.y - .63, player.z)
-    impact = segment_gap_squared(start, end, near) < .59
+    width = getattr(shot, 'crescentWidth', 0)
+    if width:
+        # The upright blade reaches from the floor to 4.24 units above it.
+        feet = player.y - 1.65
+        gap = segment_gap_squared(start, end, (player.x, start[1], player.z))
+        impact = feet <= start[1]+3.14 and player.y >= start[1]-1.1 and gap <= (width/2)**2
+    else:
+        impact = segment_gap_squared(start, end, near) < .59
     expired = blocked or impact or shot.life <= 0 or end[1] < .09 or hypot(end[0],end[2]) > arena_radius + 2
     return 2 if impact and not blocked else 1 if expired else 0
 
