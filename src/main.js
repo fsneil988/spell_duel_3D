@@ -304,7 +304,7 @@ function reset(session='battle',lesson=false) {
   recovery.getAnimations().forEach(animation=>animation.cancel());
   target=null;
   lastSpellId=null;
-  player.set(0,eyeHeight,14);
+  player.set(0,eyeHeight+terrain.heightAt(0,14),14);
   arena.syncTerrain(player);
   camera.rotation.set(-.17,0,0);
   chase.follow(player);
@@ -342,7 +342,7 @@ function updatePointerStatus() {
   el('relock').disabled=Boolean(lockRequest);
   el('lookMode').textContent=lockRequest
     ? '正在鎖定滑鼠…'
-    : '自動追蹤敵群 · 無敵人時可用滑鼠轉向';
+    : world.maze?'A / D 轉向 · W / S 前進後退':'自動追蹤敵群 · 無敵人時可用滑鼠轉向';
 }
 function cancelLockRequest() {
   clearTimeout(lockTimeout);
@@ -499,13 +499,19 @@ function hurt(foe,damage,spell,kind='direct',rolls) {
   }
 }
 function trackEnemy(direction=0){
+  if(world.maze){
+    facingYaw=chase.follow(player);
+    const visible=[...foes,...world.props].filter(f=>!f.item&&!terrain.blocks(player,f.body.position));
+    locked=lock.update(player,visible,game.clock,null,false,direction);
+    return;
+  }
   if(sets.stop&&foes.length){
     locked=sets.focus(direction);
     facingYaw=chase.follow(player,locked.body.position,locked);
     return;
   }
   const casting=game.casting || abilities.casting();
-  locked=lock.update(player,world.props.length?[...foes,...world.props]:foes,game.clock,null,casting,direction);
+  locked=lock.update(player,world.props.length?[...foes,...world.props.filter(f=>!f.item)]:foes,game.clock,null,casting,direction);
   facingYaw=chase.follow(player,locked?lock.aim:null,locked);
 }
 function showLock(){
@@ -645,13 +651,17 @@ function release(id) {
   presentSpell('impact-audio',()=>spellAudio.play(id,true));
 }
 function readMovement() {
-  const yaw=locked?facingYaw:camera.rotation.y;
+  const yaw=locked&&!world.maze?facingYaw:camera.rotation.y;
   const forward=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
-  const sideways=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+  const sideways=world.maze?0:Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
   return movement.set(Math.cos(yaw)*sideways-Math.sin(yaw)*forward,0,
     -Math.sin(yaw)*sideways-Math.cos(yaw)*forward).normalize();
 }
 function update(dt) {
+  if(world.maze&&!grabbed){
+    const turn=Number(keys.has('KeyA'))-Number(keys.has('KeyD'));
+    camera.rotation.y+=turn*2.65*dt;
+  }
   motionClock+=dt;
   game.tick(dt);
   if(!sets.stop)world.update(dt);
@@ -765,7 +775,7 @@ function update(dt) {
       stageBossSpawned=true;
       world.bosses(bosses);
       chase.follow(player);
-      lock.revealBoss(bosses[0],game.clock);
+      if(!world.maze)lock.revealBoss(bosses[0],game.clock);
       trackEnemy();
       notify('首領現身 · '+bosses.map(foe=>foe.type.name).join('、'));
     }else{
@@ -1018,7 +1028,7 @@ document.addEventListener('pointerlockerror',()=>{
 });
 function turnView(dx,dy) {
   if(grabbed||deathNote.active) return;
-  if(locked) return;
+  if(world.maze||locked) return;
   camera.rotation.y-=dx*.0021;
   camera.rotation.x=T.MathUtils.clamp(camera.rotation.x-dy*.0021,-1.18,.78);
   chase.follow(player);

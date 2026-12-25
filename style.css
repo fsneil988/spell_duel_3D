@@ -219,3 +219,6 @@ body:not(.gestureMode) #spells .spell span,body:not(.gestureMode) #ultMeter smal
 body:not(.gestureMode) #ultMeter span:before{content:'7 · '}
 body.gestureMode #spells .spell span{display:block!important;font-size:12px}
 @media(max-width:520px){.schoolGrid{grid-template-columns:1fr}}
+
+#mazeMap{width:clamp(118px,16vw,188px);display:block;margin-top:10px;border:1px solid #cbb1ed70;border-radius:50%;box-shadow:0 4px 20px #10082266;pointer-events:none}
+#mazeMap[hidden]{display:none}
