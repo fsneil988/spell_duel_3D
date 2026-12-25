@@ -293,3 +293,28 @@ body:not(.play):has(#enable:disabled) #tracker{visibility:visible}
  .daily{top:19%;width:168px;padding:6px 10px;font-size:12px}
  .daily svg{width:29px;right:10px}
 }
+#ultMeter.unity{position:relative;height:90px;background:none;border:0;box-shadow:none;color:white;text-shadow:0 1px 5px black;align-content:end}
+#ultMeter.unity .prismDial{position:absolute;left:21px;top:0;width:70px;height:70px;border-radius:50%;background:repeating-conic-gradient(#0c101f 0deg 2deg,transparent 2deg 72deg),var(--sectors);box-shadow:0 0 0 2px #ffecb9aa,inset 0 0 9px #050317}
+#ultMeter.unity .prismDial:after{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,transparent 54%,#fff9 70%);mask:var(--shine)}
+#ultMeter.unity.ready .prismDial{--sectors:conic-gradient(#ff6578,#ffe465,#7bff8e,#61ffff,#888aff,#ff7ce5,#ff6578)!important;box-shadow:0 0 14px #caf9ff,inset 0 0 6px white}
+#ultMeter.unity span{position:absolute;top:13px;left:34px;width:44px;height:44px;white-space:nowrap;line-height:44px;background:#120d20eb;border-radius:50%;font-weight:bold}
+body:not(.gestureMode) #ultMeter.unity span:before{content:none}
+#ultMeter.unity small{position:absolute;bottom:87px;width:100%}
+body:not(.gestureMode) #ultMeter.unity strong:before{content:'7 · '}
+#prismIntro{background:linear-gradient(155deg,#242045fa,#100d20);color:#f6f1ff;border:1px solid #a4c5ee80;border-radius:20px;width:min(490px,88vw);padding:24px 32px;text-align:center}
+#prismIntro[open]{animation:panelFade 1.3s both}
+@keyframes panelFade{0%,52%{background:transparent;border-color:transparent}}
+#prismIntro::backdrop{background:#09061caa;backdrop-filter:blur(5px)}
+#prismIntro h2{font:bold clamp(32px,6vw,58px) serif;letter-spacing:.22em;margin:4px 0 12px;padding-left:.22em;color:transparent;background:linear-gradient(105deg,#ffd565,#96ffbc,#a4efff,#e6acff,#ffbeb2);background-clip:text;animation:unfold .8s ease-out, revealTitle 1.3s both}
+#prismIntro section{animation:unfold .4s 1s backwards}
+@keyframes revealTitle{0%,52%{transform:translateY(185px)}100%{transform:translateY(0)}}
+@keyframes unfold{from{opacity:0;transform:translateY(10px)}}
+#prismIntro h3{font-size:19px;margin:0}
+#prismIntro p{margin:14px 0;font-size:15px;color:#dbd4ed}
+#prismIntro b{color:#ffda86}
+#prismIntro button{color:#13152a;background:#bff9ed;padding:9px 45px}
+.prismView :is(#aim,#lockMarker,#ambushPrompt,#spells,#notice,.elementTag){visibility:hidden}
+#prismAim{position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse,transparent 50%,#08052266)}
+#prismAim svg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:62px;fill:none;stroke:#fffade;stroke-width:1.45;filter:drop-shadow(0 0 2px black) drop-shadow(0 0 3px #302045)}
+#prismAim div{position:absolute;bottom:8%;left:50%;transform:translateX(-50%);background:#100925cd;padding:8px 20px;border-radius:18px;border:1px solid #d5cfff50}
+body:not(.play) #prismAim,body:has(#overlay:not([hidden])) #prismAim{display:none}

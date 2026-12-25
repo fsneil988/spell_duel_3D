@@ -192,7 +192,7 @@ test('cover never interrupts a lock or rerolls a tie',()=>{
   assert.equal(rolls,1);
 });
 
-test('pools tick once per grounded second and reroll together at ten seconds',()=>{
+test('healing crystals restore 20 once per pickup and respawn at ten seconds',()=>{
   const terrain=createArenaTerrain();
   terrain.add(new Box3(new Vector3(-5,0,-5),new Vector3(5,4,5)));
   let seed=42;
@@ -203,15 +203,17 @@ test('pools tick once per grounded second and reroll together at ten seconds',()
   const p=old[0].clone();
   let hp=0;
   const step=(dt,on=true)=>cycle.advance(dt,p,on,n=>hp+=n);
-  step(.5);step(.5,false);step(.5);
+  p.y=4;
+  step(.5,false);
   assert.equal(hp,0);
+  p.y=0;
   step(.5);
-  assert.equal(hp,5);
-  p.x+=poolRadius+.01;
+  assert.equal(hp,20);
+  assert.equal(cycle.sites.length,2);
   step(1);
-  assert.equal(hp,5);
+  assert.equal(hp,20);
   p.copy(old[0]);
-  step(7);
+  step(8);
   assert.equal(hp,40);
   assert.notDeepEqual(old,cycle.sites);
   for(let i=0;i<100;i++){
@@ -229,5 +231,5 @@ test('pools tick once per grounded second and reroll together at ten seconds',()
   p.copy(cycle.sites[0]);
   hp=0;
   for(let i=0;i<600;i++) step(1/60);
-  assert.equal(hp,50);
+  assert.equal(hp,20);
 });

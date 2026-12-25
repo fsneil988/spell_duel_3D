@@ -942,7 +942,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
       const center=kind==='storm'?target:origin;
       hitEffect(kind,center,foe.type.color,attack.range,Math.atan2(direction.x,direction.z),attack.arc??1.05);
       const guard=plan.guard?.hp>0?plan.guard:null;
-      if(python.attack_hits(kind,origin,center,direction,guard?.position??player,physics,attack.range,attack.slashDot??null)){
+      if(python.attack_hits(kind,origin,center,direction,guard?.position??player,physics,attack.range,attack.slashDot??undefined)){
         if(guard) hitGuard(attack.damage);
         else receiveDamage(attack.damage,foe);
       }

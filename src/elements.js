@@ -230,7 +230,19 @@ export function setupElements({game,player,foes,terrain,hit,heal,visual,area,not
     queued=[];
     for(const {f,n,k} of hits)if(foes.includes(f))hit(f,n,k);
   }
-  return {contact,update,block,death,cast,push,crack,
+  function suspend(dt){
+    if(guard)guard.until+=dt;
+    for(const field of fields){field.end+=dt;field.next+=dt;}
+    for(const f of foes){
+      for(const k of ['iceUntil','earthUntil','frozenUntil','launchUntil','rootUntil','quakeUntil','pitUntil','chill','slow','vulnerableUntil']){
+        if(f[k]>game.clock)f[k]+=dt;
+      }
+      for(const state of Object.values(f.auraStacks??{})){state.tick+=dt;state.until+=dt;}
+      for(const state of Object.values(f.exposure??{}))state.end+=dt;
+      for(const k in f.reactions)f.reactions[k]+=dt;
+    }
+  }
+  return {contact,update,suspend,block,death,cast,push,crack,
     scale:f=>1+Object.values(f.exposure??{}).reduce((v,e)=>v+(e.end>game.clock?e.value:0),0),
     clear(){fields=[];queued=[];guard=null;}};
 }
