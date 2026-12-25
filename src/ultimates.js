@@ -10,6 +10,7 @@ const factories=new Map([[spells.doom,doom],[spells.godblade,godblade],
   [spells.lances,lances],[spells.rainbow,rainbow],[spells.slashes,slashes]]);
 
 export const bossUltimateScale=3/5;
+const bossDamageScale=9/25;
 export const bossUltimates=[...factories.keys()].filter(spell=>!spell.execution);
 
 export function setupUltimates({scene,terrain,foes,hurt,player,receiveDamage,impact=()=>{}}){
@@ -45,7 +46,7 @@ export function setupUltimates({scene,terrain,foes,hurt,player,receiveDamage,imp
         const damage=spell.hits[item.next++];
         if(caster){
           if(Math.hypot(player.x-root.position.x,player.z-root.position.z)<=item.range)
-            receiveDamage(damage*bossUltimateScale,caster);
+            receiveDamage(damage*bossDamageScale,caster);
         }else{
           for(const foe of [...foes]) hurt(foe,damage,spell,'direct',item.rolls);
         }

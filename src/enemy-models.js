@@ -243,7 +243,7 @@ export function createEnemyModel(id,type){
   bones.torso.add(aura);
   aura.position.set(...spec.aura);
   aura.scale.setScalar(.5);
-  let recoil=0,released=-Infinity;
+  let recoil=0,released=-Infinity,lastAttack='';
   function impact(power){
     recoil=power;
     if(skin){
@@ -253,8 +253,8 @@ export function createEnemyModel(id,type){
     shell.emissive.setHex(power>0?0xfffbf1:type.color);
     shell.emissiveIntensity=power*2.9+.012;
   }
-  function draw(time,moving,windup,floor=root.position.y-type.height,phase=1){
-    const [stride,pose]=pythonTuple(python.enemy_pose(id,time,moving,windup,time-released,phase));
+  function draw(time,moving,windup,floor=root.position.y-type.height,phase=1,attack=lastAttack){
+    const [stride,pose]=pythonTuple(python.enemy_pose(id,time,moving,windup,time-released,phase,attack));
     for(const [name,x,y,z] of pose) bones[name].rotation.set(x,y,z);
     if(bones.slimeLord){
       bones.torso.position.y=.24+.083*Math.sin(time*3)+.12*windup;
@@ -310,5 +310,5 @@ export function createEnemyModel(id,type){
   draw(0,0,0);
   return {root,shell,aura,draw,impact,
     mouthOrigin:bones.smileMouth?()=>bones.smileMouth.getWorldPosition(new T.Vector3()):undefined,
-    release(time){released=time;}};
+    release(time,attack=''){released=time;lastAttack=attack;}};
 }

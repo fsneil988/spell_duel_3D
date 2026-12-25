@@ -88,6 +88,19 @@ class GameStateTests(unittest.TestCase):
 
 
 class PhysicsAndEnemyTests(unittest.TestCase):
+    def test_ronin_volley_and_vertical_blade(self):
+        from enemies import boss_action, attack_profile
+        from math import degrees
+        for phase in (1, 2):
+            self.assertEqual(boss_action('ronin','warden',0,20,phase),'roninFan')
+            self.assertEqual(boss_action('ronin','warden',1,2,phase),'crescent')
+            angles=attack_profile('roninFan',phase)[2]
+            self.assertEqual([round(degrees(a)) for a in angles],[-30,-15,0,15,30])
+        for x,y,result in [(1,4,2),(1.1,1.65,0),(0,6,0)]:
+            blade=Point(group=Point(position=vector(0,1.1,-1)),velocity=vector(0,0,23),
+                        life=3,crescentWidth=2.1)
+            self.assertEqual(step_projectile(blade,vector(x,y,0),Terrain(),.1,29),result)
+
     def test_lion_sweep_and_ranged_fallback(self):
         from enemies import boss_action
         for phase in (1, 2):

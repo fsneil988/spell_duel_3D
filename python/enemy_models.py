@@ -580,7 +580,7 @@ def ronin_pose(stride,moving,windup,elapsed,breath):
     pose=[('torso',.019*breath+.044*moving+.14*strike,.15*stride-.29*windup+.32*strike,0),
           ('face',-.019,-.15*stride+.25*windup-.28*strike,0),
           ('sleeve1',-.42*reach,0,.028*stride),('forearm1',reach,0,0),
-          ('jumonji',-.58*reach,1.17*max(0,reach-.12),.041-1.03*lift-.14*windup+.127*strike),
+          ('jumonji',-.58*reach+.73*strike**2,1.17*max(0,reach-.12),.041-1.03*lift-.14*windup+.127*strike),
           ('sleeve-1',-.112+.54*stride-.78*windup-.46*strike,0,-.066),
           ('warFan',-.48,.11,.1)]
     for s in SIDES:
@@ -2770,7 +2770,7 @@ BUILDERS={'zegion':zegion,'rimuru':rimuru,'mahoraga':mahoraga,'sukuna':sukuna,'t
           'ronin':ronin,'reaper':reaper,'blade':blade,'shooter':shooter,'brute':brute,'oracle':oracle,'warden':warden}
 
 
-def enemy_pose(kind,time,moving,windup,since_release,phase):
+def enemy_pose(kind,time,moving,windup,since_release,phase,attack=''):
     """Euler rotations per moving bone. Release follows the actual AI strike."""
     if kind=='zegion':
         return zegion_pose(time,moving,windup,since_release)
@@ -2820,6 +2820,12 @@ def enemy_pose(kind,time,moving,windup,since_release,phase):
         return north_pose(kind,stride,moving,windup,since_release,breath)
     if kind=='raider':
         return raider_pose(stride,moving,windup,since_release,breath,phase)
+    if kind=='ronin' and attack=='roninFan':
+        lift=max(windup,max(0,1-since_release/.42)**2)
+        _,pose=ronin_pose(stride,moving,0,1,breath)
+        pose.extend([('sleeve-1',-.112+.54*stride-1.29*lift,0,-.066+.28*lift),
+                     ('forearm-1',-.38*lift,0,0),('warFan',-.48+.49*lift,.11,.1)])
+        return stride,pose
     if kind=='ronin':
         return ronin_pose(stride,moving,windup,since_release,breath)
     if kind=='reaper':

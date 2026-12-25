@@ -141,6 +141,8 @@ enemyTypes = {'blade': {'name': '裂刃守衛',
             'attacks': ['storm', 'barrage', 'slam', 'slash']}}
 
 enemyAttacks = {'slash': {'delay': 0.52, 'cooldown': 1.08, 'range': 2.65, 'damage': 15},
+ 'roninFan': {'delay': .7, 'cooldown': 2.6, 'damage': 6},
+ 'crescent': {'delay': .94, 'cooldown': 3.2, 'damage': 12, 'width': 2.1},
  'lionSlash': {'delay': 0.52, 'cooldown': 1.08, 'range': 5, 'arcDegrees': 160, 'damage': 15},
  'orb': {'delay': 0.64, 'cooldown': 1.31, 'range': 14, 'damage': 13},
  'slam': {'delay': 0.83, 'cooldown': 1.58, 'range': 3.55, 'damage': 22},
