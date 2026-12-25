@@ -14,6 +14,7 @@ export function setupCamera({emit,accept,onPose}) {
   const sequence = new GestureSequence();
   const prompt=get('sequence');
   let worker, stream, frame, timeout, pending, frameRevision, lastTime, lastRun, revision=0;
+  let requestId=0;
   function reset() {
     revision++;
     sequence.reset();
@@ -21,6 +22,8 @@ export function setupCamera({emit,accept,onPose}) {
     onPose(null,null,0);
   }
   function stop() {
+    requestId++;
+    document.body.classList.remove('gestureMode');
     cancelAnimationFrame(frame);
     clearTimeout(timeout);
     worker?.terminate();
@@ -83,10 +86,17 @@ export function setupCamera({emit,accept,onPose}) {
   }
   async function start() {
     if (stream || enable.disabled) return;
+    document.body.classList.add('gestureMode');
     enable.disabled=true;
     status.textContent='等待授權並載入手部模型…';
+    const currentRequest=++requestId;
     try {
-      stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30},facingMode:'user'},audio:false});
+      const source=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30},facingMode:'user'},audio:false});
+      if(currentRequest!==requestId){
+        source.getTracks().forEach(track=>track.stop());
+        return;
+      }
+      stream=source;
       video.srcObject=stream;
       const current=new Worker('/src/hand-worker.js');
       worker=current;
@@ -106,6 +116,7 @@ export function setupCamera({emit,accept,onPose}) {
           canvas.width=video.videoWidth;
           canvas.height=video.videoHeight;
           feed.style.aspectRatio=canvas.width+'/'+canvas.height;
+          document.body.classList.add('gestureMode');
           feed.hidden=toggle.hidden=false;
           lastRun=-Infinity;
           lastTime=-1;
@@ -128,6 +139,7 @@ export function setupCamera({emit,accept,onPose}) {
       current.postMessage({type:'start'});
       timeout=setTimeout(()=>fail('手部模型載入逾時'),30000);
     } catch(error) {
+      if(currentRequest!==requestId)return;
       stop();
       status.textContent=!navigator.mediaDevices ? '攝影機需要 HTTPS 或本機連線' :
         error.name==='NotAllowedError' ? '請允許瀏覽器存取攝影機' :
@@ -136,5 +148,5 @@ export function setupCamera({emit,accept,onPose}) {
   }
   toggle.onclick = stop;
   enable.onclick = start;
-  return {start,reset,get active(){return Boolean(stream);}};
+  return {start,stop,reset,get active(){return Boolean(stream);}};
 }

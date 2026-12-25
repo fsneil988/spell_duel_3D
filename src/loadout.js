@@ -99,8 +99,8 @@ export function setupLoadout(onChange) {
       meter.id='ultMeter';
       meter.innerHTML='<strong></strong><span></span><small></small>';
       meter.querySelector('small').textContent=ultimateGesture;
-      meter.querySelector('strong').textContent=run.ultimate?spells[run.ultimate].name:'7 · 未解鎖';
-      meter.title=run.ultimate?'7 · '+gestureLabel(spells[run.ultimate],6):'任一流派集齊四招';
+      meter.querySelector('strong').textContent=run.ultimate?spells[run.ultimate].name:'未解鎖';
+      meter.title=run.ultimate?spells[run.ultimate].name:'任一流派集齊四招';
       bar.append(meter);
       this.meter(run);
     },
@@ -108,7 +108,7 @@ export function setupLoadout(onChange) {
       const meter=document.getElementById('ultMeter');
       meter.style.setProperty('--fill',(run.ultimate?run.charge*100/run.chargeLimit:0)+'%');
       meter.classList.toggle('ready',Boolean(run.ultimate)&&run.charge===run.chargeLimit);
-      meter.querySelector('span').textContent=run.ultimate?(run.charge===run.chargeLimit?'7 · 可發動':'7 · '+run.charge+'/'+run.chargeLimit):'同流派四招';
+      meter.querySelector('span').textContent=run.ultimate?(run.charge===run.chargeLimit?'可發動':run.charge+'/'+run.chargeLimit):'同流派四招';
     },
     get open(){return dialog.open;},
     startTraining(lesson=false){
