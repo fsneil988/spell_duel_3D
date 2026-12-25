@@ -224,7 +224,8 @@ export function createEnemyModel(id,type){
   bones.torso.add(aura);
   aura.position.set(...spec.aura);
   aura.scale.setScalar(.5);
-  let recoil=0,released=-Infinity;
+  let recoil=0,released=-Infinity,lastAttackKind='';
+  const muzzleOffset=new T.Vector3(0,-.45,0);
   function impact(power){
     recoil=power;
     if(skin){
@@ -234,9 +235,41 @@ export function createEnemyModel(id,type){
     shell.emissive.setHex(power>0?0xfffbf1:type.color);
     shell.emissiveIntensity=power*2.9+.012;
   }
-  function draw(time,moving,windup,floor=root.position.y-type.height,phase=1){
-    const [stride,pose]=pythonTuple(python.enemy_pose(id,time,moving,windup,time-released,phase));
+  function muzzlePoint(out=new T.Vector3()){
+    if(!bones.pistol) return null;
+    root.updateWorldMatrix(true,true);
+    return out.copy(muzzleOffset).applyMatrix4(bones.pistol.matrixWorld);
+  }
+  function draw(time,moving,windup,floor=root.position.y-type.height,phase=1,attackKind=''){
+    const activeKind=attackKind||lastAttackKind;
+    const elapsed=time-released;
+    const [stride,pose]=pythonTuple(python.enemy_pose(id,time,moving,windup,elapsed,phase));
     for(const [name,x,y,z] of pose) bones[name].rotation.set(x,y,z);
+    if(id==='ronin'){
+      if(activeKind==='roninShot'){
+        const raise=attackKind==='roninShot'?Math.min(1,windup*1.4+.35):Math.max(0,1-elapsed/.65);
+        const kick=elapsed>=0&&elapsed<.26?Math.sin((1-elapsed/.26)*Math.PI):0;
+        if(raise>0||kick>0){
+          bones['sleeve-1'].rotation.set(-1.52*raise-.34*kick,0,-.06*raise);
+          bones['forearm-1'].rotation.set(0,0,0);
+          bones.torso.rotation.y-=.18*raise;
+          bones.torso.rotation.x-=.09*kick;
+          bones.face.rotation.y+=.18*raise;
+        }
+      }else if(activeKind==='roninWave'){
+        const load=attackKind==='roninWave'?windup:0;
+        const swinging=elapsed>=0&&elapsed<.46;
+        const strike=swinging?(elapsed<.14?elapsed/.14:Math.max(0,1-(elapsed-.14)/.32)**2):0;
+        if(load>0||strike>0){
+          bones.torso.rotation.y+=-.48*load+.52*strike;
+          bones.torso.rotation.x+=.18*strike;
+          bones.face.rotation.y+=.45*load-.48*strike;
+          bones.sleeve1.rotation.set(-1.12*load-.35*strike,.32*load-.58*strike,.58*load-.42*strike);
+          bones.forearm1.rotation.set(.42*load+.28*strike,0,0);
+          bones.jumonji.rotation.set(-.58*load+.42*strike,1.25*load-.85*strike,-.98*load+1.05*strike);
+        }
+      }
+    }
     if(id==='blackDragon'){
       // Compensate for each rotating leg's arc, lifting only the swinging paw.
       const ground=(floor-root.position.y)/type.scale;
@@ -270,5 +303,5 @@ export function createEnemyModel(id,type){
     }
   }
   draw(0,0,0);
-  return {root,shell,aura,draw,impact,release(time){released=time;}};
+  return {root,shell,aura,draw,impact,muzzlePoint,release(time,kind=''){released=time;if(kind) lastAttackKind=kind;}};
 }

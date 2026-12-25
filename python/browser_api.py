@@ -8,7 +8,7 @@ from ability_frames import ability_frame
 from encounters import enemyAttacks, enemyTypes, stages
 from effect_swarms import swarm_frame
 from enemies import (attack_heights, attack_hits, attack_profile, damage_enemy, enemy_footprint,
-                     enemy_phase, enemy_spawn_position, finish_attack,
+                     enemy_phase, enemy_spawn_position, finish_attack, flurry_step,
                      projectile_velocity, spawn_stats, step_enemy, step_projectile)
 from game_state import Equipment, GameState, TrainingStats, normalize_loadout
 from impact_frames import chaos_frame, impact_frame, impact_lighting, scatter_frame

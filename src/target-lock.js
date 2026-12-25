@@ -74,12 +74,20 @@ export function createTargetLock(acquire=nearestEnemy){
     }
     return current;
   }
-  return {reset,update,aim};
+  function lockOn(next,now=0){
+    if(!next) return;
+    current=next;
+    changed=now;
+    candidate=blockedSince=null;
+    turning=false;
+    aim.copy(next.body.position);
+  }
+  return {reset,lockOn,update,aim};
 }
 
 // Evaluate prospective shoulder-camera positions without moving the live camera.
 export function createGroupLock(camera,obstacles,random=Math.random){
-  let emerging=false;
+  let emerging=false,pinned=null;
   const probe=camera.clone(),chase=setupChaseCamera(probe,obstacles);
   const projected=new Vector3();
   const goal=new Vector3();
@@ -128,16 +136,26 @@ export function createGroupLock(camera,obstacles,random=Math.random){
   function reset(){
     focus.reset();
     emerging=false;
+    pinned=null;
   }
-  return {aim:focus.aim,reset,update(player,foes,now,_blocked,casting=false,direction=0){
+  function lockOn(next,now=0){
+    if(!next) return;
+    pinned=next;
+    emerging=false;
+    focus.lockOn(next,now);
+  }
+  return {aim:focus.aim,reset,lockOn,update(player,foes,now,_blocked,casting=false,direction=0){
     camera.updateMatrixWorld();
-    const visible=foes.filter(foe=>{
+    const inFrame=foe=>{
       const p=foe.body.position;
       projected.copy(p).project(camera);
-      const inFrame=Math.abs(projected.x)<=1 && Math.abs(projected.y)<=1 &&
+      return Math.abs(projected.x)<=1 && Math.abs(projected.y)<=1 &&
         Math.abs(projected.z)<=1;
-      return inFrame;
-    });
+    };
+    if(pinned){
+      if(!foes.includes(pinned)||inFrame(pinned)) pinned=null;
+    }
+    const visible=pinned?[pinned]:foes.filter(inFrame);
     if(!visible.length){
       reset();
       emerging=foes.length>0;

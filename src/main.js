@@ -575,7 +575,14 @@ function update(dt) {
     const boss=enemies.spawn('warden',0,-11,game.stage,0,game.difficulty,
       {strength,boss:true,duelist:game.stage===0?duelistAsset:null,modelId:stageBossModels[game.stage]??'warden'});
     if(boss){
+      boss.firstBoss=game.stage===0;
+      boss.secondBoss=game.stage===1;
       stageBossSpawned=true;
+      lock.lockOn(boss,game.clock);
+      trackEnemy();
+      target=findTarget();
+      showLock();
+      el('aim').classList.toggle('target',Boolean(target));
       notify('首領現身 · '+boss.type.name);
     }
   }
