@@ -170,7 +170,10 @@ export function createMilkFrog(type){
     }
   }
   draw(0,0,0);
-  return {root,shell,aura,draw,impact(power){
+  return {root,shell,aura,draw,mouthOrigin(){
+    const middle=Math.floor(lip.count/2);
+    return mouth.localToWorld(new T.Vector3().fromBufferAttribute(lip,middle));
+  },impact(power){
     recoil=power;
     detail.emissive.setHex(0xffffff);
     detail.emissiveIntensity=power*2.9;

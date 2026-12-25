@@ -49,16 +49,19 @@ function sail(wrist,left,right){
 }
 
 // Continuous tapered strands avoid gaps at bends in the lion's mane.
-function hairLock(points){
+function hairLock(points,smooth=false){
   const path=new T.CatmullRomCurve3(points.map(([x,y,z])=>new T.Vector3(x,y,z)));
-  const segments=points.length-1;
-  const geometry=new T.TubeGeometry(path,segments,1,5,false);
+  const steps=smooth?4:1,sides=smooth?10:5;
+  const segments=(points.length-1)*steps;
+  const geometry=new T.TubeGeometry(path,segments,1,sides,false);
   const positions=geometry.attributes.position,center=new T.Vector3(),v=new T.Vector3();
   for(let row=0;row<=segments;row++){
     path.getPointAt(row/segments,center);
-    for(let j=0;j<=5;j++){
-      const i=row*6+j;
-      v.fromBufferAttribute(positions,i).sub(center).multiplyScalar(points[row][3]).add(center);
+    const k=Math.floor(row/steps);
+    const width=T.MathUtils.lerp(points[k][3],points[Math.ceil(row/steps)][3],row/steps-k);
+    for(let j=0;j<=sides;j++){
+      const i=row*(sides+1)+j;
+      v.fromBufferAttribute(positions,i).sub(center).multiplyScalar(width).add(center);
       positions.setXYZ(i,v.x,v.y,v.z);
     }
   }
@@ -87,7 +90,7 @@ function mantle(layer){
 }
 
 const up=new T.Vector3(0,1,0);
-function sculpt(parent,[kind,color,position,rotation,args],paint){
+function sculpt(parent,[kind,color,position,rotation,args],paint,rounded=false){
   const mat=paint(color);
   const [a,b,c,d]=args;
   if(kind==='rod'){
@@ -107,14 +110,15 @@ function sculpt(parent,[kind,color,position,rotation,args],paint){
     strip.computeVertexNormals();
     part=piece(parent,strip,mat);
   }else if(kind==='mantle') part=piece(parent,mantle(a),mat);
-  else if(kind==='lock') part=piece(parent,hairLock(a),mat);
+  else if(kind==='lock') part=piece(parent,hairLock(a,rounded),mat);
   else if(kind==='sail') part=piece(parent,sail(a,b,c),mat);
   else if(kind==='plate') part=plate(parent,a,b,mat,...position,c);
   else if(kind==='loft') part=piece(parent,loft(a,b),mat,...position);
   else if(kind==='ring') part=piece(parent,new T.TorusGeometry(a,b,6,32,c),mat,...position);
   else if(kind==='cloth') part=piece(parent,cloth(a,b,c),mat,...position);
   else if(kind==='gem'||kind==='oval'){
-    const geo=kind==='gem'?new T.OctahedronGeometry(1):new T.SphereGeometry(1,12,9);
+    const geo=kind==='gem'?new T.OctahedronGeometry(1):
+      rounded?new T.SphereGeometry(1,24,16):new T.SphereGeometry(1,12,9);
     part=piece(parent,geo,mat,...position);
     part.scale.set(a,b,c);
   }else throw new Error('Unknown enemy shape '+kind);
@@ -140,11 +144,12 @@ function template(id){
   }
   const root=new T.Group();
   const bones={base:root};
+  const rounded=spec.bones.some(([name])=>name==='mascotHead'||name==='slimeLord');
   for(const [name,parent,position,parts] of spec.bones){
     const bone=joint(bones[parent],...position);
     bone.name=name;
     bones[name]=bone;
-    for(const part of parts) sculpt(bone,part,paint);
+    for(const part of parts) sculpt(bone,part,paint,rounded);
   }
   if(spec.legs){
     const [spacing,width,length,metal,trim]=spec.legs;
@@ -196,6 +201,11 @@ function twoHandedGrip(bones){
 }
 
 export function createEnemyModel(id,type){
+  if(id==='littleFrog'){
+    const frog=createMilkFrog(type);
+    frog.root.name='enemy-littleFrog';
+    return frog;
+  }
   if(id==='milkFrog') return createMilkFrog(type);
   const {root:source,spec}=template(id.startsWith('gojo')?'gojoBlade':id);
   const root=source.clone();
@@ -220,6 +230,8 @@ export function createEnemyModel(id,type){
     bones.emberLance.add(flame);
     return flame;
   }):null;
+  const mascot=Boolean(bones.mascotHead);
+  if(mascot){shell.metalness=0;shell.roughness=.78;}
   const grip=twoHandedGrip(bones);
   const legs=spec.legs?[-1,1].map(side=>{
     const ankle=bones['ankle'+side];
@@ -244,6 +256,25 @@ export function createEnemyModel(id,type){
   function draw(time,moving,windup,floor=root.position.y-type.height,phase=1){
     const [stride,pose]=pythonTuple(python.enemy_pose(id,time,moving,windup,time-released,phase));
     for(const [name,x,y,z] of pose) bones[name].rotation.set(x,y,z);
+    if(bones.slimeLord){
+      bones.torso.position.y=.24+.083*Math.sin(time*3)+.12*windup;
+      bones.slimeOrb.position.y=-.66+.115*Math.sin(time*4);
+    }
+    if(mascot){
+      if(bones.smileMouth){
+        const laugh=Math.max(windup,Math.max(0,1-(time-released)/.72));
+        bones.smileMouth.scale.y=.11+laugh*(.97+.2*Math.sin(time*30));
+        for(const s of [-1,1]) bones['smileEye'+s].scale.y=1-.91*laugh;
+      }
+      const floorY=(floor-root.position.y)/type.scale;
+      const hop=id.startsWith('meituan')||id==='milkEgg'||id==='milkBean'?Math.abs(stride)*.18:0;
+      bones.torso.position.y=floorY+1+hop+.036*Math.abs(stride);
+      for(const s of [-1,1]){
+        const foot=bones['step'+s];
+        foot.position.y=floorY+hop+(hop?0:Math.max(0,s*stride)*.112);
+        foot.position.z=hop?-.5*hop:s*stride*.134;
+      }
+    }
     if(id==='blackDragon'){
       // Compensate for each rotating leg's arc, lifting only the swinging paw.
       const ground=(floor-root.position.y)/type.scale;
@@ -277,5 +308,7 @@ export function createEnemyModel(id,type){
     }
   }
   draw(0,0,0);
-  return {root,shell,aura,draw,impact,release(time){released=time;}};
+  return {root,shell,aura,draw,impact,
+    mouthOrigin:bones.smileMouth?()=>bones.smileMouth.getWorldPosition(new T.Vector3()):undefined,
+    release(time){released=time;}};
 }

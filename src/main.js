@@ -84,7 +84,8 @@ let lockRequest=0, lockTimeout, lockSince=0, pointerPosition=null;
 const stageSelect=el('stageSelect');
 const trainingReport=el('trainingReport');
 const spellIds=new Map(Object.entries(spells).map(([id,spell])=>[spell,id]));
-const cameraInput = setupCamera({emit:slot=>castSlot(slot,true),onPose:avatar.setPose,accept:()=>!deathNote.active&&!graphicsLost&&!frameSuspended&&!document.hidden&&
+let grabbed=false;
+const cameraInput = setupCamera({emit:slot=>castSlot(slot,true),onPose:avatar.setPose,accept:()=>!grabbed&&!deathNote.active&&!graphicsLost&&!frameSuspended&&!document.hidden&&
   (game.mode==='play'||(game.mode==='menu'&&!loadout.open&&!stageSelect.open&&!el("primer").open&&!el("devSetup").open&&!el("draft").open))});
 
 const loadout=setupLoadout(cameraInput.reset);
@@ -110,7 +111,7 @@ const abilities=setupAbilities({scene,player,foes,hurt,groundHeight:terrain.heig
   }
 });
 
-const ultimates=setupUltimates({scene,terrain,foes,hurt,
+const ultimates=setupUltimates({scene,terrain,foes,hurt,player,receiveDamage,
   impact:spell=>presentSpell('ultimates-impact-audio',()=>spellAudio.play(spellIds.get(spell),true))
 });
 
@@ -130,7 +131,13 @@ function equipSets(){
   el('testTrigger').hidden=!dummy||!school;
   if(dummy&&trainingSets&&!school)notify('請裝備同流派六招');
 }
-const enemies=setupEnemies({scene,foes,player,receiveDamage,guardFor:sets.guardFor,hitGuard:sets.hitGuard,constrain:abilities.constrain,terrain});
+function onGrab(active){
+  grabbed=active;
+  keys.clear();
+  cameraInput.reset();
+  mobility.teleport(player);
+}
+const enemies=setupEnemies({scene,foes,player,receiveDamage,onGrab,ultimates,guardFor:sets.guardFor,hitGuard:sets.hitGuard,constrain:abilities.constrain,terrain});
 
 function receiveDamage(damage,attacker) {
   if (mobility.dodging(motionClock)) {
@@ -150,10 +157,13 @@ function receiveDamage(damage,attacker) {
   presentSpell('enemy-contact',()=>spellAudio.contact(damage));
   if(run?.developer){
     notify((attacker.type?.name??'敵人')+'命中 · 免扣血');
-    return;
+    // Developer immunity preserves hit confirmation for the tiger grab and slam.
+    return true;
   }
+  const previousHealth=game.health;
   game.damage(damage);
   notify((attacker.type?.name??'木樁')+'命中 · −'+damage);
+  return game.health>0 && game.health<previousHealth;
 }
 
 function notify(message) {
@@ -203,7 +213,7 @@ function removeFoe(foe,defeated=false) {
   } else enemies.remove(foe,defeated);
   foes.splice(foes.indexOf(foe),1);
 }
-const stageBossModels={1:'ronin',2:'raider',3:'martial',4:'blackDragon',6:'lionGuard',7:'tigerChampion',[stages.length-1]:'milkFrog'};
+const stageBossModels={1:'ronin',2:'raider',3:'martial',4:'blackDragon',6:'lionGuard',7:'tigerChampion',8:'rimuru',[stages.length-1]:'milkFrog'};
 const twinBossWave=[['mahoraga',-4,-8],['sukuna',4,-12]];
 const stageModels=[
   {blade:'reaper'},
@@ -213,11 +223,14 @@ const stageModels=[
   {blade:'goblinBlade',brute:'goblinBrute',shooter:'goblinShooter',oracle:'goblinOracle'},
   {blade:'gojoBlade',brute:'gojoBrute',shooter:'gojoShooter',oracle:'gojoOracle'},
   {blade:'cinderPike',brute:'cinderGuard',shooter:'cinderBolt',oracle:'cinderRite'},
-  {blade:'ringHook',brute:'ringSlam',shooter:'ringShot',oracle:'ringStorm'}
+  {blade:'ringHook',brute:'ringSlam',shooter:'ringShot',oracle:'ringStorm'},
+  {blade:'zegion',brute:'zegion',shooter:'zegion',oracle:'zegion'},
+  {blade:'milkDragon',brute:'niuLai',shooter:'meituan',oracle:'meituanStorm'}
 ];
 function reset(session='battle',lesson=false) {
   tutorial.clear();
   sets.reset(null);
+  grabbed=false;
   motionClock=0;
   trainingSets=false;
   deathNote.clear();
@@ -460,6 +473,7 @@ function castSlot(slot,gesture=false){
   else notify('欄位 '+slot+' 尚未裝備技能');
 }
 function cast(id) {
+  if(grabbed) return;
   const spell=spells[id];
   if (game.mode==='menu') {notify('辨識成功 · '+spell.name);return;}
   if (game.mode!=='play') return;
@@ -560,7 +574,7 @@ function update(dt) {
   motionClock+=dt;
   game.tick(dt);
   sets.update(dt);
-  const speed=mobility.update(motionClock,dt,readMovement(),5.8*abilities.speed(game.clock)*sets.speed,foes);
+  const speed=grabbed?0:mobility.update(motionClock,dt,readMovement(),5.8*abilities.speed(game.clock)*sets.speed,foes);
   if(tutorial.active&&speed>0&&readMovement().lengthSq()>0) tutorial.record('move');
   arena.syncTerrain(player);
   if(run||sets.school==='water') pools.update(dt,player,eyeHeight,!mobility.airborne,recover);
@@ -574,8 +588,10 @@ function update(dt) {
   ultimates.update(dt,game.clock);
   dummy?.update(dt);
   if(target&&!foes.includes(target)) target=findTarget();
+  const wasGrabbed=grabbed;
   if(sets.stop) enemies.pause(game.clock,dt);
   else enemies.update(game.clock,dt,target);
+  if(grabbed||wasGrabbed) avatar.update(player,facingYaw,0,0,grabbed);
   for (let i=shots.length-1;i>=0;i--) {
     const shot=shots[i];
     const position=shot.visual.group.position;
@@ -885,7 +901,7 @@ document.addEventListener('pointerlockerror',()=>{
   updatePointerStatus();
 });
 function turnView(dx,dy) {
-  if(deathNote.active) return;
+  if(grabbed||deathNote.active) return;
   if(locked) return;
   camera.rotation.y-=dx*.0021;
   camera.rotation.x=T.MathUtils.clamp(camera.rotation.x-dy*.0021,-1.18,.78);
@@ -932,7 +948,7 @@ addEventListener('keydown',event=>{
     if (document.pointerLockElement===surface) document.exitPointerLock();
     return;
   }
-  if (graphicsLost||document.hidden) return;
+  if (grabbed||graphicsLost||document.hidden) return;
   if(event.code==='KeyF'&&sets.stop){
     if(!event.repeat)sets.throwKnife();
     return;

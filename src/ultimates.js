@@ -1,3 +1,4 @@
+import {Group} from 'three';
 import doom from './ultimates/doomsday-meteor.js';
 import godblade from './ultimates/fire-god-sword.js';
 import lances from './ultimates/five-thunder-lances.js';
@@ -8,29 +9,46 @@ import {spells} from './spells.js';
 const factories=new Map([[spells.doom,doom],[spells.godblade,godblade],
   [spells.lances,lances],[spells.rainbow,rainbow],[spells.slashes,slashes]]);
 
-export function setupUltimates({scene,terrain,foes,hurt,impact=()=>{}}){
+export const bossUltimateScale=3/5;
+export const bossUltimates=[...factories.keys()].filter(spell=>!spell.execution);
+
+export function setupUltimates({scene,terrain,foes,hurt,player,receiveDamage,impact=()=>{}}){
   const active=new Set();
-  function cast(spell,center){
+  function cast(spell,center,caster=null,arenaRadius=0){
     const fx=factories.get(spell)();
-    fx.group.position.set(center.x,terrain.heightAt(center.x,center.z)+.075,center.z);
-    fx.group.userData.transientSpell=true;
-    scene.add(fx.group);
-    active.add({fx,spell,next:0,rolls:new WeakSet()});
+    // The exports animate their own scale, so apply the boss multiplier above them.
+    const root=caster?new Group():fx.group;
+    if(caster){
+      root.add(fx.group);
+      root.scale.setScalar(bossUltimateScale);
+    }
+    root.position.set(center.x,terrain.heightAt(center.x,center.z)+.075,center.z);
+    root.userData.transientSpell=true;
+    scene.add(root);
+    active.add({root,fx,spell,caster,range:arenaRadius*bossUltimateScale,next:0,rolls:new WeakSet()});
   }
   function dispose(item){
     active.delete(item);
-    scene.remove(item.fx.group);
+    scene.remove(item.root);
     item.fx.dispose();
   }
   function update(dt){
     for(const item of active){
-      const {fx,spell}=item;
+      const {fx,spell,caster,root}=item;
+      if(caster&&!foes.includes(caster)){
+        dispose(item);
+        continue;
+      }
       fx.update(dt*spell.rate);
       // Read the export's own clock, including its internal playback speed.
       while(item.next<spell.beats.length && fx.elapsed>=spell.beats[item.next]){
         const damage=spell.hits[item.next++];
-        // A lethal hit removes the victim from the live array.
-        for(const foe of [...foes]) hurt(foe,damage,spell,'direct',item.rolls);
+        if(caster){
+          if(Math.hypot(player.x-root.position.x,player.z-root.position.z)<=item.range)
+            receiveDamage(damage*bossUltimateScale,caster);
+        }else{
+          for(const foe of [...foes]) hurt(foe,damage,spell,'direct',item.rolls);
+        }
         impact(spell);
       }
       if(fx.finished) dispose(item);

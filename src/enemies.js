@@ -1,3 +1,4 @@
+import {bossUltimateScale,bossUltimates} from './ultimates.js';
 import {python,pythonTuple} from './python-runtime.js';
 import * as T from 'three';
 import {enemyAttacks,enemyTypes} from './encounters.js';
@@ -7,6 +8,8 @@ import {createDuelist} from './duelist.js';
 import {createEnemyModel} from './enemy-models.js';
 
 const mutedTint=new Set(['blackDragon','lionGuard','tigerChampion','mahoraga','sukuna']);
+const frogFriends={milkEgg:'奶蛋',milkDog:'奶狗',milkBean:'奶豆',littleFrog:'小奶蛙',milkMouse:'奶鼠'};
+const mascotNames={...frogFriends,milkDragon:'奶龍',niuLai:'牛來',meituan:'美團袋鼠',meituanStorm:'美團袋鼠'};
 const ringNames={ringHook:'赤拳鬥士',ringSlam:'震地力士',ringShot:'氣勁拳手',ringStorm:'雷紋鬥士'};
 const cinderNames={cinderPike:'赤纓槍衛',cinderGuard:'赤纓重衛',cinderBolt:'赤纓弩衛',cinderRite:'赤纓祭衛'};
 const goblinNames={goblinBlade:'哥布林斧兵',goblinBrute:'哥布林重槌兵',goblinShooter:'哥布林弩手',goblinOracle:'哥布林薩滿'};
@@ -69,7 +72,8 @@ function rune(group,color,extent,angle){
 }
 
 function attackArt(kind,group,color,range){
-  if(kind==='slash'){
+  if(kind==='slash'||kind==='lionSlash'){
+    const wide=kind==='lionSlash';
     const blade=glow(group,'slash',color);
     blade.position.set(0,.85,range*.5);
     blade.scale.set(range*2,range*1.07,1);
@@ -77,7 +81,7 @@ function attackArt(kind,group,color,range){
       const material=new T.MeshBasicMaterial({color:i?color:0xffe5d8,transparent:true,depthWrite:false,
         blending:T.AdditiveBlending,toneMapped:false});
       const curve=new T.CatmullRomCurve3(Array.from({length:18},(_,n)=>{
-        const angle=(n/17-.5)*2.1;
+        const angle=(n/17-.5)*(wide?T.MathUtils.degToRad(enemyAttacks.lionSlash.arcDegrees):2.1);
         return new T.Vector3(Math.sin(angle)*range*.80,1.0+i*.23+angle*.35,Math.cos(angle)*range*.80);
       }));
       return addMesh(group,new T.TubeGeometry(curve,22,.032+i*.045,6,false),material);
@@ -86,8 +90,8 @@ function attackArt(kind,group,color,range){
       blade.material.rotation=.80-t*1.85;
       blade.material.opacity=Math.sin(Math.PI*t);
       for(const [i,band] of arc.entries()){
-        band.scale.setScalar(.49+t*.59);
-        band.rotation.y=-.31+t*.57;
+        band.scale.setScalar(wide?.85+.4*Math.sin(Math.PI*t):.49+t*.59);
+        band.rotation.y=wide?0:-.31+t*.57;
         band.material.opacity=Math.sin(Math.PI*t)*(i?.61:.98);
       }
     };
@@ -142,13 +146,14 @@ function effectGroup(scene,position){
   return group;
 }
 
-export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain,guardFor=()=>null,hitGuard=()=>{}}){
+export function setupEnemies({scene,foes,player,receiveDamage,onGrab=()=>{},ultimates,constrain,terrain,guardFor=()=>null,hitGuard=()=>{}}){
   const shots=[],effects=[];
   const physics=terrain?.logic??python.Terrain();
   let now=0;
 
   function spawn(id,x,z,stage,index,difficulty='normal',{strength=1,boss=false,duelist=null,modelId=id}={}){
     const type=duelist?{...enemyTypes[id],name:'緋髮劍姬',color:0xffb739}:
+      mascotNames[modelId]?{...enemyTypes[id],name:mascotNames[modelId]}:
       modelId.startsWith('gojo')?{...enemyTypes[id],name:'五條悟'}:
       ringNames[modelId]?{...enemyTypes[id],name:ringNames[modelId]}:
       cinderNames[modelId]?{...enemyTypes[id],name:cinderNames[modelId]}:
@@ -158,6 +163,8 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain,
       modelId==='tigerChampion'?{...enemyTypes[id],name:'金虎拳王',color:0xffba41}:
       modelId==='lionGuard'?{...enemyTypes[id],name:'赤鬃獅王',color:0xff9045}:
       modelId==='blackDragon'?{...enemyTypes[id],name:'黑曜翼龍',color:0xe48542}:
+      modelId==='zegion'?{...enemyTypes[id],name:'塞奇恩',color:0x77dfff}:
+      modelId==='rimuru'?{...enemyTypes[id],name:'利姆路',color:0x61ccff}:
       modelId==='milkFrog'?{...enemyTypes[id],name:'奶蛙',color:0xffbd38}:
       modelId==='ronin'?{...enemyTypes[id],name:'黑羽槍聖',color:0x454960}:
       modelId==='raider'?{...enemyTypes[id],name:'霜紋獵刃',color:0x518394}:
@@ -172,7 +179,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain,
     scene.add(body);
     const [hp,attack,side]=pythonTuple(python.spawn_stats(id,stage,index,difficulty,strength));
     const attackStrength=strength*(1+stage*.037);
-    const foe={id,modelId,type,model,body,hp,maxHp:hp,difficulty,strength,attackStrength,boss,phase:1,attack:now+attack,side,
+    const foe={id,modelId,stage,laugher:modelId==='milkFrog'||Boolean(frogFriends[modelId]),type,model,body,hp,maxHp:hp,difficulty,strength,attackStrength,boss,phase:1,attack:now+attack,side,
       collisionRadius,collisionHeight,collisionBase:ground,
       windup:0,slow:0,flash:0,sequence:0,plan:null,marker:null};
     // All spell stuns use absolute deadlines. Scale only new durations, never
@@ -184,6 +191,8 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain,
         set:end=>{if(end!==until)until=end<=now?end:Math.max(until,now+(end-now)*.5);}
       });
     }
+    if(modelId==='rimuru') foe.attack=now+5;
+    if(modelId==='tigerChampion') foe.attack=now+4;
     foes.push(foe);
     return foe;
   }
@@ -193,6 +202,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain,
     foe.marker=null;
   }
   function remove(foe,defeated=false){
+    if(foe.plan?.grab) onGrab(false);
     clearMarker(foe);
     if(!defeated){
       dispose(foe.body);
@@ -227,24 +237,88 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain,
     draw(.02);
   }
 
+  function summonFriends(foe){
+    const wave=foe.waves??0;
+    const threshold=[.5,.25,.125][wave];
+    if(!threshold||foe.hp<=0||foe.hp>foe.maxHp*threshold||foe.frozenUntil>now||foe.nextWave>now) return;
+    const pos=foe.body.position;
+    const roster=Object.keys(frogFriends);
+    for(let i=foe.pendingFriend??0;i<roster.length;i++){
+      const angle=TAU*(i+.33*wave)/roster.length;
+      const friend=spawn('shooter',pos.x+5*Math.sin(angle),pos.z+5*Math.cos(angle),
+        foe.stage,i,foe.difficulty,{modelId:roster[i],strength:.46});
+      if(!friend){
+        foe.pendingFriend=i;
+        foe.nextWave=now+.25;
+        return;
+      }
+      friend.attack=now+.85+i*.38;
+      const point=friend.body.position.clone().setY(friend.collisionBase+.1);
+      hitEffect('slam',point,0xffcf48,1.5);
+    }
+    foe.pendingFriend=0;
+    foe.waves=wave+1;
+    foe.nextWave=now+1.1;
+  }
+
+  function laughWave(foe,plan){
+    const origin=foe.model.mouthOrigin();
+    if(physics.blocks(foe.body.position,origin)) origin.copy(foe.body.position);
+    const velocity=plan.target.clone().sub(origin).normalize().multiplyScalar(foe.boss?16:12);
+    const group=effectGroup(scene,origin);
+    group.name='laugh-wave';
+    group.userData.source=foe.modelId;
+    group.quaternion.setFromUnitVectors(forward,velocity.clone().normalize());
+    for(let i=0;i<3;i++){
+      const ring=addMesh(group,new T.TorusGeometry(1,.042,8,56),new T.MeshBasicMaterial({
+        color:i?0xffb72e:0xfff8cc,transparent:true,depthWrite:false,opacity:1-.22*i}));
+      ring.position.z=-i*.38;
+    }
+    shots.push({foe,group,velocity,life:5,age:0,sonic:true,damage:plan.attack.damage,color:0xffbc2a});
+  }
+
   function launch(foe,plan,spread){
     const origin=foe.body.position.clone().addScaledVector(plan.direction,.65);
     if(physics.blocks(foe.body.position,origin)) origin.copy(foe.body.position);
     const velocity=new T.Vector3(...pythonTuple(python.projectile_velocity(origin,plan.target,plan.kind,spread)));
+    if(plan.dart) velocity.setLength(29);
     const group=effectGroup(scene,origin);
     group.name='enemy-projectile-'+plan.kind;
     group.quaternion.setFromUnitVectors(forward,velocity.clone().normalize());
     const metal=new T.MeshStandardMaterial({color:plan.kind==='orb'?0x9fb4c5:0xe8a3d3,
       emissive:foe.type.color,emissiveIntensity:.64,roughness:.30,metalness:.45});
-    const tip=addMesh(group,plan.kind==='orb'?new T.ConeGeometry(.13,.39,6):new T.OctahedronGeometry(.25),metal);
-    tip.rotation.x=Math.PI/2;
-    tip.position.z=.22;
-    if(plan.kind==='orb'){
-      const shaft=addMesh(group,new T.CylinderGeometry(.04,.056,.67,6),metal);
-      shaft.rotation.x=Math.PI/2;
-      shaft.position.z=-.14;
+    if(plan.hammer){
+      group.name='enemy-projectile-hammer';
+      velocity.setLength(19);
+      const grip=new T.MeshStandardMaterial({color:0x582e1b,roughness:.8});
+      const steel=new T.MeshStandardMaterial({color:0x334456,metalness:.65,roughness:.35});
+      addMesh(group,new T.CylinderGeometry(.06,.075,1.18,10),grip).position.y=-.2;
+      addMesh(group,new T.BoxGeometry(.86,.48,.44),steel).position.y=.32;
+      for(const side of [-1,1]){
+        addMesh(group,new T.BoxGeometry(.14,.55,.5),metal).position.set(side*.43,.32,0);
+        addMesh(group,new T.BoxGeometry(.06,.5,.46),metal).position.set(side*.17,.32,0);
+      }
+      addMesh(group,new T.CylinderGeometry(.095,.1,.13,10),metal).position.y=-.77;
     }else{
-      addMesh(group,new T.TorusGeometry(.25,.028,6,18),metal).rotation.y=.55;
+      const tip=addMesh(group,plan.kind==='orb'?new T.ConeGeometry(.13,.39,6):new T.OctahedronGeometry(.25),metal);
+      tip.rotation.x=Math.PI/2;
+      tip.position.z=.22;
+      if(plan.kind==='orb'){
+        const shaft=addMesh(group,new T.CylinderGeometry(.04,.056,.67,6),metal);
+        shaft.rotation.x=Math.PI/2;
+        shaft.position.z=-.14;
+      }else{
+        addMesh(group,new T.TorusGeometry(.25,.028,6,18),metal).rotation.y=.55;
+      }
+    }
+    if(plan.dart){
+      group.name='enemy-projectile-dart';
+      for(let i=0;i<4;i++){
+        const fin=addMesh(group,new T.OctahedronGeometry(1),metal);
+        fin.scale.set(.18,.024,.15);
+        fin.rotation.z=i*Math.PI/2;
+        fin.position.set(.1*Math.cos(fin.rotation.z),.1*Math.sin(fin.rotation.z),-.26);
+      }
     }
     const core=glow(group,'flash',foe.type.color);
     core.scale.setScalar(.95);
@@ -255,7 +329,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain,
       part.material.opacity=.85-i*.16;
       return part;
     });
-    shots.push({foe,guard:plan.guard,group,velocity,life:1.85,damage:plan.attack.damage,label:foe.type.name,color:foe.type.color,core,tail});
+    shots.push({foe,guard:plan.guard,group,velocity,life:plan.hammer?3.3:plan.dart?2.2:1.85,damage:plan.attack.damage,label:foe.type.name,color:foe.type.color,core,tail});
   }
 
   function aim(foe,kind,direction,guard){
@@ -265,6 +339,32 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain,
     const origin=foe.body.position.clone();
     const target=victim.clone();
     [origin.y,target.y]=pythonTuple(python.attack_heights(kind,origin,victim,physics));
+    if(foe.modelId==='lionGuard' && kind==='storm') return prepareLion(foe,false,attack);
+    if(foe.modelId==='blackDragon') return prepareDragon(foe,kind,attack,origin,target,direction);
+    if(foe.modelId==='martial'){
+      foe.plan={kind,attack,phase:foe.phase,remaining:6,dart:kind==='orb'};
+      prepareMartial(foe);
+      return;
+    }
+    if(foe.modelId==='raider' && kind==='storm'){
+      const group=effectGroup(scene,new T.Vector3());
+      group.name='raider-lightning';
+      const points=[],rings=[];
+      for(let attempt=0;points.length<10 && attempt<500;attempt++){
+        const angle=Math.random()*TAU, r=Math.sqrt(Math.random())*(radius-attack.range);
+        const x=r*Math.cos(angle),z=r*Math.sin(angle),y=physics.height_at(x,z);
+        if(!physics.free_at(x,z,y,.45,0)) continue;
+        const point=new T.Vector3(x,y+.105,z);
+        if(points.some(p=>p.distanceTo(point)<attack.range*2)) continue;
+        points.push(point);
+        const marker=effectGroup(group,point);
+        rings.push(rune(marker,0x70cfff,attack.range,Math.PI+.11));
+      }
+      foe.windup=now+attack.delay;
+      foe.marker={group,charge:t=>{for(const ring of rings) ring.charge.value=t;}};
+      foe.plan={kind,attack,phase:foe.phase,points,origin};
+      return;
+    }
     const floor=kind==='storm'?target:origin;
     const group=effectGroup(scene,floor);
     group.rotation.y=Math.atan2(direction.x,direction.z);
@@ -274,20 +374,348 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain,
       spark.position.y=foe.type.height;
       charge=t=>{spark.scale.setScalar(.6+t*1.44);spark.material.opacity=.43+t*.55;};
     } else {
-      const uniform=rune(group,foe.type.color,attack.range,kind==='slash'?1.03:Math.PI+.11);
+      const halfArc=kind==='lionSlash'?T.MathUtils.degToRad(attack.arcDegrees/2):kind==='slash'?1.03:Math.PI+.11;
+      const uniform=rune(group,foe.type.color,attack.range,halfArc);
       charge=t=>{uniform.charge.value=t;};
     }
     foe.marker={group,charge};
-    foe.plan={guard,kind,attack,spreads,phase:foe.phase,origin,target,direction:direction.clone()};
+    foe.plan={guard,kind,attack,hammer:foe.modelId==='raider',spreads,phase:foe.phase,origin,target,direction:direction.clone()};
+  }
+
+  function prepareLion(foe,ultimate,attack){
+    const group=effectGroup(scene,new T.Vector3());
+    group.name=ultimate?'lion-fireball':'lion-meteors';
+    const pos=foe.body.position;
+    const yaw=Math.atan2(player.x-pos.x,player.z-pos.z);
+    foe.body.rotation.y=yaw;
+    const kind=ultimate?'slam':'storm';
+    const plan=foe.plan={lion:true,ultimate,kind,attack,phase:foe.phase,elapsed:0,stones:[]};
+    foe.marker={group};
+    foe.windup=now+(ultimate?1.8:.78);
+    if(ultimate){
+      foe.lionBursts=(foe.lionBursts??0)+1;
+      foe.body.visible=false;
+      hitEffect('orb',pos,0xff6b18,2);
+    }
+    for(let i=0;i<(ultimate?1:5);i++){
+      const offset=i-2;
+      const start=pos.clone();
+      if(!ultimate) start.add(new T.Vector3(offset*2,6-.7*Math.abs(offset),-2.6)
+        .applyAxisAngle(new T.Vector3(0,1,0),yaw));
+      const ball=effectGroup(group,start);
+      const size=ultimate?3.5:.84;
+      addMesh(ball,new T.IcosahedronGeometry(size,2),
+        new T.MeshBasicMaterial({color:ultimate?0xffcc42:0xff5107}));
+      const crust=addMesh(ball,new T.IcosahedronGeometry(size*1.04,1),
+        new T.MeshStandardMaterial({color:0x462321,emissive:0x881900,flatShading:true}));
+      const vertices=crust.geometry.attributes.position;
+      for(let j=0;j<vertices.count;j++){
+        const v=new T.Vector3().fromBufferAttribute(vertices,j);
+        v.multiplyScalar(1+.09*Math.sin(v.x*7+v.y*4+v.z*13));
+        vertices.setXYZ(j,v.x,v.y,v.z);
+      }
+      crust.geometry.computeVertexNormals();
+      const halo=glow(ball,'flash',0xff6110);
+      // The additive flare has an opaque black background. Fog would tint its entire quad.
+      halo.material.fog=false;
+      halo.scale.setScalar(size*4);
+      const flames=Array.from({length:10},(_,n)=>glow(ball,'flame',n%2?0xff5805:0xffbc21));
+      plan.stones.push({ball,crust,flames,start,size,delay:ultimate?0:.78+i*.44,
+        flight:ultimate?2.35:.92,range:ultimate?radius*2/3:3.2});
+    }
+  }
+
+  function updateLion(foe,dt,selected){
+    const p=foe.plan;
+    const frozen=foe.frozenUntil>now;
+    if(!frozen) p.elapsed+=dt;
+    for(const rock of p.stones){
+      if(rock.done) continue;
+      const {ball,start,size,range}=rock;
+      const age=p.elapsed-rock.delay;
+      ball.scale.setScalar(Math.min(1,.15+p.elapsed*2.5));
+      rock.crust.rotation.set(p.elapsed*3,p.elapsed*2,0);
+      if(age>=0 && !rock.target){
+        const spot=physics.spawn_position(player.x,player.z,p.ultimate?foe.collisionRadius:.1,radius);
+        const [x,y,z]=spot?pythonTuple(spot):[player.x,physics.height_at(player.x,player.z),player.z];
+        rock.target=new T.Vector3(x,y+.105,z);
+        rock.warning=effectGroup(foe.marker.group,rock.target);
+        rock.ring=rune(rock.warning,0xff3c0a,range,Math.PI+.1);
+        if(!p.ultimate) foe.model.release(now);
+      }
+      const t=T.MathUtils.clamp(age/rock.flight,0,1);
+      const prev=ball.position.clone();
+      if(rock.target){
+        rock.ring.charge.value=t;
+        const travel=p.ultimate?T.MathUtils.smoothstep(t,.55,1):t;
+        ball.position.lerpVectors(start,rock.target,travel);
+        ball.position.y+=p.ultimate?20*Math.sin(Math.PI*Math.pow(t,1.45)):6*Math.sin(Math.PI*t);
+        if(p.ultimate){
+          foe.body.position.copy(ball.position);
+          foe.collisionBase=ball.position.y-foe.type.height;
+        }
+      }
+      const trail=prev.sub(ball.position).normalize();
+      rock.flames.forEach((flame,i)=>{
+        const angle=i*2.4+p.elapsed*4;
+        flame.position.set(Math.sin(angle),Math.cos(angle),Math.sin(angle*2)).multiplyScalar(size*.86);
+        flame.position.addScaledVector(trail,size*i*.42);
+        flame.scale.setScalar(size*(2.7-i*.15));
+        flame.material.rotation=angle;
+      });
+      if(t===1){
+        rock.done=true;
+        ball.visible=rock.warning.visible=false;
+        const point=rock.target;
+        hitEffect('slam',point,0xff5305,range);
+        hitEffect('orb',point,0xffbd42,range);
+        if(p.ultimate){
+          const blast=effectGroup(scene,point);
+          const shell=addMesh(blast,new T.SphereGeometry(1,48,20,0,TAU,0,Math.PI/2),
+            new T.MeshBasicMaterial({color:0xff6714,transparent:true,depthWrite:false,
+              side:T.DoubleSide,blending:T.AdditiveBlending}));
+          const sparks=Array.from({length:40},(_,i)=>glow(blast,'flame',i%2?0xff6020:0xffba36));
+          shell.material.opacity=0;
+          for(const spark of sparks) spark.material.opacity=0;
+          effects.push({group:blast,time:0,duration:.75,draw:u=>{
+            const r=range*(1-(1-u)**5);
+            shell.scale.set(r,r*.35,r);
+            shell.material.opacity=.38*(1-u)**2;
+            sparks.forEach((spark,i)=>{
+              const a=TAU*i/sparks.length;
+              spark.position.set(r*Math.cos(a),u*(3+i%5),r*Math.sin(a));
+              spark.scale.set(4,6+i%4,1);
+              spark.material.opacity=(1-u)**2;
+            });
+          }});
+          foe.collisionBase=point.y-.105;
+          foe.body.position.y=foe.collisionBase+foe.type.height;
+          foe.body.visible=true;
+          foe.model.release(now);
+        }
+        if(Math.hypot(player.x-point.x,player.z-point.z)<=range && player.y-1.65-point.y<3)
+          receiveDamage(p.attack.damage,foe);
+      }
+    }
+    if(p.stones.every(rock=>rock.done)){
+      clearMarker(foe);
+      foe.plan=null;
+      python.finish_attack(foe,p.kind,now,p.phase,foe.difficulty);
+    }
+    drawFoe(foe,dt,selected,frozen,0);
+  }
+
+  function prepareDragon(foe,kind,attack,origin,target,direction){
+    const dive=kind==='slam';
+    const group=effectGroup(scene,new T.Vector3());
+    group.name=dive?'dragon-dive':'dragon-breath';
+    const yaw=Math.atan2(direction.x,direction.z);
+    const plan=foe.plan={dragon:true,dive,kind,attack,phase:foe.phase,origin,target,yaw,
+      elapsed:0,delay:dive?1.35:.85,duration:dive?.56:2.15,hit:false};
+    foe.marker={group};
+    if(dive){
+      // Carry the rush past the initial player position so the dragon lands clear.
+      target.addScaledVector(direction,3);
+      python.flat_limit(target,radius-1.5);
+      const safe=physics.spawn_position(target.x,target.z,foe.collisionRadius,radius);
+      const [x,y,z]=safe?pythonTuple(safe):[origin.x,origin.y-.105,origin.z];
+      target.set(x,y+.105,z);
+      const landing=effectGroup(group,target);
+      plan.ring=rune(landing,0xff3812,6,Math.PI+.1);
+      const path=effectGroup(group,origin);
+      path.lookAt(target);
+      const length=origin.distanceTo(target);
+      plan.lane=addMesh(path,new T.BoxGeometry(6,.06,length),
+        new T.MeshBasicMaterial({color:0xff3211,transparent:true,depthWrite:false}));
+      plan.lane.position.z=length/2;
+      for(const side of [-1,1]){
+        const edge=addMesh(path,new T.BoxGeometry(.1,.1,length),new T.MeshBasicMaterial({color:0xffbb55}));
+        edge.position.set(side*3,.02,length/2);
+      }
+      foe.body.lookAt(x,foe.body.position.y,z);
+    }else{
+      plan.ember=glow(group,'flash',0xff7214);
+      const beam=plan.beam=new T.Group();
+      group.add(beam);
+      beam.visible=false;
+      for(const [width,color,opacity] of [[.32,0xffef92,1],[.69,0xff6610,.48],[1,0xff3406,.19]]){
+        const core=addMesh(beam,new T.CylinderGeometry(width,width*.28,1,12),
+          new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending}));
+        core.rotation.x=Math.PI/2;
+        core.position.z=.5;
+      }
+      plan.flames=Array.from({length:64},(_,i)=>glow(group,'flame',i%3?0xff5905:0xffb920));
+      for(const flame of plan.flames) flame.visible=false;
+    }
+  }
+
+  function dragonBreath(foe,p,t){
+    const mouth=foe.body.getObjectByName('dragonHead').localToWorld(new T.Vector3(0,-.12,.36));
+    p.ember.position.copy(mouth);
+    p.ember.scale.setScalar(1+2*p.charge);
+    if(!p.active) return;
+    const yaw=foe.body.rotation.y, dir=new T.Vector3(Math.sin(yaw),0,Math.cos(yaw));
+    const start=foe.body.position.clone().setY(0),dot=start.dot(dir);
+    const end=start.addScaledVector(dir,Math.sqrt(dot*dot+radius*radius-start.lengthSq())-dot);
+    end.y=physics.height_at(end.x,end.z)+.9;
+    p.beam.visible=true;
+    p.beam.position.copy(mouth);
+    p.beam.lookAt(end);
+    p.beam.scale.z=mouth.distanceTo(end);
+    for(const [i,flame] of p.flames.entries()){
+      const u=(i/64+t*1.6)%1, phase=i*13+t*28;
+      flame.visible=true;
+      flame.position.lerpVectors(mouth,end,u);
+      flame.position.y+=u*(.45+.56*Math.sin(phase));
+      flame.material.rotation=phase*.23;
+      flame.scale.setScalar(1.6+u*2.5+.38*Math.cos(phase));
+    }
+    const center=player.clone().setY(player.y-.63);
+    const closest=new T.Line3(mouth,end).closestPointToPoint(center,true,new T.Vector3());
+    if(!p.hit && closest.distanceTo(center)<1.6){
+      p.hit=true;
+      receiveDamage(p.attack.damage,foe);
+    }
+  }
+
+  function updateDragon(foe,dt,selected){
+    const p=foe.plan, frozen=foe.frozenUntil>now;
+    if(!frozen) p.elapsed+=dt;
+    p.charge=Math.min(1,p.elapsed/p.delay);
+    const t=T.MathUtils.clamp((p.elapsed-p.delay)/p.duration,0,1);
+    if(!p.active && p.charge===1){
+      p.active=true;
+      foe.model.release(now);
+    }
+    const pos=foe.body.position;
+    if(p.dive){
+      p.ring.charge.value=p.charge;
+      p.lane.material.opacity=.22+.13*Math.sin(p.elapsed*17);
+      const lift=10*Math.sin(p.charge*Math.PI/2)*(1-t*t);
+      if(p.active){
+        if(!p.front){
+          p.front=glow(foe.marker.group,'flash',0xff6a17);
+          p.front.scale.set(6,2,1);
+        }
+        p.front.position.lerpVectors(p.origin,p.target,t);
+      }
+      pos.lerpVectors(p.origin,p.target,t);
+      foe.collisionBase=pos.y-.105+lift;
+      pos.y=foe.collisionBase+foe.type.height;
+      if(t===1) hitEffect('slam',p.target,0xff4812,6);
+      const gap=Math.hypot(player.x-pos.x,player.z-pos.z);
+      if(p.active&&!p.hit&&gap<=(t===1?6:3)&&player.y-1.65<=pos.y-lift+1){
+        p.hit=true;
+        receiveDamage(p.attack.damage,foe);
+      }
+    }else{
+      foe.body.rotation.y=p.yaw+(2*t-p.charge)*Math.PI/3;
+    }
+    drawFoe(foe,dt,selected,frozen,0);
+    if(p.dive){
+      for(const side of [-1,1]){
+        const wing=foe.body.getObjectByName('wing'+side);
+        wing.rotation.z+=side*(.48*Math.sin(p.elapsed*12)*(1-t)-.46*t);
+      }
+    }else dragonBreath(foe,p,t);
+    if(t===1){
+      clearMarker(foe);
+      foe.plan=null;
+      python.finish_attack(foe,p.kind,now,p.phase,foe.difficulty);
+    }
+  }
+
+  function prepareMartial(foe){
+    const plan=foe.plan, pos=foe.body.position;
+    const dir=player.clone().sub(pos).setY(0);
+    if(dir.lengthSq()<.0001) dir.copy(pos).negate().setY(0);
+    if(!dir.lengthSq()) dir.z=1;
+    dir.normalize();
+    plan.direction=dir;
+    foe.body.rotation.y=Math.atan2(dir.x,dir.z);
+    plan.target=player.clone();
+    plan.target.y-=.63;
+    const first=plan.remaining===6;
+    plan.attack.delay=plan.dart?(first?.52:.15):(first?.68:.33);
+    foe.windup=now+plan.attack.delay;
+    const group=effectGroup(scene,pos);
+    group.rotation.y=foe.body.rotation.y;
+    if(plan.dart){
+      const spark=glow(group,'flash',foe.type.color);
+      spark.position.z=.68;
+      foe.marker={group,charge:t=>spark.scale.setScalar(.35+t*.62)};
+    }else{
+      // Positive intersection of the locked ray with the circular arena.
+      const dot=pos.dot(dir), edge=radius-1;
+      plan.distance=Math.max(0,Math.sqrt(Math.max(0,dot*dot+edge*edge-pos.x**2-pos.z**2))-dot);
+      const line=addMesh(group,new T.BoxGeometry(.24,.06,plan.distance),
+        new T.MeshBasicMaterial({color:0xff5533,transparent:true,depthWrite:false}));
+      line.position.set(0,-foe.type.height+.15,plan.distance/2);
+      foe.marker={group,charge:t=>{line.material.opacity=.32+.6*t;line.scale.x=3-2*t;}};
+    }
+  }
+
+  function nextMartial(foe){
+    const plan=foe.plan;
+    plan.dashing=false;
+    if(--plan.remaining) prepareMartial(foe);
+    else{
+      python.finish_attack(foe,plan.kind,now,plan.phase,foe.difficulty);
+      foe.plan=null;
+    }
+  }
+
+  function dashMartial(foe,dt){
+    const plan=foe.plan,pos=foe.body.position,start=pos.clone();
+    const step=Math.min(plan.distance,dt*85);
+    pos.addScaledVector(plan.direction,step);
+    plan.distance-=step;
+    foe.collisionBase=physics.supports_at(pos.x,pos.z,Infinity,foe.collisionRadius,true);
+    pos.y=foe.collisionBase+foe.type.height;
+    const target=player.clone().setY(player.y-.63);
+    const near=step>0?new T.Line3(start,pos).closestPointToPoint(target,true,new T.Vector3()):start;
+    if(!plan.hit && near.distanceTo(target)<1.35){
+      plan.hit=true;
+      receiveDamage(plan.attack.damage,foe);
+      hitEffect('slash',near,foe.type.color,2,foe.body.rotation.y);
+    }
+    const group=effectGroup(scene,start);
+    group.rotation.y=foe.body.rotation.y;
+    const streak=addMesh(group,new T.BoxGeometry(.32,.13,step+.4),
+      new T.MeshBasicMaterial({color:0xffaa66,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+    streak.position.z=step/2;
+    effects.push({group,time:0,duration:.19,draw:t=>{streak.material.opacity=1-t;streak.scale.x=1+3*t;}});
+    if(plan.distance<=0) nextMartial(foe);
   }
 
   function fire(foe){
     foe.model.release(now);
     const plan=foe.plan;
     const {kind,attack,origin,target,direction}=plan;
-    if(kind==='orb'||kind==='barrage'){
-      for(const spread of plan.spreads) launch(foe,plan,spread);
+    if(foe.modelId==='martial'){
+      clearMarker(foe);
+      if(plan.dart){
+        launch(foe,plan,0);
+        hitEffect('orb',foe.body.position,foe.type.color,1);
+        nextMartial(foe);
+      }else{
+        plan.dashing=true;
+        plan.hit=false;
+        hitEffect('slash',foe.body.position,foe.type.color,2,foe.body.rotation.y);
+      }
+      return;
+    }
+    if(foe.laugher){
+      laughWave(foe,plan);
+    }else if(kind==='orb'||kind==='barrage'){
+      if(plan.hammer) launch(foe,plan,0);
+      else for(const spread of plan.spreads) launch(foe,plan,spread);
       hitEffect('orb',foe.body.position,foe.type.color,1);
+    }else if(plan.points){
+      for(const point of plan.points){
+        hitEffect('storm',point,0x70cfff,attack.range);
+        if(python.attack_hits('storm',origin,point,forward,player,physics)) receiveDamage(attack.damage,foe);
+      }
     }else{
       const center=kind==='storm'?target:origin;
       hitEffect(kind,center,foe.type.color,attack.range,Math.atan2(direction.x,direction.z));
@@ -302,10 +730,151 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain,
     python.finish_attack(foe,kind,now,plan.phase,foe.difficulty);
   }
 
+  // A missed leap keeps its launch-to-launch cadence. A throw starts a new cooldown.
+  function updateTiger(foe,dt,selected){
+    const jumpRadius=5.04;
+    const pos=foe.body.position;
+    if(foe.frozenUntil>now){
+      foe.attack+=dt;
+      drawFoe(foe,dt,selected,true,0);
+      return;
+    }
+    if(!foe.plan){
+      const forward=player.clone().sub(pos).setY(0).normalize();
+      if(!forward.lengthSq()) forward.z=1;
+      foe.body.rotation.y=Math.atan2(forward.x,forward.z);
+      if(now<foe.attack){
+        drawFoe(foe,dt,selected,false,0);
+        return;
+      }
+      const desired=player.clone().addScaledVector(forward,-1.95);
+      const safe=physics.spawn_position(desired.x,desired.z,foe.collisionRadius,radius);
+      const [x,y,z]=safe?pythonTuple(safe):[pos.x,foe.collisionBase,pos.z];
+      const target=new T.Vector3(x,y+.1,z);
+      const group=effectGroup(scene,target);
+      const ring=rune(group,0xff4122,jumpRadius,Math.PI+.1);
+      foe.marker={group};
+      const [,power]=pythonTuple(python.attack_profile('slam',foe.phase,foe.difficulty,foe.attackStrength));
+      foe.plan={start:pos.clone(),target,ring,time:0,power};
+      foe.attack=now+4;
+    }
+    const p=foe.plan;
+    p.time+=dt;
+    if(!p.grab){
+      const t=Math.min(1,p.time/1.05);
+      p.ring.charge.value=t;
+      pos.lerpVectors(p.start,p.target,t);
+      pos.y+=(foe.type.height-.1)*t+7*Math.sin(t*Math.PI);
+      foe.collisionBase=pos.y-foe.type.height;
+      if(t===1){
+        clearMarker(foe);
+        foe.model.release(now);
+        hitEffect('slam',p.target,0xffbf34,jumpRadius);
+        const inRange=Math.hypot(player.x-pos.x,player.z-pos.z)<=jumpRadius &&
+          Math.abs(player.y-1.65-foe.collisionBase)<1.15;
+        if(inRange && receiveDamage(Math.round(p.power*.24),foe) && foes.includes(foe)){
+          p.grab=true;
+          p.time=0;
+          p.from=player.clone();
+          p.direction=player.clone().sub(pos).setY(0).normalize();
+          if(!p.direction.lengthSq()) p.direction.z=1;
+          foe.body.rotation.y=Math.atan2(p.direction.x,p.direction.z);
+          const drop=pos.clone().addScaledVector(p.direction,2.05);
+          const safe=physics.spawn_position(drop.x,drop.z,.45,radius);
+          const [x,y,z]=safe?pythonTuple(safe):[player.x,physics.height_at(player.x,player.z),player.z];
+          p.drop=new T.Vector3(x,y+1.65,z);
+          onGrab(true);
+        }else foe.plan=null;
+      }
+    }else{
+      const lift=T.MathUtils.smoothstep(p.time,0,.4);
+      const jump=T.MathUtils.clamp((p.time-.4)/.94,0,1);
+      const slam=T.MathUtils.smoothstep(jump,.68,1);
+      const height=6.5*Math.sin(jump*Math.PI);
+      foe.collisionBase=p.target.y-.1+height;
+      pos.y=foe.collisionBase+foe.type.height;
+      const held=pos.clone().addScaledVector(p.direction,1.05);
+      held.y+=2.35;
+      player.lerpVectors(p.from,held,lift).lerp(p.drop,slam);
+      if(jump===1){
+        foe.plan=null;
+
+        foe.model.release(now);
+        hitEffect('slam',p.drop.clone().setY(p.drop.y-1.55),0xff7525,5);
+        const slamHit=receiveDamage(Math.round(p.power*.46),foe);
+        if(slamHit) foe.attack=now+5;
+        onGrab(false);
+      }
+    }
+    drawFoe(foe,dt,selected,false,0);
+    if(foe.plan){
+      const reach=p.grab?T.MathUtils.smoothstep(p.time,0,.4)-T.MathUtils.smoothstep(p.time,1.04,1.34):0;
+      for(const side of [-1,1]){
+        const arm=foe.body.getObjectByName('tigerArm'+side);
+        const fist=foe.body.getObjectByName('tigerFist'+side);
+        arm.rotation.set(p.grab?-1.2-reach*1.17:-2.1,0,side*(p.grab?-.1:.58));
+        fist.rotation.set(-.54,0,-side*.26);
+      }
+    }
+  }
+
+  function updateRimuru(foe,dt,selected){
+    const pos=foe.body.position;
+    const frozen=foe.frozenUntil>now;
+    if(frozen) foe.attack+=dt;
+    const delay=3.5;
+    if(!frozen && !foe.plan && now>=foe.attack-delay){
+      if(!foe.deck?.length) foe.deck=[...bossUltimates];
+      const [spell]=foe.deck.splice(Math.floor(Math.random()*foe.deck.length),1);
+      const target=player.clone();
+      target.y=physics.height_at(target.x,target.z)+.105;
+      const group=effectGroup(scene,target);
+      const ring=rune(group,0xff4929,radius*bossUltimateScale,Math.PI+.1);
+      foe.marker={group};
+      foe.plan={spell,target,attack:{delay},ring};
+    }
+    if(!frozen){
+      const aim=foe.plan?.target??player;
+      foe.body.rotation.y=Math.atan2(aim.x-pos.x,aim.z-pos.z);
+      if(foe.plan){
+        foe.windup=foe.attack;
+        foe.plan.ring.charge.value=1-(foe.attack-now)/delay;
+        if(now>=foe.attack){
+          const {spell,target}=foe.plan;
+          clearMarker(foe);
+          foe.plan=null;
+          foe.windup=0;
+          foe.attack+=5;
+          foe.model.release(now);
+          ultimates.cast(spell,target,foe,radius);
+        }
+      }
+    }
+    drawFoe(foe,dt,selected,frozen,0);
+  }
+
   function updateFoe(foe,dt,selected){
     const {body,type,model}=foe;
     if(foe.id==='warden') foe.phase=python.enemy_phase(foe.id,foe.hp,foe.maxHp);
-    const guard=guardFor(foe);
+    if(foe.modelId==='rimuru') return updateRimuru(foe,dt,selected);
+    if(foe.modelId==='milkFrog') summonFriends(foe);
+    if(foe.modelId==='tigerChampion') return updateTiger(foe,dt,selected);
+    if(foe.modelId==='lionGuard'){
+      const threshold=[.5,.2][foe.lionBursts??0];
+      if(threshold && !foe.plan && foe.hp>0 && foe.hp<=foe.maxHp*threshold && !(foe.frozenUntil>now)){
+        const [delay,damage]=pythonTuple(python.attack_profile('slam',foe.phase,foe.difficulty,foe.attackStrength));
+        prepareLion(foe,true,{delay,damage});
+      }
+      if(foe.plan?.lion) return updateLion(foe,dt,selected);
+    }
+    if(foe.plan?.dragon && foe.windup) return updateDragon(foe,dt,selected);
+    if(foe.plan?.dashing && foe.windup){
+      const frozen=foe.frozenUntil>now;
+      if(!frozen) dashMartial(foe,dt);
+      drawFoe(foe,dt,selected,frozen,frozen?0:1);
+      return;
+    }
+    const guard=(foe.laugher||foe.modelId==='lionGuard'||foe.modelId==='blackDragon'||foe.modelId==='martial'||foe.modelId==='raider')?null:guardFor(foe);
     const [action,cancelled,yaw,dx,dz,moving,charge,frozen,turn]=pythonTuple(
       python.step_enemy(foe,guard?.position??player,foes,physics,now,dt,Boolean(foe.plan),foe.plan?.attack.delay??0,foe.difficulty));
     if(cancelled){
@@ -318,6 +887,11 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain,
     else if(action) aim(foe,action,new T.Vector3(dx,0,dz),guard);
     constrain(foe);
     python.flat_limit(body.position,radius-1);
+    drawFoe(foe,dt,selected,frozen,moving);
+  }
+
+  function drawFoe(foe,dt,selected,frozen,moving){
+    const {body,type,model}=foe;
     foe.flash=Math.max(0,foe.flash-dt);
     const hit=Math.pow(foe.flash/.18,1.28);
     model.impact(hit);
@@ -325,9 +899,9 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain,
     model.shell.emissiveIntensity=hit>0 ? .28+hit*2.6 : foe.plan ? .19 : foe===selected ? .083 : foe.phase===2||frozen||foe.poison ? .12 : .012;
     // Avoid washing out the bosses' skin and scale colours under targeting glow.
     if(foe.boss && !hit && !frozen && !foe.poison && mutedTint.has(foe.modelId)) model.shell.emissiveIntensity*=.056;
-    if((body.name.startsWith('enemy-goblin')||body.name.startsWith('enemy-cinder')||body.name.startsWith('enemy-ring')||body.name.startsWith('enemy-gojo')) && !hit && !frozen && !foe.poison) model.shell.emissiveIntensity*=.15;
+    if((mascotNames[foe.modelId]||body.name.startsWith('enemy-goblin')||body.name.startsWith('enemy-cinder')||body.name.startsWith('enemy-ring')||body.name.startsWith('enemy-gojo')) && !hit && !frozen && !foe.poison) model.shell.emissiveIntensity*=.15;
     model.aura.material.opacity=foe.plan ? .36 : foe===selected ? .28 : .16;
-    const windup=foe.plan?T.MathUtils.clamp(1-(foe.windup-now)/foe.plan.attack.delay,0,1):0;
+    const windup=foe.modelId==='tigerChampion'?0:foe.plan?.dragon?(foe.plan.charge??0):foe.plan&&!foe.plan.dashing?T.MathUtils.clamp(1-(foe.windup-now)/foe.plan.attack.delay,0,1):0;
     model.draw(now,moving,windup,foe.collisionBase,foe.phase);
   }
 
@@ -344,6 +918,16 @@ export function setupEnemies({scene,foes,player,receiveDamage,constrain,terrain,
         shots.splice(i,1);
         continue;
       }
+      if(shot.sonic){
+        shot.age+=dt;
+        group.children.forEach((ring,i)=>{
+          const size=(shot.foe.boss?1.05:.64)*(1-i*.18);
+          ring.scale.setScalar(size*(.18+.82*Math.min(1,shot.age*6)+.06*Math.sin(shot.age*21-i)));
+        });
+        continue;
+      }
+      if(group.name==='enemy-projectile-hammer') group.rotateX(dt*14);
+      if(group.name==='enemy-projectile-dart') group.rotateZ(dt*19);
       shot.core.material.rotation+=dt*5;
       shot.core.scale.setScalar(.92+.12*Math.sin(shot.life*23));
       for(const [n,part] of shot.tail.entries()) part.material.rotation=shot.life*3.5+n*.21;

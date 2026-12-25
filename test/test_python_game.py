@@ -88,9 +88,33 @@ class GameStateTests(unittest.TestCase):
 
 
 class PhysicsAndEnemyTests(unittest.TestCase):
+    def test_lion_sweep_and_ranged_fallback(self):
+        from enemies import boss_action
+        for phase in (1, 2):
+            for sequence in range(4):
+                self.assertEqual(boss_action('lionGuard', 'warden', sequence, 5, phase),
+                                 'storm' if sequence % 2 else 'lionSlash')
+                self.assertEqual(boss_action('lionGuard', 'warden', sequence, 5.01, phase), 'storm')
+        terrain = Terrain()
+        def hits(x, z):
+            return attack_hits('lionSlash', vector(), vector(), vector(0, 0, 1),
+                               vector(x, 1.65, z), terrain)
+        self.assertTrue(hits(0, 5))
+        self.assertFalse(hits(0, 5.01))
+        self.assertTrue(hits(4, 1))
+        self.assertFalse(hits(4, .5))
+        self.assertFalse(hits(0, -2))
+
     def test_twin_boss_roles_and_clear_condition(self):
         from enemies import boss_action
         for phase in (1, 2):
+            for sequence in range(4):
+                self.assertEqual(boss_action('blackDragon', 'warden', sequence, 55, phase),
+                                 'slam' if sequence % 2 else 'storm')
+                self.assertEqual(boss_action('raider', 'warden', sequence, 55, phase),
+                                 'storm' if sequence % 2 else 'orb')
+                self.assertEqual(boss_action('martial', 'warden', sequence, 55, phase),
+                                 'slash' if sequence % 2 else 'orb')
             self.assertEqual(boss_action('mahoraga', 'warden', 0, 7, phase), '')
             self.assertEqual(boss_action('mahoraga', 'warden', 0, 2, phase), 'slash')
             self.assertEqual(boss_action('mahoraga', 'warden', 1, 2, phase), 'slam')

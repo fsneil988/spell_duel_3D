@@ -835,3 +835,23 @@ test('player keeps a grounded stance on platforms and an animated casting socket
   avatar.update(player,0,0,0);
   panels.forEach((panel,i)=>assert.ok(panel.quaternion.equals(initial[i])));
 });
+
+test('Rimuru hits only the player within 60% of the arena radius',()=>{
+  const {scene,foes,enemy}=battle();
+  const player=new Vector3();
+  const hits=[];
+  const combat=setupUltimates({scene,foes,player,terrain:{heightAt:()=>0},
+    hurt:()=>assert.fail('friendly fire'),receiveDamage:(amount,source)=>{
+      assert.equal(source,enemy);
+      hits.push(amount);
+    }});
+  for(const distance of [17.39,17.41]){
+    hits.length=0;
+    player.x=distance;
+    combat.cast(spells.slashes,new Vector3(),enemy,29);
+    assert.equal(scene.children[0].scale.x,.6);
+    for(let i=0;i<120;i++) combat.update(.1);
+    assert.deepEqual(hits,distance<17.4?spells.slashes.hits.map(hit=>hit*.6):[]);
+    assert.equal(scene.children.length,0);
+  }
+});

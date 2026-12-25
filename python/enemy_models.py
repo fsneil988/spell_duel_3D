@@ -2376,10 +2376,350 @@ def gojo_pose(kind,time,moving,windup,age):
     return stride,pose
 
 
+MASCOTS={'milkDragon':'dragon','niuLai':'bull','meituan':'roo','meituanStorm':'roo'}
+YELLOW, CREAM, COCOA = 0xffbd19, 0xffec9c, 0x742d12
+
+
+def mascot(rig,body,kind):
+    animal=MASCOTS[kind]
+    bull=animal=='bull'
+    roo=animal=='roo'
+    coat=0xdb902b if bull else YELLOW
+    for s in SIDES:
+        foot=Bone(rig,'step'+str(s),(s*(.283 if roo else .221),-1,0),'base')
+        if bull:
+            foot.oval(coat,(0,.364,0),(.15,.349,.159))
+            for toe in SIDES:
+                foot.oval(0x604139,(toe*.058,.086,.058),(.075,.086,.178))
+        elif roo:
+            foot.oval(coat,(0,.253,-.044),(.209,.246,.244))
+            foot.oval(coat,(0,.099,.186),(.132,.099,.326))
+            foot.oval(coat,(0,.144,.459),(.135,.144,.122))
+        else:
+            foot.oval(coat,(0,.221,0),(.16,.216,.166))
+            foot.oval(coat,(0,.098,.07),(.169,.098,.201))
+            for j in range(-1,2):
+                foot.oval(0xa46232,(j*.088,.047,.24-abs(j)*.023),(.041,.041,.056))
+    head=Bone(rig,'mascotHead',(0,.484 if not roo else .347,.045))
+    tail=Bone(rig,'tail',(0,-.534,-.216))
+    for s in SIDES:
+        arm=Bone(rig,'paw'+str(s),(s*(.331 if bull else .293),.147 if not roo else .007,0))
+        if bull:
+            arm.oval(coat,(0,-.23,0),(.119,.337,.136))
+            arm.oval(0xffc199,(0,-.512,0),(.085,.106,.096))
+            for j in range(-1,2):
+                arm.oval(0xffbd99,(j*.051,-.58,.036),(.03,.067,.032))
+        elif roo:
+            arm.oval(coat,(0,-.189,.035),(.103,.25,.104))
+            arm.oval(coat,(0,-.377,.069),(.093,.109,.094))
+        else:
+            arm.oval(coat,(0,-.177,.028),(.116,.25,.135))
+            arm.oval(0xff9971,(0,-.287,.119),(.072,.083,.035))
+            for j in range(-1,2):
+                arm.oval(0xa46232,(j*.065,-.383+.022*abs(j),.075),(.029,.038,.031))
+    if animal=='dragon':
+        body.oval(YELLOW,(0,-.201,0),(.475,.611,.416))
+        body.oval(CREAM,(0,-.206,.237),(.354,.462,.209))
+        tail.shape('lock',YELLOW,ZERO,([(0,0,0,.17),(.076,-.062,-.235,.138),
+                   (.182,.041,-.456,.092),(.237,.181,-.573,.012)],))
+        head.oval(0xffcf33,ZERO,(.464,.468,.429))
+        for s in SIDES:
+            x=s*.205
+            head.oval(0xffeabc,(x,.061,.377),(.086,.089,.039),(0,s*.43,0))
+            head.oval(0x397535,(x,.062,.395),(.076,.081,.033),(0,s*.43,0))
+            head.oval(0x101014,(x,.063,.411),(.061,.068,.024),(0,s*.43,0))
+            head.oval(0xffffff,(x-.018,.094,.432),(.014,.014,.01))
+        head.plate(0x491220,(0,-.11,.415),[(-.174,.034),(.174,.034),(.146,-.04),
+                  (.085,-.08),(0,-.09),(-.085,-.08),(-.146,-.04)],.024,(.236,0,0),.008)
+        head.oval(0xcf5264,(0,-.175,.421),(.086,.016,.009))
+        head.rod(BONE,(-.165,-.087,.435),(.165,-.087,.435),.014)
+    elif bull:
+        body.oval(coat,(0,-.166,0),(.423,.517,.332))
+        body.oval(coat,(0,.135,-.032),(.405,.239,.259))
+        tail.chain(coat,[(0,0,0,.031),(0,-.062,-.215,.021),(.074,-.189,-.246,.017)])
+        tail.oval(COCOA,(.074,-.22,-.246),(.039,.07,.043))
+        head.oval(coat,ZERO,(.369,.362,.324))
+        head.oval(coat,(0,-.078,.204),(.265,.247,.213))
+        for s in SIDES:
+            head.shape('lock',0x52444d,ZERO,([(s*.232,.202,-.031,.089),
+                       (s*.36,.293,-.066,.066),(s*.417,.419,-.087,.036),
+                       (s*.404,.485,-.065,.012)],))
+            head.oval(coat,(s*.37,.078,-.012),(.171,.071,.065),(0,0,s*.38))
+            head.oval(0xf6b783,(s*.392,.074,.026),(.118,.043,.044),(0,0,s*.38))
+            head.oval(BONE,(s*.154,.039,.32),(.093,.034,.039),(0,s*.39,0))
+            head.oval(INK,(s*.154-.009,.039,.345),(.037,.026,.019))
+            head.oval(coat,(s*.158,.092,.301),(.115,.045,.071),(0,s*.41,-s*.08))
+            head.oval(0x442622,(s*.161,.156,.266),(.104,.012,.016),(0,s*.54,-s*.17))
+        head.oval(0xe59d9f,(0,-.212,.358),(.211,.146,.156))
+        head.oval(0x552633,(0,-.224,.494),(.162,.009,.022))
+        for s in SIDES:
+            head.oval(0x915352,(s*.066,-.147,.487),(.039,.019,.012),(0,s*.31,-s*.2))
+    else:
+        body.oval(coat,(0,-.362,-.056),(.513,.554,.458))
+        body.oval(0xffdb60,(0,-.456,.192),(.39,.421,.287))
+        body.hull(coat,ZERO,[(-.39,.487,.443,-.058),(-.048,.406,.357,-.041),
+                              (.193,.321,.297),(.421,.228,.224,.041)],28)
+        tail.shape('lock',coat,ZERO,([(0,0,0,.174),(.107,-.176,-.338,.128),
+                  (.236,-.111,-.623,.094),(.289,.089,-.798,.064),(.279,.203,-.81,.014)],))
+        head.oval(coat,ZERO,(.292,.308,.27))
+        head.oval(coat,(0,-.137,.203),(.251,.195,.322),(.36,0,0))
+        head.oval(COCOA,(0,-.174,.495),(.124,.096,.084))
+        for s in SIDES:
+            ear=Bone(rig,'ear'+str(s),(s*.121,.198,-.022),'mascotHead')
+            ear.oval(coat,(0,.139,0),(.088,.221,.082))
+            head.oval(0xfff9e9,(s*.104,.056,.248),(.058,.058,.041))
+            head.oval(0x592214,(s*.104,.057,.282),(.039,.04,.021))
+            head.oval(BONE,(s*.104-.011,.073,.301),(.011,.011,.007))
+    return None,(0,-.034,-.093),0xffffff,0xffbe45
+
+
+def mascot_pose(kind,time,moving,windup,age):
+    animal=MASCOTS[kind]
+    cycle=time*{'dragon':8.8,'bull':5.6,'roo':7.2}[animal]
+    stride=sin(cycle)*moving
+    hit=max(0,1-abs(age-.08)/(.08 if age<.08 else .34))
+    load=windup if age>.42 else max(0,1-age/.08)
+    pitch={'dragon':.14,'bull':.49,'roo':.088}[animal]
+    pose=[('torso',.024*sin(time*3)-.148*load+pitch*hit,0,-.086*stride),
+          ('mascotHead',-.06*load+.12*hit,.048*sin(time*2),.062*cos(time*2.7)),
+          ('tail',.085*sin(cycle)+.23*load,.412*sin(time*3.7),0)]
+    for s in SIDES:
+        if animal=='bull':
+            angle=-.17-.37*s*stride-2.53*load-.91*hit
+            spread=.23
+        elif animal=='dragon':
+            angle=-.66-.37*s*stride-.34*load-(1.03 if s<0 else .21)*hit
+            spread=.54+.62*load
+        else:
+            angle=-.99-.16*s*stride-(1.41 if kind=='meituanStorm' else .14)*load-.61*hit
+            spread=.09+.48*load
+            pose.append(('ear'+str(s),.14*sin(cycle)+.51*hit,0,-s*(.36+.086*stride+.27*load)))
+        pose.append(('paw'+str(s),angle,0,s*spread))
+    return stride,pose
+
+
+FROG_FRIENDS={'milkEgg','milkDog','milkBean','milkMouse'}
+
+
+def frog_friend(rig,body,kind):
+    dog=kind=='milkDog'
+    mouse=kind=='milkMouse'
+    bean=kind=='milkBean'
+    gold=0xffc43e if not bean else 0xffdf63
+    cocoa=0x684122
+    if dog:
+        body.oval(gold,(0,-.19,-.1),(.475,.48,.77))
+        body.oval(0xffdd91,(0,-.32,.2),(.409,.356,.474))
+        tail=Bone(rig,'dogTail',(0,-.19,-.69))
+        tail.rod(gold,ZERO,(0,.24,-.31),.115,.092)
+        tail.oval(gold,(0,.36,-.343),(.092,.23,.092),(-.29,0,0))
+        head=Bone(rig,'mascotHead',(0,.198,.448))
+        head.oval(gold,ZERO,(.46,.538,.413))
+        face=.413
+    else:
+        head=Bone(rig,'mascotHead',(0,-.24 if bean else -.036,0))
+        # Round shoulders taper continuously into the cheeks and crown.
+        width=.74 if bean else .66
+        height=.65 if bean else .913
+        sections=[]
+        for i in range(25):
+            angle=pi*(i/24-.5)
+            r=max(.004,width*cos(angle)*(1-.24*sin(angle)))
+            sections.append((height*sin(angle),r,r*.86))
+        head.hull(gold,ZERO,sections,36)
+        face=width*.86
+    eye_y=.132 if dog else .18 if bean else .41
+    eye_x=.19 if dog else .267 if bean else .183
+    eye_z=.36 if dog else .52 if bean else .391
+    for s in SIDES:
+        if dog:
+            head.oval(cocoa,(s*.407,.29,0),(.211,.303,.162),(0,0,s*.53))
+            head.oval(cocoa,(s*.283,.395,0),(.204,.114,.157))
+        if mouse:
+            head.oval(gold,(s*.46,.66,-.044),(.228,.25,.117))
+            head.oval(0xe89932,(s*.46,.66,.022),(.17,.19,.072))
+            head.oval(gold,(s*.62,-.148,.115),(.104,.274,.124),(0,0,s*.12))
+        eye=Bone(rig,'smileEye'+str(s),(s*eye_x,eye_y,eye_z),'mascotHead')
+        eye.oval(0x92a442,ZERO,(.095,.107,.058))
+        eye.oval(0x20150e,(0,0,.045),(.057,.066,.03))
+        eye.oval(0xfffadb,(-.014,.025,.071),(.013,.014,.009))
+        foot=Bone(rig,'step'+str(s),(s*(.31 if dog else .26),-1,0),'base')
+        if dog:
+            for z in (-.51,.32):
+                foot.oval(gold,(0,.31,z),(.139,.304,.157))
+                for k in (-1,0,1):
+                    foot.oval(cocoa,(k*.075,.077,z+.064),(.068,.077,.129))
+        elif mouse or bean:
+            foot.oval(gold,(0,.115,0),(.12,.115,.148))
+            for k in (-1,0,1):
+                foot.oval(0xf0ab34,(k*.06,.041,.101),(.04,.041,.082))
+    mouth=Bone(rig,'smileMouth',(0,eye_y-.208,face*(1 if dog or bean else .93)),'mascotHead')
+    mouth.oval(0x42131a,ZERO,(.198,.143,.046))
+    mouth.oval(0xfff6dc,(0,.068,.023),(.163,.038,.032))
+    mouth.oval(0xef7271,(0,-.077,.024),(.121,.048,.028))
+    return None,(0,0,0),0xffffff,0xffbd44
+
+
+def zegion(rig,body):
+    shell,edge,ivory,under=0x171727,0x494865,0xdadce9,0x333046
+    body.hull(shell,ZERO,[(-.26,.14,.115),(-.16,.198,.134),(.02,.136,.113),
+                         (.204,.285,.169),(.34,.303,.174),(.44,.166,.103)],20)
+    for j in range(3):
+        body.hull(under,(0,.065-j*.068,0),[(-.06,.141,.127),(0,.178,.144),(.014,.169,.148)],16)
+    for y,z,r in [(.289,.195,.134),(-.09,.154,.074)]:
+        body.ring(edge,(0,y,z),r,.021)
+        body.oval(ivory,(0,y,z),(r,r,.061))
+        body.jewel(LIGHT,(0,y,z+.064),r*.29,r*.62,.019)
+    body.jewel(ivory,(0,-.223,.148),.042,.12,.019)
+    head=Bone(rig,'beetleHelm',(0,.564,.035))
+    head.hull(shell,ZERO,[(-.151,.039,.084),(-.076,.11,.139),(.018,.141,.135),(.109,.102,.094),(.16,.034,.035)],16)
+    head.chain(edge,[(0,.01,.113,.058),(0,.18,.134,.029),(0,.39,.168,.001)])
+    head.jewel(ivory,(0,-.101,.124),.065,.068,.038)
+    for s in SIDES:
+        head.rod(shell,(s*.073,.015,.062),(s*.184,.2,.112),.067,.002)
+        head.rod(LIGHT,(s*.016,-.055,.137),(s*.107,-.014,.098),.009,.004)
+        head.rod(edge,(s*.097,-.049,.097),(s*.014,-.16,.168),.029,.005)
+        body.oval(shell,(s*.18,.293,.043),(.153,.167,.158))
+        for j in range(3):
+            body.oval(edge,(s*(.17+.009*j),-.094-.058*j,0),(.082,.057,.147))
+        tendril=Bone(rig,'barb'+str(s),(s*.124,-.18,-.081))
+        tendril.shape('lock',shell,ZERO,([(0,0,0,.034),(s*.17,-.28,-.22,.027),
+             (s*.51,-.443,-.34,.025),(s*.621,-.588,-.348,.033),(s*.564,-.746,-.267,.002)],))
+        arm=Bone(rig,'carapace'+str(s),(s*.316,.332,0))
+        arm.oval(shell,ZERO,(.155,.158,.168))
+        arm.rod(shell,(s*.041,.032,0),(s*.145,.282,-.03),.086,.002)
+        arm.rod(under,ZERO,(0,-.33,0),.088)
+        arm.oval(edge,(0,-.31,0),(.092,.106,.09))
+        fore=Bone(rig,'chitin'+str(s),(0,-.307,0),'carapace'+str(s))
+        for j in range(7):
+            r=.102-j*.006
+            fore.hull(ivory,(0,-j*.045,0),[(-.054,r*.84,r*.84),(-.01,r,r),(0,r*.99,r*.99)],12)
+        fore.rod(shell,(s*.044,-.105,0),(s*.16,.161,-.04),.063,.003)
+        fore.oval(shell,(0,-.329,0),(.087,.11,.069))
+        for j in range(-2,3):
+            x=j*.032
+            fore.chain(edge,[(x,-.369,.018,.019),(x*1.52,-.472+.013*abs(j),.048,.016),
+                             (x*1.73,-.502+.012*abs(j),.104,.002)])
+    return (.152,.134,.884,shell,edge),(0,.295,.27),0x9ceeff,0xffffff
+
+
+def zegion_legs():
+    thigh,shin,boot=[Bone([],n) for n in ('thigh','shin','boot')]
+    for j in range(9):
+        r=.119+.014*sin(j*.52)
+        thigh.hull(0xc1bfca,(0,-j*.047,0),[(-.061,r*.88,r),(-.013,r,r*1.12),(0,r,r)],16)
+    shin.oval(0x191929,(0,-.103,.024),(.136,.224,.158))
+    shin.rod(0x171622,(0,-.126,.105),(0,.148,.207),.089,.002)
+    shin.jewel(0x686578,(0,-.28,.105),.062,.132,.022)
+    boot.rod(0x242337,(0,-.036,.046),(0,-.091,.272),.077,.003)
+    return dict(hip=thigh.parts,knee=shin.parts,ankle=boot.parts)
+
+
+def zegion_pose(time,moving,windup,age):
+    stride=.39*sin(time*7.4)*moving
+    hit=max(0,1-abs(age-.1)/.32)
+    turn=.47*(windup-hit)
+    pose=[('torso',.057+.12*hit,turn,.023*sin(time*3)),('beetleHelm',-.06,-turn,0)]
+    for s in SIDES:
+        pose.extend([('barb'+str(s),.21*sin(time*3+s),s*.22*cos(time*3),0),
+                     ('carapace'+str(s),-s*stride-.22-.72*windup-1.26*hit,0,s*(.24+.57*windup)),
+                     ('chitin'+str(s),-.39-.73*windup+.34*hit,0,0)])
+    return stride,pose
+
+
+def rimuru(rig,body):
+    coat,trim,skin,hair=0x15182a,0x383d58,0xffd6ac,0x85d6ff
+    body.hull(coat,ZERO,[(-.36,.29,.19),(-.12,.152,.115),(.18,.186,.132),(.29,.215,.12),(.33,.1,.087)],24)
+    body.rod(GOLD,(0,-.35,.19),(0,.27,.132),.009)
+    body.hull(0x674858,ZERO,[(-.145,.181,.14),(-.087,.18,.139)])
+    body.oval(GOLD,(0,-.112,.143),(.047,.029,.012))
+    body.ring(0x392937,(0,.326,0),.141,.052,(pi/2,0,0))
+    for j in range(25):
+        a=j*2*pi/25
+        body.oval(0x443345 if j%2 else 0x302136,(.155*sin(a),.322-.026*cos(a),.147*cos(a)),
+                  (.031,.072,.039),(.34*cos(a),0,.28*sin(a)))
+    head=Bone(rig,'slimeLord',(0,.563,.024))
+    head.hull(skin,ZERO,[(-.196,.029,.088),(-.179,.079,.132),(-.14,.126,.155),
+        (-.088,.166,.181),(-.036,.182,.187),(.058,.191,.181),(.153,.153,.139)],48)
+    head.oval(hair,(0,.074,-.049),(.222,.211,.223))
+    head.rod(0xffd7b7,(0,-.095,.184),(0,-.073,.182),.005,.001)
+    head.chain(0x934e50,[(-.035,-.129,.157,.001),(0,-.134,.161,.0035),(.035,-.129,.157,.001)])
+    # Sweep the fringe around the eyes with tapered, overlapping locks.
+    for i in range(-7,8):
+        u=i/7
+        x=u*.202
+        end=[-.166,-.124,-.053,.003,.023,-.018,-.063,-.08,-.031,.005,.046,.028,-.041,-.137,-.203][i+7]
+        head.shape('lock',[0xa8e2ff,0x96d5fc,0x88c9f7][i%3],ZERO,([
+            (-.019+.061*u,.254-.023*u*u,.029,.047),
+            (x*.68-.034,.196,.139-.069*u*u,.047),
+            (x*.9-.028,.104,.196-.086*u*u,.037),
+            (x-.013,.05+.31*end,.208-.094*u*u,.021),
+            (x+.018+.026*abs(u),end,.21-.094*u*u,.001)],))
+    for s in SIDES:
+        # The eye follows the slope of the cheek. Upper lashes frame a two-tone iris.
+        eye=Bone(rig,'amberEye'+str(s),(s*.077,-.044,.168),'slimeLord')
+        eye.oval(0xfff6e8,ZERO,(.054,.039,.012))
+        eye.oval(0x573725,(0,0,.009),(.031,.039,.008))
+        eye.oval(0xf2ab1b,(0,-.003,.014),(.027,.034,.006))
+        eye.oval(0xffdd56,(0,-.02,.018),(.021,.015,.004))
+        eye.oval(0x34253c,(0,.005,.019),(.011,.026,.005))
+        eye.oval(LIGHT,(-.011,.016,.025),(.007,.009,.003))
+        eye.oval(LIGHT,(.013,-.017,.023),(.004,.004,.002))
+        eye.chain(0x27203a,[(-s*.052,.009,.009,.002),(-s*.025,.031,.019,.005),
+                              (s*.01,.039,.021,.007),(s*.048,.035,.008,.006),(s*.062,.043,.001,.001)])
+        eye.chain(0x42668d,[(-s*.042,.049,.004,.002),(s*.008,.077,.004,.006),(s*.057,.078,-.001,.001)])
+        for i in range(6):
+            head.shape('lock',hair if i%2 else 0x529bdc,ZERO,([
+                (s*.135,.163,-.025,.073),(s*.2,.017,.103-i*.057,.055),
+                (s*(.2+.02*i),-.165,.11-.098*i,.046),
+                (s*(.146+.046*i),-.319-.055*i,.16-.18*i,.002)],))
+        leg=Bone(rig,'lordLeg'+str(s),(s*.103,-.18,0))
+        leg.chain(coat,[(0,0,0,.11),(s*.036,-.39,.06,.088),(0,-.63,0,.073)])
+        leg.oval(coat,(s*.036,-.39,.06),(.091,.096,.091))
+        leg.rod(0x3d2a36,(0,-.54,0),(0,-.824,.032),.088,.064)
+        leg.oval(0x291f2a,(0,-.826,.087),(.076,.074,.142))
+        for y in (-.59,-.7,-.77):
+            leg.ring(0x70535a,(0,y,.019),.075,.009,(pi/2,0,0))
+        body.shape('lock',coat,ZERO,([(s*.13,-.12,-.045,.082),(s*.285,-.316,-.126,.124),
+                                      (s*.41,-.46,-.32,.085),(s*.46,-.56,-.45,.003)],))
+        arm=Bone(rig,'lordArm'+str(s),(s*.193,.244,0))
+        arm.rod(coat,ZERO,(s*.248,-.09,.018),.098,.069)
+        arm.rod(trim,(s*.23,-.09,.018),(s*.413,-.19,.14),.088,.051)
+        arm.oval(skin,(s*.45,-.205,.156),(.06,.064,.058))
+        if s<0:
+            arm.rod(0x55322b,(-.63,-.28,.25),(-.36,-.16,.05),.026)
+            arm.rod(GOLD,(-.603,-.264,.23),(-.58,-.256,.211),.088)
+            arm.rod(0xb6daee,(-.6,-.265,.228),(-1.46,-.728,.865),.043,.007)
+        else:
+            for i in range(5):
+                arm.rod(skin,(.46,-.2,.16),(.543,-.21+(i-2)*.041,.226),.018,.01)
+        wing=Bone(rig,'azureWing'+str(s),(s*.145,.232,-.122))
+        wrist=(s*.416,.601,-.15)
+        wing.chain(0x264675,[(0,0,0,.067),(*wrist,.045),(s*.25,.746,-.13,.006)])
+        tips=[(s*x,y,z) for x,y,z in [(0,-.21,0),(.49,-.345,-.39),(.89,-.433,-.54),(1.25,-.62,-.52),(1.57,-.9,-.36)]]
+        for a,b in zip(tips,tips[1:]):
+            wing.shape('sail',0x274e82,ZERO,(wrist,a,b))
+            wing.rod(0x5285ac,wrist,b,.026,.005)
+        rim=[wrist,(s*1.02,.17,-.28),(s*1.4,-.34,-.35),tips[-1]]
+        for a,b in zip(rim,rim[1:]):
+            wing.shape('sail',0x254875,ZERO,(tips[-2],a,b))
+            wing.rod(0x172e54,a,b,.042,.029)
+    slime=Bone(rig,'slimeOrb',(-.56,-.66,.32))
+    slime.oval(0x19befa,ZERO,(.185,.143,.156))
+    slime.oval(0xd4faff,(-.068,.069,.118),(.038,.018,.015))
+    for s in SIDES:
+        slime.rod(0x15335b,(s*.027,.033,.155),(s*.088,.046,.135),.006)
+    return None,(0,.32,-.24),0xffffff,0x48cfff
+
+
 def enemy_model(kind):
     bones=[]
     body=Bone(bones,'torso',parent='base')
-    if kind in GOJO_ROLES:
+    if kind in FROG_FRIENDS:
+        legs,aura,light,hot=frog_friend(bones,body,kind)
+    elif kind in MASCOTS:
+        legs,aura,light,hot=mascot(bones,body,kind)
+    elif kind in GOJO_ROLES:
         legs,aura,light,hot=gojo(bones,body)
     elif kind in RING_CREW:
         legs,aura,light,hot=ring_fighter(bones,body,kind)
@@ -2394,6 +2734,8 @@ def enemy_model(kind):
     else:
         legs,aura,light,hot=BUILDERS[kind](bones,body)
     ornaments=leg_ornaments(*legs[1:]) if legs else {}
+    if kind=='zegion':
+        ornaments=zegion_legs()
     if kind in GOJO_ROLES:
         ornaments=gojo_legs()
     if kind in ('mahoraga','sukuna'):
@@ -2424,12 +2766,32 @@ def enemy_model(kind):
     return json.dumps(dict(bones=bones,legs=legs,ornaments=ornaments,aura=aura,light=light,hot=hot))
 
 
-BUILDERS={'mahoraga':mahoraga,'sukuna':sukuna,'tigerChampion':tiger_champion,'lionGuard':lion_guard,'blackDragon':black_dragon,'martial':martial,'raider':raider,'ashigaru':ashigaru,'ashigaruBow':lambda rig,body:ashigaru(rig,body,True),
+BUILDERS={'zegion':zegion,'rimuru':rimuru,'mahoraga':mahoraga,'sukuna':sukuna,'tigerChampion':tiger_champion,'lionGuard':lion_guard,'blackDragon':black_dragon,'martial':martial,'raider':raider,'ashigaru':ashigaru,'ashigaruBow':lambda rig,body:ashigaru(rig,body,True),
           'ronin':ronin,'reaper':reaper,'blade':blade,'shooter':shooter,'brute':brute,'oracle':oracle,'warden':warden}
 
 
 def enemy_pose(kind,time,moving,windup,since_release,phase):
     """Euler rotations per moving bone. Release follows the actual AI strike."""
+    if kind=='zegion':
+        return zegion_pose(time,moving,windup,since_release)
+    if kind=='rimuru':
+        cast=max(windup,max(0,1-since_release/.75))
+        pose=[('torso',.08*moving,0,0),('slimeLord',-.083*cast,.062*sin(time*2),0)]
+        for s in SIDES:
+            pose.extend([('amberEye'+str(s),0,s*.413,0),('azureWing'+str(s),0,s*(.14+.25*sin(time*3.5)+.31*cast),s*.12*cast),
+                         ('lordLeg'+str(s),.17+s*.28+.08*sin(time*3),0,s*.064),
+                         ('lordArm'+str(s),0,-s*.58*cast,s*(.76*cast-.31))])
+        return 0,pose
+    if kind in FROG_FRIENDS:
+        stride=sin(time*9)*moving
+        laugh=max(windup,max(0,1-since_release/.72))
+        pose=[('torso',.14*laugh,0,.092*stride+.052*laugh*sin(time*24)),
+              ('mascotHead',-.12*laugh+.076*laugh*sin(time*29),0,0)]
+        if kind=='milkDog':
+            pose.append(('dogTail',0,.62*sin(time*12),0))
+        return stride,pose
+    if kind in MASCOTS:
+        return mascot_pose(kind,time,moving,windup,since_release)
     if kind in GOJO_ROLES:
         return gojo_pose(kind,time,moving,windup,since_release)
     if kind in ('mahoraga','sukuna'):
