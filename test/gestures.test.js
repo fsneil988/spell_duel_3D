@@ -123,3 +123,14 @@ test('retired otherworld spells are removed from saved loadouts',()=>{
   for(const id of retired) assert.equal(spells[id],undefined);
   assert.deepEqual(normalizeLoadout([...retired,'ow_void','sm_helios','slashes']),['ow_void','sm_helios','slashes']);
 });
+
+test('the ambush gesture has its own action and cannot fire repeatedly while held',()=>{
+  const points=hand({extended:1});
+  const open=hand({extended:4});
+  points.splice(17,4,...open.slice(17));
+  const pose=classify(points);
+  assert.equal(pose,'ambush');
+  const sequence=new GestureSequence();
+  assert.equal(gesture(sequence,pose,0),'ambush');
+  assert.equal(sequence.update(pose,260),undefined);
+});

@@ -1,6 +1,7 @@
 """Arena collision and player movement. Positions at the bridge expose x, y and z."""
 
-from math import ceil, cos, hypot, inf, isfinite, sin, sqrt, tau
+from collections import deque
+from math import floor, ceil, cos, hypot, inf, isfinite, sin, sqrt, tau
 
 PLAYER_RADIUS = .44
 PLAYER_HEIGHT = 1.82
@@ -21,14 +22,62 @@ def flat_limit(point, radius):
 class Terrain:
     def __init__(self):
         self.obstacles = []
+        self.routes = {}
+
+    def stair_route(self, x, z, feet, radius, target, level):
+        # Half-metre cells match the stair treads. Share the reverse
+        # search between units of equal footprint chasing the same target.
+        if radius not in self.routes:
+            heights = {}
+            for lo, hi, walkable in self.obstacles:
+                for i in range(floor(2*(lo[0]-radius))+1, ceil(2*(hi[0]+radius))):
+                    for j in range(floor(2*(lo[2]-radius))+1, ceil(2*(hi[2]+radius))):
+                        heights[i,j] = max(heights.get((i,j),0), hi[1] if walkable else inf)
+            self.routes[radius] = heights, None, {}, deque()
+        heights, goal, steps, queue = self.routes[radius]
+
+        def nearest(a, b, h):
+            i, j = round(2*a), round(2*b)
+            if abs(heights.get((i,j),0)-h) <= .22:
+                return i,j
+            return min(((u,v) for u in range(i-2,i+3) for v in range(j-2,j+3)
+                        if abs(heights.get((u,v),0)-h) <= .22),
+                       key=lambda p: (p[0]-2*a)**2+(p[1]-2*b)**2, default=None)
+
+        end = nearest(target.x, target.z, level)
+        start = nearest(x,z,feet)
+        if not end or not start:
+            return None
+        if goal != end:
+            steps, queue = {end:end}, deque([end])
+            self.routes[radius] = heights, end, steps, queue
+        while start not in steps and queue:
+            i,j = cell = queue.popleft()
+            y = heights.get(cell,0)
+            for u,v in ((i+1,j),(i-1,j),(i,j+1),(i,j-1)):
+                if (u,v) in steps or u*u+v*v > 58**2:
+                    continue
+                if abs(heights.get((u,v),0)-y) <= .22:
+                    steps[u,v] = cell
+                    queue.append((u,v))
+        if start not in steps:
+            return None
+        # Center on the approach before turning a tight corner.
+        a,b = start
+        if (a,b) == (round(2*x),round(2*z)):
+            a,b = steps[start]
+        return a/2-x,b/2-z
 
     def clear(self):
+        self.routes.clear()
         self.obstacles.clear()
 
     def add(self, box, walkable):
+        self.routes.clear()
         self.obstacles.append((xyz(box.min), xyz(box.max), walkable))
 
     def remove(self, box, walkable):
+        self.routes.clear()
         self.obstacles.remove((xyz(box.min), xyz(box.max), walkable))
 
     def height_at(self, x, z, ceiling=inf):
