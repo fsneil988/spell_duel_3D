@@ -1,10 +1,10 @@
 import {python} from './python-runtime.js';
-import {names,slotPoses,ultimatePoses} from './gestures.js';
-import {categories,maxEquipped,ultimateIds,normalizeLoadout,spellPower,spells} from './spells.js';
+import {names,slotPoses,ultimateGesture} from './gestures.js';
+import {categories,defaultLoadout,maxEquipped,ultimateIds,normalizeLoadout,spellPower,spells} from './spells.js';
 
 export const colorHex = color => '#'+color.toString(16).padStart(6,'0');
 const gestureLabel = (spell,index) => spell.type==='ultimate'
-  ? ultimatePoses.map(pose=>names[pose]).join(' → ')
+  ? ultimateGesture
   : index<0?'手勢依裝備欄位決定':names[slotPoses[index]];
 const storageKey = 'arcane-rift.loadout';
 
@@ -32,7 +32,7 @@ export function setupLoadout(onChange) {
   catch {}
   const equipment=python.Equipment(JSON.stringify(ids),maxEquipped,ultimateIds);
   function refresh() {
-    status.textContent='普通技能 '+(ids.length-1)+' / '+maxEquipped+'　大招 · '+spells[ids.at(-1)].name;
+    status.textContent='普通技能 '+(ids.length-1)+' / '+maxEquipped+'　大招 · '+spells[ids.at(-1)].name+'　7 · '+ultimateGesture;
     for (const tab of tabs.children) tab.setAttribute('aria-pressed',String(tab.dataset.category===category));
     for (const [id,button] of options) {
       button.hidden=spells[id].category!==category;
@@ -97,20 +97,25 @@ export function setupLoadout(onChange) {
       if(!run) return;
       const meter=document.createElement('div');
       meter.id='ultMeter';
-      meter.innerHTML='<strong></strong><span></span>';
-      meter.querySelector('strong').textContent=run.ultimate?spells[run.ultimate].name:'未解鎖';
+      meter.innerHTML='<strong></strong><span></span><small></small>';
+      meter.querySelector('small').textContent=ultimateGesture;
+      meter.querySelector('strong').textContent=run.ultimate?spells[run.ultimate].name:'7 · 未解鎖';
       meter.title=run.ultimate?'7 · '+gestureLabel(spells[run.ultimate],6):'任一流派集齊四招';
       bar.append(meter);
       this.meter(run);
     },
     meter(run){
       const meter=document.getElementById('ultMeter');
-      meter.style.setProperty('--fill',(run.ultimate?run.charge*360/run.chargeLimit:0)+'deg');
+      meter.style.setProperty('--fill',(run.ultimate?run.charge*100/run.chargeLimit:0)+'%');
       meter.classList.toggle('ready',Boolean(run.ultimate)&&run.charge===run.chargeLimit);
-      meter.querySelector('span').textContent=run.ultimate?run.charge+'/'+run.chargeLimit:'四件套';
+      meter.querySelector('span').textContent=run.ultimate?(run.charge===run.chargeLimit?'7 · 可發動':'7 · '+run.charge+'/'+run.chargeLimit):'同流派四招';
     },
     get open(){return dialog.open;},
-    startTraining(){equipment.start_training();refresh();},
+    startTraining(lesson=false){
+      equipment.start_training(lesson?JSON.stringify(defaultLoadout):null);
+      ids=JSON.parse(equipment.choices());
+      refresh();
+    },
     endTraining(){
       if(!equipment.end_training()) return;
       ids=JSON.parse(equipment.choices());

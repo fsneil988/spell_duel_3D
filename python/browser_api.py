@@ -14,6 +14,7 @@ from game_state import Equipment, GameState, TrainingStats, normalize_loadout
 from impact_frames import chaos_frame, impact_frame, impact_lighting, scatter_frame
 from enemy_models import enemy_model, enemy_pose
 from model_config import mesh_config, stage_scenery
+from stage_models import stage_models
 from otherworld_frames import otherworld_frame
 from physics import (PLAYER_RADIUS, DODGE_COOLDOWN, PlayerMovement, Terrain, flat_limit,
                      select_target_index, step_player_projectile)

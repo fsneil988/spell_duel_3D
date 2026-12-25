@@ -185,7 +185,7 @@ export function makeArena(container) {
     castTint.setHex(cue?.color??0xffffff);
     scene.background.lerp(castTint,shadow*.43+flash*.25).multiplyScalar(1-shadow*.56);
     scene.fog.color.lerp(castTint,shadow*.55+flash*.28).multiplyScalar(1-shadow*.28);
-    scene.fog.density=.027+intensity*.011+shadow*.008;
+    scene.fog.density=(scenery?.fogDensity ?? .027)+intensity*.011+shadow*.008;
     if(scenery) moon.color.setHex(scenery.theme.sun);
     else moon.color.copy(defaults.sun);
     moon.color.lerp(castTint,shadow*.65+flash*.31);

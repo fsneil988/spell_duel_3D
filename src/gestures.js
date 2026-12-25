@@ -6,6 +6,8 @@ export function slotSpell(ids,slot){
 }
 
 export const names = {peace:'V 字', fist:'握拳', open:'張掌', pinch:'捏合', point:'伸食指', thumb:'比讚', three:'伸三指', other:'辨識中'};
+export const ultimateGesture=ultimatePoses.map(pose=>names[pose]).join(' → ');
+export const ultimateWindow=1150;
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 function straight(a,b,c) {
   const dot = (a.x-b.x)*(c.x-b.x)+(a.y-b.y)*(c.y-b.y)+(a.z-b.z)*(c.z-b.z);
@@ -55,7 +57,7 @@ export class GestureSequence {
     this.held = pose;
     if (pose===ultimatePoses[0]) {
       this.moves=[pose];
-      this.deadline=now+1150;
+      this.deadline=now+ultimateWindow;
       return;
     }
     if (this.moves.length) {

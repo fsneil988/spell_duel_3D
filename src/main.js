@@ -7,6 +7,7 @@ import {loadDuelist} from './duelist.js';
 import {Campaign} from './campaign.js';
 import {draft} from './draft.js';
 let run=null;
+import {setupTutorial} from './tutorial.js';
 import {slotSpell} from './gestures.js';
 import {python,pythonTuple} from './python-runtime.js';
 import {setupDeathNote} from './death-note.js';
@@ -84,9 +85,14 @@ const stageSelect=el('stageSelect');
 const trainingReport=el('trainingReport');
 const spellIds=new Map(Object.entries(spells).map(([id,spell])=>[spell,id]));
 const cameraInput = setupCamera({emit:slot=>castSlot(slot,true),onPose:avatar.setPose,accept:()=>!deathNote.active&&!graphicsLost&&!frameSuspended&&!document.hidden&&
-  (game.mode==='play'||(game.mode==='menu'&&!loadout.open&&!stageSelect.open&&!el("devSetup").open&&!el("draft").open))});
+  (game.mode==='play'||(game.mode==='menu'&&!loadout.open&&!stageSelect.open&&!el("primer").open&&!el("devSetup").open&&!el("draft").open))});
 
 const loadout=setupLoadout(cameraInput.reset);
+const tutorial=setupTutorial(()=>{
+  spellAudio.unlock();
+  reset('training',true);
+  enterBattle();
+},cameraInput);
 const abilities=setupAbilities({scene,player,foes,hurt,groundHeight:terrain.heightAt,distanceToCover:terrain.distanceToCover,
   onCeremonyImpact:(id,point)=>{
     presentSpell('ceremony-impact-audio',()=>spellAudio.play(id,true));
@@ -157,6 +163,7 @@ function notify(message) {
 function setMode(next,pauseText) {
   const previous=game.mode;
   game.mode=next;
+  el('lesson').hidden=next!=='play'||!tutorial.active;
   keys.clear();
   pointerPosition=null;
   if(next!=='play') cancelLockRequest();
@@ -196,7 +203,20 @@ function removeFoe(foe,defeated=false) {
   } else enemies.remove(foe,defeated);
   foes.splice(foes.indexOf(foe),1);
 }
-function reset(session='battle') {
+const stageBossModels={1:'ronin',2:'raider',3:'martial',4:'blackDragon',6:'lionGuard',7:'tigerChampion',[stages.length-1]:'milkFrog'};
+const twinBossWave=[['mahoraga',-4,-8],['sukuna',4,-12]];
+const stageModels=[
+  {blade:'reaper'},
+  {blade:'ashigaru',shooter:'ashigaruBow'},
+  {blade:'northAxe',brute:'northMaul',shooter:'northBow'},
+  {brute:'shadowGuard',shooter:'shadowDart',oracle:'shadowSeal'},
+  {blade:'goblinBlade',brute:'goblinBrute',shooter:'goblinShooter',oracle:'goblinOracle'},
+  {blade:'gojoBlade',brute:'gojoBrute',shooter:'gojoShooter',oracle:'gojoOracle'},
+  {blade:'cinderPike',brute:'cinderGuard',shooter:'cinderBolt',oracle:'cinderRite'},
+  {blade:'ringHook',brute:'ringSlam',shooter:'ringShot',oracle:'ringStorm'}
+];
+function reset(session='battle',lesson=false) {
+  tutorial.clear();
   sets.reset(null);
   motionClock=0;
   trainingSets=false;
@@ -207,7 +227,7 @@ function reset(session='battle') {
   for (const foe of [...foes]) removeFoe(foe);
   dummy=null;
   loadout.endTraining();
-  if(session!=='battle') run=null;
+  if(session!=='battle')run=null;
   loadout.campaign(run);
   enemies.clear();
   experienceGems.clear();
@@ -239,10 +259,11 @@ function reset(session='battle') {
     dummy=createTrainingDummy();
     scene.add(dummy.body);
     foes.push(dummy);
-    loadout.startTraining();
+    loadout.startTraining(lesson);
   } else if (session==='battle') {
     for (const [index,[id,x,z]] of JSON.parse(game.roster()).entries()) {
-      enemies.spawn(id,x,z,game.stage,index,game.difficulty);
+      const modelId=stageModels[game.stage]?.[id]??id;
+      enemies.spawn(id,x,z,game.stage,index,game.difficulty,{modelId});
     }
   }
   equipSets();
@@ -309,25 +330,29 @@ function updateTrainingStats() {
   el('totalDamage').textContent=damageFormat.format(dummy.totalDamage);
   el('hitCount').textContent=damageFormat.format(dummy.hits);
 }
+function showBoss(foe,prefix){
+  el(prefix+'Name').textContent=foe.type.name;
+  el(prefix+'Hp').textContent=Math.max(0,Math.ceil(foe.hp))+' / '+foe.maxHp;
+  el(prefix+'Health').max=foe.maxHp;
+  el(prefix+'Health').value=Math.max(0,foe.hp);
+}
+
 function updateHud() {
   el('health').value=game.health;
   el('hp').textContent=damageFormat.format(game.health)+' / '+game.max_health;
   const remaining=mobility.dodgeRemaining(motionClock);
   el('dodgeMeter').value=dodgeCooldown-remaining;
   el('dodgeStatus').textContent=remaining?'冷卻 '+remaining.toFixed(1)+' 秒':'就緒';
-  if (!dummy) {
-    const boss=foes.find(foe=>foe.boss);
-    el('bossBar').hidden=!boss;
-    if(boss){
-      el('bossName').textContent=boss.type.name;
-      el('bossHp').textContent=Math.max(0,Math.ceil(boss.hp))+' / '+boss.maxHp;
-      el('bossHealth').max=boss.maxHp;
-      el('bossHealth').value=Math.max(0,boss.hp);
-    }
-    el('enemies').textContent=boss
-      ?'首領 '+boss.type.name+' · '+Math.max(0,Math.ceil(boss.hp))+' / '+boss.maxHp
-      :'剩餘守衛 '+foes.length;
-  }
+  const boss=foes.find(foe=>foe.boss);
+  const partner=game.session==='battle'&&game.stage===5&&boss
+    ?foes.find(foe=>foe.boss&&foe!==boss):null;
+  el('bossBar').hidden=!boss;
+  el('bossPartner').hidden=!partner;
+  if(boss) showBoss(boss,'boss');
+  if(partner) showBoss(partner,'partner');
+  if(!dummy) el('enemies').textContent=partner?'雙首領 · 剩餘 2 名':boss
+    ?'首領 '+boss.type.name+' · '+Math.max(0,Math.ceil(boss.hp))+' / '+boss.maxHp
+    :'剩餘守衛 '+foes.length;
   if(game.session==='endless'&&game.clock>=survivalHudAt){
     const [level,xp,required,nextBoss]=pythonTuple(game.survival_status());
     el('survivalTime').textContent='存活 '+formatClock(game.clock);
@@ -456,6 +481,7 @@ function cast(id) {
     const victim=locked;
     keys.clear();
     cameraInput.reset();
+    tutorial.record('ultimate');
     deathNote.start(victim,()=>{
       presentSpell('execution-audio',()=>spellAudio.play(id,true));
       hurt(victim,victim===dummy?720:Math.max(1,victim.hp),spell);
@@ -477,6 +503,7 @@ function cast(id) {
 }
 function release(id) {
   const spell=spells[id];
+  tutorial.record(spell.type==='ultimate'?'ultimate':'spell');
   avatar.release(id);
   avatar.update(player,facingYaw,0,0);
   feedback.release(spellPower(spell).damage);
@@ -534,6 +561,7 @@ function update(dt) {
   game.tick(dt);
   sets.update(dt);
   const speed=mobility.update(motionClock,dt,readMovement(),5.8*abilities.speed(game.clock)*sets.speed,foes);
+  if(tutorial.active&&speed>0&&readMovement().lengthSq()>0) tutorial.record('move');
   arena.syncTerrain(player);
   if(run||sets.school==='water') pools.update(dt,player,eyeHeight,!mobility.airborne,recover);
   if(game.session==='endless') spawnSurvivalEnemies();
@@ -613,14 +641,19 @@ function update(dt) {
     }
   }
   if(game.session==='battle'&&!foes.length&&!stageBossSpawned&&!(game.stage===0&&duelistLoading)){
-    const strength=1.9+game.stage*.11;
-    const boss=enemies.spawn('warden',0,-11,game.stage,0,game.difficulty,strength,true,game.stage===0?duelistAsset:null);
-    if(boss){
+    const wave=game.stage===5?twinBossWave:[[stageBossModels[game.stage]??'warden',0,-11]];
+    const strength=(1.9+game.stage*.11)*(wave.length===2 ? .7 : 1);
+    const bosses=wave.map(([modelId,x,z],i)=>enemies.spawn('warden',x,z,game.stage,i,game.difficulty,
+      {strength,boss:true,duelist:game.stage===0?duelistAsset:null,modelId}));
+    if(bosses.every(Boolean)){
       stageBossSpawned=true;
       chase.follow(player);
-      lock.revealBoss(boss,game.clock);
+      lock.revealBoss(bosses[0],game.clock);
       trackEnemy();
-      notify('首領現身 · '+boss.type.name);
+      notify('首領現身 · '+bosses.map(foe=>foe.type.name).join('、'));
+    }else{
+      // Retry the entire wave if one spawn was obstructed.
+      for(const foe of bosses) if(foe) removeFoe(foe);
     }
   }
   updateHud();
@@ -636,7 +669,7 @@ function spawnSurvivalEnemies(){
   const roster=game.next_spawns(foes.length,player.x,player.z);
   if(!roster) return;
   for(const [index,[id,x,z,strength,boss]] of JSON.parse(roster).entries()){
-    const foe=enemies.spawn(id,x,z,0,index,game.difficulty,strength,boss);
+    const foe=enemies.spawn(id,x,z,0,index,game.difficulty,{strength,boss});
     if(foe&&boss) notify('首領現身 · 裂隙領主');
   }
   survivalHudAt=0;
@@ -825,7 +858,7 @@ surface.addEventListener('webglcontextlost',event=>{
   pointerPosition=null;
   cancelLockRequest();
   updatePointerStatus();
-  el('developer').disabled=el('trainingStart').disabled=el('start').disabled=el('endlessStart').disabled=el('resume').disabled=true;
+  el('learn').disabled=el('developer').disabled=el('trainingStart').disabled=el('start').disabled=el('endlessStart').disabled=el('resume').disabled=true;
   el('graphicsStatus').textContent='3D 畫面暫時中斷，恢復後會接續戰鬥。';
 });
 surface.addEventListener('webglcontextrestored',()=>{
@@ -833,7 +866,7 @@ surface.addEventListener('webglcontextrestored',()=>{
   failedDraws=0;
   frameSuspended=false;
   lastDrawnMode=undefined;
-  el('developer').disabled=el('trainingStart').disabled=el('start').disabled=el('endlessStart').disabled=el('resume').disabled=false;
+  el('learn').disabled=el('developer').disabled=el('trainingStart').disabled=el('start').disabled=el('endlessStart').disabled=el('resume').disabled=false;
   el('graphicsStatus').textContent='';
   updatePointerStatus();
   notify('3D 畫面已恢復');
@@ -880,6 +913,11 @@ surface.addEventListener('pointerdown',event=>{
 addEventListener('keydown',event=>{
   if(deathNote.active) return;
   if(game.mode!=='play') return;
+  if(event.code==='Enter'&&tutorial.active){
+    event.preventDefault();
+    if(!event.repeat) tutorial.skip();
+    return;
+  }
   if(event.code==='KeyY'&&dummy){
     if(!event.repeat) openTrainingReport();
     return;
@@ -906,13 +944,14 @@ addEventListener('keydown',event=>{
   keys.add(event.code);
   if (event.code==='Space') {
     event.preventDefault();
-    if (!event.repeat) mobility.jump();
+    if (!event.repeat&&mobility.jump()&&mobility.jumpCount===2) tutorial.record('jump');
   }
   if (event.code==='ShiftLeft'||event.code==='ShiftRight') {
     if (!event.repeat&&mobility.dodge(motionClock,readMovement(),locked?facingYaw:camera.rotation.y)) {
       pulse(player,0x88e6ff,2.15,.28);
       sets.dodge();
       avatar.dodge();
+      tutorial.record('dodge');
     }
   }
   const slot=/^Digit([1-7])$/.exec(event.code);

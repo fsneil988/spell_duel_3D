@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {classify,GestureSequence,slotSpell} from '../src/gestures.js';
+import {classify,GestureSequence,slotSpell,ultimateWindow,ultimateGesture} from '../src/gestures.js';
 import {normalizeLoadout,spellPower,spells} from '../src/spells.js';
 
 function gesture(sequence, pose, at) {
@@ -31,6 +31,16 @@ test('three then open triggers only the ultimate',()=>{
   sequence.update(null,200);
   assert.equal(gesture(sequence,'open',300),7);
   assert.equal(sequence.update('open',500),undefined);
+});
+
+test('the tutorial gesture window matches recognition with the hand in view',()=>{
+  assert.equal(ultimateGesture,'伸三指 → 張掌');
+  for(const delay of [0,1]){
+    const sequence=new GestureSequence();
+    gesture(sequence,'three',0);
+    for(let t=230;t<ultimateWindow;t+=100) sequence.update('three',t);
+    assert.equal(gesture(sequence,'open',ultimateWindow+delay),delay?3:7);
+  }
 });
 
 test('interrupted or incorrect ultimate sequences never trigger slot seven',()=>{

@@ -43,6 +43,14 @@ class GameStateTests(unittest.TestCase):
         game.damage(100)
         self.assertEqual(game.outcome(0), 'lose')
 
+    def test_training_tutorial_uses_temporary_slots(self):
+        equipment = Equipment('["ice","doom"]', 6, '["doom","slashes"]')
+        equipment.start_training('["shield","fire","doom"]')
+        self.assertEqual(json.loads(equipment.choices()), ['shield', 'fire', 'doom'])
+        equipment.toggle('slashes')
+        self.assertTrue(equipment.end_training())
+        self.assertEqual(json.loads(equipment.choices()), ['ice', 'doom'])
+
     def test_training_stats_and_loadout_restore(self):
         game = GameState()
         game.reset('training')
@@ -80,6 +88,49 @@ class GameStateTests(unittest.TestCase):
 
 
 class PhysicsAndEnemyTests(unittest.TestCase):
+    def test_twin_boss_roles_and_clear_condition(self):
+        from enemies import boss_action
+        for phase in (1, 2):
+            self.assertEqual(boss_action('mahoraga', 'warden', 0, 7, phase), '')
+            self.assertEqual(boss_action('mahoraga', 'warden', 0, 2, phase), 'slash')
+            self.assertEqual(boss_action('mahoraga', 'warden', 1, 2, phase), 'slam')
+            self.assertEqual(boss_action('sukuna', 'warden', 0, 7, phase), 'barrage')
+            self.assertEqual(boss_action('sukuna', 'warden', 1, 7, phase), 'storm')
+        game = GameState()
+        game.stage = 5
+        game.reset('battle')
+        self.assertEqual([game.outcome(n) for n in (2, 1, 0)], ['', '', 'win'])
+
+
+    def test_stage_architecture_matches_cover_and_spawn_clearance(self):
+        from stage_models import stage_models
+        from model_config import LAYOUTS
+        from encounters import stage_roster
+        from enemies import enemy_footprint
+        for index, layout in enumerate(LAYOUTS[:4]):
+            boxes = json.loads(stage_models(index, 30))['box']
+            terrain = Terrain()
+            for group in ('cover', 'steps'):
+                for x, z, w, d, h in layout[group]:
+                    terrain.add(Point(min=vector(x-w/2, 0, z-d/2),
+                                      max=vector(x+w/2, h, z+d/2)), group == 'steps')
+                    if group == 'cover':
+                        # A full-width top slab must line up with its collision box.
+                        self.assertIn([x, round(h-.09, 4), z, w, .18, d, 0],
+                                      [row[1:8] for row in boxes])
+                    else:
+                        self.assertEqual(terrain.height_at(x, z), h)
+            self.assertTrue(terrain.free_at(0, 14, 0, .44, 0))
+            for difficulty in ('easy', 'normal', 'hard'):
+                occupied = [(0, 14, .44)]
+                for kind, x, z in stage_roster(index, difficulty):
+                    radius, _ = enemy_footprint(kind)
+                    spawn = terrain.spawn_position(x, z, radius, 28, occupied=occupied)
+                    self.assertIsNotNone(spawn)
+                    sx, sy, sz = spawn
+                    self.assertTrue(terrain.free_at(sx, sz, sy, radius, 0))
+                    occupied.append((sx, sz, radius))
+
     def test_projectiles_stop_at_wall_even_on_exact_frame_boundary(self):
         from physics import step_player_projectile
         terrain = Terrain()
