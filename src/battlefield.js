@@ -1,3 +1,4 @@
+import {masonry,arch,drawMap} from './arena-details.js';
 import * as T from 'three';
 import {colors} from './elements.js';
 
@@ -5,18 +6,24 @@ const V=T.Vector3;
 const pos=f=>f.body.position;
 const gap=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
 const pick=list=>list[Math.floor(Math.random()*list.length)];
-const labels={metal:'⚡',wood:'芽',water:'❄',fire:'炎',earth:'岩'};
+const labels={metal:'⚡',wood:'🪵',water:'❄️',fire:'🔥',earth:'🪨'};
 const tau=Math.PI*2;
 const polar=(a,r)=>new V(Math.sin(a)*r,0,Math.cos(a)*r);
 const amber=0xffcb45,red=0xff364c,green=0x53ffa7;
 function dispose(node){
   node.removeFromParent();
-  node.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
+  node.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();o.material?.dispose();});
 }
 export function battlefield({scene,camera,player,foes,terrain,obstacles,game,notify,hit,harm,spawn,shots,remove,warp,pools,move}){
   const root=new T.Group();
   scene.add(root);
   const tags=new Map(),props=[],boxes=[],ice=[],doors=[],zones=[],animations=[],pads=[];
+  const map=document.createElement('canvas');
+  map.width=map.height=360;
+  map.id='mazeMap';
+  map.hidden=true;
+  map.setAttribute('aria-label','迷宮地圖 · 同色圓圈相通，箭頭代表你，紅點代表敵人');
+  document.getElementById('hud').append(map);
   const status=document.createElement('div');
   status.id='eventStatus';
   document.getElementById('hud').append(status);
@@ -74,7 +81,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
     const node=mesh(new T.BoxGeometry(w,h,d),color,p);
     node.material.dispose();
     node.material=new T.MeshStandardMaterial({color,roughness:.74,metalness:.14});
-    node.add(new T.LineSegments(new T.EdgesGeometry(node.geometry),new T.LineBasicMaterial({color:0xb7beef,transparent:true,opacity:.46})));
+    masonry(node,w,h,d,walk,stage);
     const bounds=new T.Box3().setFromCenterAndSize(p,new V(w,h,d));
     terrain.add(bounds,walk);
     obstacles.push(bounds);
@@ -144,19 +151,30 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
       const count=stage===4?6:4;
       for(let i=0;i<count;i++)prop('柱',polar((i+.5)*tau/count,11),amber,150);
     }
+    map.hidden=stage!==5;
     if(stage===5){
-      const pattern=pick([0,1,2]);
+      const pattern=pick([-1,0,1]);
+      const wall=(x,z,w,d)=>box(x,z,w,d,4.5,0x302943);
       for(const side of [-1,1]){
-        box(7*side,4*side,1.3,12,3.7,0x564e76);
-        box(12*side,-9*side,10,1.3,3.7,0x564e76);
-        box((pattern-1)*4,7*side,5,1.3,3,0x514268);
-        if(pattern!==1)box(17*side,2*side,1.2,8,3,0x564e76);
-        const a=new V(19*side,0,9),b=new V(-19*side,0,-11);
-        const color=side>0?0x60eaff:0xf383ff;
+        // Staggered central passages, with open routes around both ends.
+        wall(6*side,3*side,1,12);
+        wall(9*side,9*side,7,1);
+        wall(11*side,-6*side,1,10);
+        wall(7*side,-16*side,10,1);
+        wall(-1*side,6*side,6,1);
+        wall((15+pattern)*side,0,1,5);
+        for(const sign of [-1,1]){
+          // Closed backs and side walls leave a single entrance toward the middle.
+          wall(19*side,13*sign,8,1);
+          for(const x of [15.5,22.5])wall(x*side,9*sign,1,8);
+        }
+        const a=new V(19*side,0,10),b=new V(-19*side,0,-10);
+        const color=side>0?0x55edff:0xff77ea;
         for(const [from,to] of [[a,b],[b,a]]){
-          doors.push({from,to});
+          const {group,swirl}=arch(root,from,color);
+          if(from.z>0)group.rotation.y=Math.PI;
+          doors.push({from,to,swirl,tint:'#'+color.toString(16)});
           disk(from,1.65,color);
-          mesh(new T.TorusGeometry(1.5,.13,8,48),color,from.clone().setY(1.6));
         }
       }
     }
@@ -168,12 +186,19 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
       }
     }
     if(stage===7){
-      box(0,0,11,11,.2,0x463e58,true);
+      const height=2.1;
+      box(0,0,11,11,height,0x463e58,true);
       for(const s of [-1,1]){
-        box(17*s,0,9,9,.2,0x463e58,true);
-        box(0,17*s,9,9,.2,0x463e58,true);
-        box(9*s,0,7,3.6,.2,0x745455,true);
-        box(0,9*s,3.6,7,.2,0x745455,true);
+        box(17*s,0,9,9,height,0x463e58,true);
+        box(0,17*s,9,9,height,0x463e58,true);
+        box(9*s,0,7,3.6,height,0x745455,true);
+        box(0,9*s,3.6,7,height,0x745455,true);
+        for(let i=0;i<10;i++){
+          const distance=5.5+(i+.5)*.5;
+          const rise=height*(10-i)/10;
+          box(distance*s,3.6,.5,3.2,rise,0x745455,true);
+          box(-3.6,distance*s,3.2,.5,rise,0x745455,true);
+        }
       }
       lava=mesh(new T.CircleGeometry(29,96),0xff450c,new V(0,-.1,0),.78);
       lava.rotation.x=-Math.PI/2;
@@ -277,9 +302,35 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
   function avoid(f,dt){
     if(f.frozenUntil>game.clock||f.rootUntil>game.clock||charge?.f===f&&charge.started)return;
     if(f.modelId==='tigerChampion'&&f.plan)return;
+    // A raised deck needs a jump. Walking into its side cannot clear the lip.
+    if(stage===7&&f.modelId==='tigerChampion'&&lava.position.y>0&&!safe(pos(f))&&!f.escape){
+      const start=pos(f).clone();
+      const end=start.clone();
+      if(Math.abs(end.x)<Math.abs(end.z)){
+        end.x=0;
+        end.z=T.MathUtils.clamp(end.z,-19,19);
+      }else{
+        end.z=0;
+        end.x=T.MathUtils.clamp(end.x,-19,19);
+      }
+      end.y=floor(end)+f.type.height;
+      f.escape={start,end,age:0};
+    }
+    if(f.escape){
+      const leap=f.escape;
+      leap.age+=dt;
+      const fraction=Math.min(1,leap.age/.85);
+      pos(f).lerpVectors(leap.start,leap.end,fraction);
+      pos(f).y+=4*Math.sin(fraction*Math.PI);
+      f.evading=true;
+      if(fraction===1)f.escape=null;
+      return;
+    }
     const p=pos(f);
     const paths=[];
     for(const shot of shots){
+      // Fast wind blades outrun predictive dodging. Physical collision still applies.
+      if(shot.id==='gust')continue;
       const a=shot.visual.group.position;
       const dir=shot.velocity.clone().normalize();
       const along=p.clone().sub(a).dot(dir);
@@ -333,7 +384,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
       if(remaining>0&&remaining<=5&&lastTick<=t){
         lastTick=t+1;
         if(!safe(player)&&!move.airborne)harm(8);
-        for(const f of [...foes])if(!safe(pos(f)))hit(f,8);
+        for(const f of [...foes])if(!f.escape&&!safe(pos(f)))hit(f,8);
       }
     }
     if(boss&&stage===9){
@@ -444,9 +495,19 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
       }
     }
     for(const door of doors)if(t>=portalReady&&gap(player,door.from)<1.55){
-      warp(door.to);portalReady=t+4;invincible=t+.5;
+      const exit=door.to.clone();
+      exit.z-=Math.sign(exit.z)*5.35;
+      if(!warp(exit.setY(1.65)))continue;
+      camera.rotation.set(-.17,exit.z>0?0:Math.PI,0);
+      portalReady=t+4;
+      invincible=t+.5;
+      break;
     }
     for(const patch of ice)patch.node.visible=patch.until<=t;
+    for(const door of doors){
+      door.swirl.rotation.z=t*1.5;
+      door.swirl.material.opacity=portalReady>t ? .09 : .36+.12*Math.sin(t*4);
+    }
     if(stage===5)for(const f of foes){
       if(!f.boss||f.hp>f.maxHp*.5||f.frozenUntil>game.clock||f.portalReady>t)continue;
       const p=pos(f);
@@ -472,6 +533,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
     if(stage===9&&boss)warning='第 '+phase+' 階段　'+warning;
     if(goblin)warning='哥布林 '+Math.ceil(15-t)+' 秒';
     if(stage===5&&boss)warning=linked(boss)?'雙生羈絆 · 減傷 20%':boss.enraged?'狂怒 · 攻速 +20%':'羈絆解除';
+    if(stage===5&&portalReady>t)warning+=" 傳送冷卻 "+Math.ceil(portalReady-t)+" 秒";
     if(run.developer){
       const stats=Object.entries(damageLog).map(([k,n])=>labels[k]+' '+Math.round(n)).join(' ');
       warning+=(warning?' ｜ ':'')+'元素傷害 '+(stats||'0');
@@ -487,6 +549,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
   }
   function linked(f){return stage===5&&f.boss&&foes.some(o=>o!==f&&o.boss&&gap(pos(f),pos(o))<8);}
   function draw(){
+    if(stage===5)drawMap(map,player,camera.rotation.y,boxes,doors,foes,portalReady-t);
     const visible=new Set();
     for(const f of [...foes,...props]){
       const a=f.auraStacks??{};
@@ -509,7 +572,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
     }
     for(const [f,node] of tags)if(!visible.has(f)){node.remove();tags.delete(f);}
   }
-  return {props,reset,start,update,draw,bosses,dead,phaseDamage,area,visual,thermal,wall,strike,movement,
+  return {get maze(){return stage===5;},props,reset,start,update,draw,bosses,dead,phaseDamage,area,visual,thermal,wall,strike,movement,
     addDamage(k,n){damageLog[k]=(damageLog[k]??0)+n;},
     speed:()=> (slow>t?.7:1)*(1+(run?.haste??0)),
     protected:f=>f.portalShield>t,

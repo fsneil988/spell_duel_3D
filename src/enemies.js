@@ -858,7 +858,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
   function updateFoe(foe,dt,selected){
     const {body,type,model}=foe;
     if(foe.flee||foe.ramming||foe.evading&&!foe.plan){
-      foe.collisionBase=terrain.heightAt(body.position.x,body.position.z);
+      foe.collisionBase=foe.escape?body.position.y-type.height:terrain.heightAt(body.position.x,body.position.z);
       body.position.y=foe.collisionBase+type.height;
       drawFoe(foe,dt,selected,false,1);
       return;
