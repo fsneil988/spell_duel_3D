@@ -687,7 +687,8 @@ function openStageSelect(endless=false,developer=false){
   stageSelect.showModal();
 }
 el('start').onclick=()=>openStageSelect();
-el('endlessStart').onclick=()=>openStageSelect(true);
+el('modeSelect').onclick=()=>el('modeDialog').showModal();
+el('endlessStart').onclick=()=>{el('modeDialog').close();openStageSelect(true);};
 el('beginEndless').onclick=()=>{
   if(graphicsLost) return;
   spellAudio.unlock();
@@ -696,7 +697,7 @@ el('beginEndless').onclick=()=>{
   reset('endless');
   enterBattle();
 };
-el('trainingStart').onclick=()=>{spellAudio.unlock();reset('training');enterBattle();};
+el('trainingStart').onclick=()=>{el('modeDialog').close();spellAudio.unlock();reset('training');enterBattle();};
 el('resetDamage').onclick=()=>{
   if (!dummy) return;
   dummy.resetDamage();

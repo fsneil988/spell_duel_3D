@@ -153,3 +153,9 @@ body:has(#lesson:not([hidden])) #lookMode{display:none}
   body.play #spells:has(.spell.ultimate) .spell.ultimate{min-width:148px}
   body.play #spells:has(.spell.ultimate) .spell:not(.ultimate) i{display:none}
 }
+
+body:not(.play) header{border-bottom:0;background:transparent}
+body:not(.play) #sound,body:not(.play) .controls,body:not(.play) .hint,body:not(.play) #tracker,body:not(.play) #spells{visibility:hidden}
+#modeDialog{width:min(420px,92vw);padding:22px;color:var(--white);background:#191127;border:1px solid #a47bd366;border-radius:14px}
+#modeDialog::backdrop{background:#110a20b8;backdrop-filter:blur(5px)}
+.mode-options{display:grid;gap:10px;margin-top:20px}

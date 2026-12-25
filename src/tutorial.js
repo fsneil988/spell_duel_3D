@@ -23,6 +23,7 @@ export function setupTutorial(start,camera){
     el('lessonSlots').append(cell);
   });
   el('learn').onclick=()=>{
+    el('modeDialog').close();
     camera.reset();
     el('lessonCamera').hidden=camera.active;
     dialog.showModal();
