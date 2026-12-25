@@ -54,7 +54,8 @@ export function setupDeathNote(world,view,renderer){
   const materials=new Set();
   function loadModel(){
     failed=false;
-    new GLTFLoader().load('/assets/ryuk.glb',({scene})=>{
+    const modelUrl=new URL('../assets/ryuk.glb',import.meta.url).href;
+    new GLTFLoader().load(modelUrl,({scene})=>{
       const bounds=new T.Box3().setFromObject(scene);
       scene.scale.setScalar(3.55/(bounds.max.y-bounds.min.y));
       scene.position.y=-bounds.min.y*scene.scale.y;

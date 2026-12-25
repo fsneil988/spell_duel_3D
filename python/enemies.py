@@ -169,7 +169,8 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
                     movement = 1
             length = hypot(mx, mz) or 1
             slow_factor = .5 if (getattr(foe,'quakeUntil',0) or 0)>now else 1
-            speed = kind['speed'] * (1.4 if first_boss else 1) * (min(.675 if getattr(foe,'boss',False) else .35, slow_factor) if foe.slow > now else slow_factor) * DIFFICULTIES[difficulty]['speed']
+            boss_speed = 1.4 if first_boss else 1.35 if getattr(foe, 'boss', False) else 1
+            speed = kind['speed'] * boss_speed * (min(.675 if getattr(foe,'boss',False) else .35, slow_factor) if foe.slow > now else slow_factor) * DIFFICULTIES[difficulty]['speed']
             speed *= getattr(foe, 'elementSpeed', 1)
             if (getattr(foe, 'earthSlow', 0) or 0) > now:
                 speed = min(speed, kind['speed'] * .35 * DIFFICULTIES[difficulty]['speed'])
