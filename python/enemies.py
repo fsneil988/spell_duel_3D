@@ -5,6 +5,10 @@ from math import radians, atan2, cos, floor, hypot, sin, sqrt
 from encounters import DIFFICULTIES, enemyAttacks, enemyTypes
 from physics import projectile_segment, PLAYER_HEIGHT, PLAYER_RADIUS, cylinder_blocks, segment_gap_squared, xyz
 
+FIRST_BOSS_SLASH_DELAY = .28
+FIRST_BOSS_SLASH_RANGE = 4.2
+FIRST_BOSS_SLASH_DOT = .05
+
 
 def enemy_footprint(kind):
     scale = enemyTypes[kind]['scale']
@@ -37,7 +41,8 @@ def enemy_phase(enemy_id, hp, max_hp):
 def attack_profile(kind, phase, difficulty='normal', strength=1, first_boss=False):
     attack = enemyAttacks[kind]
     profile = DIFFICULTIES[difficulty]
-    delay = 3.0 if first_boss and kind == 'flurry' else attack['delay'] * (.83 if phase == 2 else 1) * profile['tempo']
+    base_delay = FIRST_BOSS_SLASH_DELAY if first_boss and kind == 'slash' else attack['delay']
+    delay = base_delay * (.83 if phase == 2 else 1) * profile['tempo']
     damage = floor(attack['damage'] * (1.18 if phase == 2 else 1) * profile['damage'] * strength + .5)
     spreads = ((-.34, -.17, 0, .17, .34) if phase == 2 else (-.21, 0, .21)) if kind == 'barrage' else (0,)
     if kind == 'roninFan':
@@ -136,6 +141,9 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
     pos.y = base + kind['height']
     yaw = atan2(dx, dz)
     frozen = (getattr(foe, 'frozenUntil', 0) or 0) > now
+    first_boss = getattr(foe, 'firstBoss', False)
+    if first_boss and getattr(foe, 'lastSlashAt', None) is None:
+        foe.lastSlashAt = now
     action, movement, charge = '', 0, 0
     cancelled = planned and not foe.windup and not frozen
     if cancelled:
@@ -144,6 +152,8 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
         if foe.windup:
             foe.windup += dt
         foe.attack += dt
+        if first_boss:
+            foe.lastSlashAt += dt
     elif planned:
         charge = max(0, min(1, 1 - (foe.windup - now) / delay))
         if now >= foe.windup:
@@ -158,14 +168,24 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
                 route = terrain.stair_route(x, z, base, radius, player, level)
             distance = hypot(distance, level-base)
         attack = boss_action(model, foe.id, foe.sequence, distance, phase) if now >= foe.attack else ''
-        first_boss = getattr(foe, 'firstBoss', False)
-        if first_boss and now >= foe.attack and clear:
-            attack = ('flurry' if foe.sequence % 2 else 'slash') if distance <= enemyAttacks['flurry']['range'] else ''
+        forced_flurry = False
+        if first_boss:
+            attack = ''
+            if now - foe.lastSlashAt >= 10:
+                attack = 'flurry'
+                forced_flurry = True
+            elif now >= foe.attack and clear:
+                if foe.sequence % 2 and distance <= enemyAttacks['flurry']['range']:
+                    attack = 'flurry'
+                elif distance <= FIRST_BOSS_SLASH_RANGE:
+                    attack = 'slash'
         if attack == 'lionSlash' and not clear:
             attack = 'storm'
-        if route is None and attack and (clear or attack == 'storm' or model == 'blackDragon' or (model == 'martial' and attack == 'slash')):
+        if route is None and attack and (clear or attack == 'storm' or forced_flurry or model == 'blackDragon' or (model == 'martial' and attack == 'slash')):
             foe.sequence += 1
-            boss_windup = .78 if getattr(foe, 'boss', False) and attack != 'flurry' else 1
+            if first_boss and (attack == 'slash' or forced_flurry):
+                foe.lastSlashAt = now
+            boss_windup = .78 if getattr(foe, 'boss', False) and attack != 'flurry' and not (first_boss and attack == 'slash') else 1
             foe.windup = now + attack_profile(attack, phase, difficulty, first_boss=first_boss)[0] * boss_windup
             action = attack
         else:
@@ -241,17 +261,18 @@ def flurry_step(foe, direction, player, terrain, dt):
     return segment_gap_squared(start, xyz(pos), xyz(player)) < (radius + PLAYER_RADIUS + .45) ** 2
 
 
-def attack_hits(kind, origin, center, direction, player, terrain):
+def attack_hits(kind, origin, center, direction, player, terrain, reach=None, slash_dot=None):
     px, py, pz = xyz(player)
     cx, cy, cz = xyz(center)
     dist = hypot(px - cx, pz - cz)
-    if dist > enemyAttacks[kind]['range']:
+    if dist > (enemyAttacks[kind]['range'] if reach is None else reach):
         return False
     height = 4.8 if kind == 'storm' else .69 if kind == 'slam' else .92
     if py - 1.65 - cy > height:
         return False
     if kind in ('slash', 'lionSlash') and dist >= .35:
-        limit = cos(radians(enemyAttacks[kind]['arcDegrees'] / 2)) if kind == 'lionSlash' else .52
+        limit = (cos(radians(enemyAttacks[kind]['arcDegrees'] / 2)) if kind == 'lionSlash'
+                 else .52 if slash_dot is None else slash_dot)
         dx, dz = px - origin.x, pz - origin.z
         length = hypot(dx, dz)
         if not length or (dx * direction.x + dz * direction.z) / length <= limit:

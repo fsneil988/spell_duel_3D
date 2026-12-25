@@ -9,6 +9,15 @@ import {createDuelist} from './duelist.js';
 import {createEnemyModel} from './enemy-models.js';
 
 const rimuruInterval=7;
+const tigerJumpInterval=2.5;
+const martialDashSpeed=85*(2/3);
+const FIRST_BOSS_SLASH_RANGE=4.2;
+const FIRST_BOSS_SLASH_ARC=1.52;
+const FIRST_BOSS_SLASH_DOT=Math.cos(FIRST_BOSS_SLASH_ARC);
+const FLURRY_SPHERE_RANGE=6.2;
+const FLURRY_SPHERE_DURATION=.54;
+const FLURRY_BLADE_PAD=.65;
+const FLURRY_BLADE_ICD=.45;
 const mutedTint=new Set(['blackDragon','lionGuard','tigerChampion','mahoraga','sukuna']);
 const frogFriends={milkEgg:'奶蛋',milkDog:'奶狗',milkBean:'奶豆',littleFrog:'小奶蛙',milkMouse:'奶鼠'};
 const mascotNames={...frogFriends,milkDragon:'奶龍',niuLai:'牛來',meituan:'美團袋鼠',meituanStorm:'美團袋鼠'};
@@ -73,17 +82,102 @@ function rune(group,color,extent,angle){
   return material.uniforms;
 }
 
-function attackArt(kind,group,color,range){
+function crescentGeometry(radius,arcAngle,width,segments=14){
+  const positions=new Float32Array((segments+1)*2*3),indices=[];
+  for(let i=0;i<=segments;i++){
+    const u=i/segments,angle=(u-.5)*arcAngle,taper=Math.sin(u*Math.PI);
+    const sx=Math.sin(angle),sz=Math.cos(angle),outerR=radius,innerR=radius-width*taper,base=i*6;
+    positions[base]=sx*outerR;positions[base+1]=0;positions[base+2]=sz*outerR-radius;
+    positions[base+3]=sx*innerR;positions[base+4]=0;positions[base+5]=sz*innerR-radius;
+    if(i<segments){const a=i*2,b=a+1,c=a+2,d=a+3;indices.push(a,b,c,b,d,c);}
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.BufferAttribute(positions,3));
+  geometry.setIndex(indices);
+  return geometry;
+}
+
+const sphereBurstDirs=Array.from({length:18},(_,i)=>{
+  const y=1-(i/17)*2,r=Math.sqrt(Math.max(0,1-y*y)),theta=i*2.399963229728653;
+  return new T.Vector3(Math.cos(theta)*r,y*.88,Math.sin(theta)*r).normalize();
+});
+
+function distanceToArenaEdge(origin,direction,limit){
+  const len=Math.hypot(direction.x,direction.z);
+  if(!len) return 0;
+  const nx=direction.x/len,nz=direction.z/len,b=origin.x*nx+origin.z*nz;
+  const c=origin.x*origin.x+origin.z*origin.z-limit*limit,disc=b*b-c;
+  return disc<=0?0:Math.max(0,-b+Math.sqrt(disc));
+}
+
+function lineMarker(group,color,length,width){
+  const material=new T.ShaderMaterial({
+    uniforms:{tint:{value:new T.Color(color)},charge:{value:0},uLength:{value:length}},
+    vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`varying vec2 vUv;uniform vec3 tint;uniform float charge,uLength;void main(){
+      float across=abs(vUv.x*2.-1.),along=1.-vUv.y,body=1.-smoothstep(.88,1.,across);
+      float rail=exp(-abs(across-.91)*44.)*body;
+      float startCap=exp(-along*max(18.,uLength*3.2))*body;
+      float endCap=exp(-abs(along-1.)*max(24.,uLength*4.2))*body;
+      float centerLine=exp(-across*28.)*.24*body;
+      float sweep=exp(-abs(along-charge*.98)*max(14.,uLength*2.2))*body;
+      float fill=(along<=charge?.18:.06)*body,density=max(6.,uLength*.95);
+      float chevron=pow(.5+.5*cos((along*density+across*.85-charge*max(3.2,density*.32))*6.28318),14.)*(1.-smoothstep(.56,.90,across));
+      float opacity=rail*.85+startCap*.45+endCap*.85+centerLine+sweep*.78+fill+chevron*(.22+charge*.34);
+      vec3 col=mix(tint,vec3(1.,.93,.82),clamp(rail*.45+sweep*.62+endCap*.5+chevron*.28,0.,1.));
+      gl_FragColor=vec4(col,clamp(opacity,0.,1.)*(.48+charge*.52));
+      #include <colorspace_fragment>
+    }`,
+    side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false
+  });
+  const mesh=addMesh(group,new T.PlaneGeometry(width,1),material);
+  mesh.rotation.x=-Math.PI/2;
+  const setLength=value=>{
+    const safe=Math.max(.5,value);
+    mesh.scale.set(1,safe,1);mesh.position.set(0,.02,safe*.5);material.uniforms.uLength.value=safe;
+  };
+  setLength(length);
+  return {uniforms:material.uniforms,setLength};
+}
+
+function attackArt(kind,group,color,range,arc=1.05){
+  if(kind==='flurrySphere'){
+    const outerGeom=crescentGeometry(.92,2.05,.24),coreGeom=crescentGeometry(.92,1.88,.10);
+    const outerMat=new T.MeshBasicMaterial({color,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false});
+    const coreMat=new T.MeshBasicMaterial({color:0xfff6e2,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false});
+    const blades=sphereBurstDirs.map((dir,i)=>{
+      const holder=new T.Group();holder.quaternion.setFromUnitVectors(forward,dir);
+      const blade=new T.Group(),roll=i*1.17;blade.rotation.z=roll;
+      addMesh(blade,outerGeom,outerMat);
+      const core=addMesh(blade,coreGeom,coreMat);core.position.set(0,.001,.015);
+      holder.add(blade);group.add(holder);
+      return {blade,roll,spin:(i%2?1:-1)*(.9+(i%3)*.35)};
+    });
+    const shellMat=new T.ShaderMaterial({uniforms:{tint:{value:new T.Color(color)},opacity:{value:1}},
+      vertexShader:'varying vec3 vNormal;varying vec3 vView;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vNormal=normalize(normalMatrix*normal);vView=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
+      fragmentShader:`varying vec3 vNormal;varying vec3 vView;uniform vec3 tint;uniform float opacity;void main(){float fres=pow(1.-abs(dot(vNormal,vView)),2.4);vec3 col=mix(tint,vec3(1.,.95,.85),fres*.65);gl_FragColor=vec4(col,fres*opacity*.55);
+        #include <colorspace_fragment>
+      }`,
+      side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
+    const shell=addMesh(group,new T.SphereGeometry(1,20,14),shellMat),flash=glow(group,'flash',color);
+    return t=>{
+      const ease=1-(1-t)**2.6,fade=Math.min(1,t*7)*(1-t)**1.35,dist=.32+ease*range,scale=.52+ease*1.15;
+      for(const item of blades){item.blade.position.z=dist;item.blade.scale.set(scale,1,scale);item.blade.rotation.z=item.roll+t*item.spin;}
+      outerMat.opacity=fade*.88;coreMat.opacity=fade;shell.scale.setScalar(.45+ease*range*.82);
+      shellMat.uniforms.opacity.value=(1-t)**1.6;flash.scale.setScalar(1.3+t*3.4);flash.material.opacity=(1-t)**2.8;
+    };
+  }
   if(kind==='slash'||kind==='lionSlash'){
     const wide=kind==='lionSlash';
     const blade=glow(group,'slash',color);
     blade.position.set(0,.85,range*.5);
     blade.scale.set(range*2,range*1.07,1);
-    const arc=Array.from({length:2},(_,i)=>{
+    const arcMeshes=Array.from({length:2},(_,i)=>{
       const material=new T.MeshBasicMaterial({color:i?color:0xffe5d8,transparent:true,depthWrite:false,
         blending:T.AdditiveBlending,toneMapped:false});
       const curve=new T.CatmullRomCurve3(Array.from({length:18},(_,n)=>{
-        const angle=(n/17-.5)*(wide?T.MathUtils.degToRad(enemyAttacks.lionSlash.arcDegrees):2.1);
+        const span=wide?T.MathUtils.degToRad(enemyAttacks.lionSlash.arcDegrees):arc*2;
+        const angle=(n/17-.5)*span;
         return new T.Vector3(Math.sin(angle)*range*.80,1.0+i*.23+angle*.35,Math.cos(angle)*range*.80);
       }));
       return addMesh(group,new T.TubeGeometry(curve,22,.032+i*.045,6,false),material);
@@ -91,7 +185,7 @@ function attackArt(kind,group,color,range){
     return t=>{
       blade.material.rotation=.80-t*1.85;
       blade.material.opacity=Math.sin(Math.PI*t);
-      for(const [i,band] of arc.entries()){
+      for(const [i,band] of arcMeshes.entries()){
         band.scale.setScalar(wide?.85+.4*Math.sin(Math.PI*t):.49+t*.59);
         band.rotation.y=wide?0:-.31+t*.57;
         band.material.opacity=Math.sin(Math.PI*t)*(i?.61:.98);
@@ -195,7 +289,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
       }
     });
     if(modelId==='rimuru') foe.attack=now+rimuruInterval;
-    if(modelId==='tigerChampion') foe.attack=now+4;
+    if(modelId==='tigerChampion') foe.attack=now+tigerJumpInterval;
     foes.push(foe);
     return foe;
   }
@@ -232,12 +326,28 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
     }});
   }
 
-  function hitEffect(kind,position,color,range,yaw=0){
+  function hitEffect(kind,position,color,range,yaw=0,arc=1.05,onStep=null){
     const group=effectGroup(scene,position);
     group.rotation.y=yaw;
-    const draw=attackArt(kind,group,color,range);
-    effects.push({group,draw,time:0,duration:kind==='storm'?.62:.37});
+    const draw=attackArt(kind,group,color,range,arc);
+    effects.push({group,draw,time:0,duration:kind==='storm'?.62:kind==='flurrySphere'?FLURRY_SPHERE_DURATION:.37,onStep});
     draw(.02);
+  }
+
+  function spawnFlurryWave(foe,yaw){
+    const origin=foe.body.position.clone();
+    const bladeDamage=Math.max(8,Math.round((foe.dash?.damage??24)*.35));
+    let previousRadius=.32,hit=false;
+    hitEffect('flurrySphere',origin,foe.type.color,FLURRY_SPHERE_RANGE,yaw,1.05,t=>{
+      const currentRadius=.32+(1-(1-t)**2.6)*FLURRY_SPHERE_RANGE;
+      const dist=Math.hypot(player.x-origin.x,(player.y-.63)-origin.y,player.z-origin.z);
+      if(!hit&&now>=(foe.bladeHitUntil??0)&&dist>=previousRadius-FLURRY_BLADE_PAD&&dist<=currentRadius+FLURRY_BLADE_PAD){
+        receiveDamage(bladeDamage,foe);
+        foe.bladeHitUntil=now+FLURRY_BLADE_ICD;
+        hit=true;
+      }
+      previousRadius=currentRadius;
+    });
   }
 
   function summonFriends(foe){
@@ -408,8 +518,12 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
 
   function aim(foe,kind,direction,guard){
     const victim=guard?.position??player;
+    const firstBossSlash=Boolean(foe.firstBoss&&kind==='slash');
     const [delay,damage,spreads]=pythonTuple(python.attack_profile(kind,foe.phase,foe.difficulty,foe.attackStrength,Boolean(foe.firstBoss)));
-    const attack={...enemyAttacks[kind],delay,damage};
+    const range=firstBossSlash?FIRST_BOSS_SLASH_RANGE:enemyAttacks[kind].range;
+    const arc=firstBossSlash?FIRST_BOSS_SLASH_ARC:undefined;
+    const slashDot=firstBossSlash?FIRST_BOSS_SLASH_DOT:undefined;
+    const attack={...enemyAttacks[kind],delay,damage,range,arc,slashDot};
     const origin=foe.body.position.clone();
     const target=victim.clone();
     [origin.y,target.y]=pythonTuple(python.attack_heights(kind,origin,victim,physics));
@@ -455,23 +569,22 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
     const floor=kind==='storm'?target:origin;
     const group=effectGroup(scene,floor);
     group.rotation.y=Math.atan2(direction.x,direction.z);
-    let charge;
+    let charge,setLength;
     if(kind==='flurry'){
-      const lane=addMesh(group,new T.BoxGeometry(.72,.045,attack.range),
-        new T.MeshBasicMaterial({color:foe.type.color,transparent:true,opacity:.24,depthWrite:false,
-          blending:T.AdditiveBlending,toneMapped:false}));
-      lane.position.set(0,.035,attack.range*.5);
-      charge=t=>{lane.material.opacity=.24+.44*t;lane.scale.x=1.25-.25*t;};
+      const lineLength=distanceToArenaEdge(origin,direction,radius-1);
+      const line=lineMarker(group,foe.type.color,lineLength,foe.collisionRadius*2+.65);
+      charge=t=>{line.uniforms.charge.value=t;};
+      setLength=line.setLength;
     }else if(kind==='orb'||kind==='barrage'){
       const spark=glow(group,'flash',foe.type.color);
       spark.position.y=foe.type.height;
       charge=t=>{spark.scale.setScalar(.6+t*1.44);spark.material.opacity=.43+t*.55;};
     } else {
-      const halfArc=kind==='lionSlash'?T.MathUtils.degToRad(attack.arcDegrees/2):kind==='slash'?1.03:Math.PI+.11;
+      const halfArc=kind==='lionSlash'?T.MathUtils.degToRad(attack.arcDegrees/2):kind==='slash'?(attack.arc??1.03):Math.PI+.11;
       const uniform=rune(group,foe.type.color,attack.range,halfArc);
       charge=t=>{uniform.charge.value=t;};
     }
-    foe.marker={group,charge};
+    foe.marker={group,charge,setLength};
     foe.plan={guard,kind,attack,hammer:foe.modelId==='raider',spreads,phase:foe.phase,origin,target,direction:direction.clone()};
   }
 
@@ -760,7 +873,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
 
   function dashMartial(foe,dt){
     const plan=foe.plan,pos=foe.body.position,start=pos.clone();
-    const step=Math.min(plan.distance,dt*85);
+    const step=Math.min(plan.distance,dt*martialDashSpeed);
     pos.addScaledVector(plan.direction,step);
     plan.distance-=step;
     foe.collisionBase=physics.supports_at(pos.x,pos.z,Infinity,foe.collisionRadius,true);
@@ -786,11 +899,10 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
     const plan=foe.plan;
     const {kind,attack,origin,target,direction}=plan;
     if(kind==='flurry'){
-      plan.dashing=true;
-      plan.hit=false;
-      plan.dashTime=.82;
-      plan.dashBeat=0;
+      const edgeDistance=distanceToArenaEdge(foe.body.position,direction,radius-1);
+      foe.dash={direction:direction.clone(),remaining:edgeDistance/11,beat:0,hit:false,damage:attack.damage};
       clearMarker(foe);
+      foe.plan=null;
       return;
     }
     if(target&&attack.damage&&kind!=='orb'&&kind!=='barrage'&&kind!=='flurry')sceneryHit(target,attack.damage,attack.range??1,true);
@@ -828,9 +940,9 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
       }
     }else{
       const center=kind==='storm'?target:origin;
-      hitEffect(kind,center,foe.type.color,attack.range,Math.atan2(direction.x,direction.z));
+      hitEffect(kind,center,foe.type.color,attack.range,Math.atan2(direction.x,direction.z),attack.arc??1.05);
       const guard=plan.guard?.hp>0?plan.guard:null;
-      if(python.attack_hits(kind,origin,center,direction,guard?.position??player,physics)){
+      if(python.attack_hits(kind,origin,center,direction,guard?.position??player,physics,attack.range,attack.slashDot??null)){
         if(guard) hitGuard(attack.damage);
         else receiveDamage(attack.damage,foe);
       }
@@ -866,7 +978,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
       foe.marker={group};
       const [,power]=pythonTuple(python.attack_profile('slam',foe.phase,foe.difficulty,foe.attackStrength));
       foe.plan={start:pos.clone(),target,ring,time:0,power};
-      foe.attack=now+4;
+      foe.attack=now+tigerJumpInterval;
     }
     const p=foe.plan;
     p.time+=dt;
@@ -911,8 +1023,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
 
         foe.model.release(now);
         hitEffect('slam',p.drop.clone().setY(p.drop.y-1.55),0xff7525,5);
-        const slamHit=receiveDamage(Math.round(p.power*.46),foe);
-        if(slamHit) foe.attack=now+5;
+        receiveDamage(Math.round(p.power*.46),foe);
         onGrab(false);
       }
     }
@@ -969,21 +1080,26 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
       drawFoe(foe,dt,selected,foe.frozenUntil>now,0);
       return;
     }
-    if(foe.plan?.kind==='flurry'&&foe.plan.dashing){
-      const plan=foe.plan;
-      const step=Math.min(dt,plan.dashTime);
-      const hit=python.flurry_step(foe,plan.direction,player,physics,step);
-      if(hit&&!plan.hit){receiveDamage(plan.attack.damage,foe);plan.hit=true;}
-      plan.dashBeat-=step;
-      if(plan.dashBeat<=0){
+    if(foe.dash){
+      const dash=foe.dash,step=Math.min(dt,dash.remaining);
+      const hit=python.flurry_step(foe,dash.direction,player,physics,step);
+      if(hit&&!dash.hit){receiveDamage(dash.damage,foe);dash.hit=true;}
+      dash.beat-=step;
+      if(dash.beat<=0){
+        spawnFlurryWave(foe,Math.atan2(dash.direction.x,dash.direction.z));
         model.release(now);
-        hitEffect('slash',body.position,type.color,2.8,body.rotation.y);
-        plan.dashBeat=.14;
+        dash.beat=.16;
       }
       drawFoe(foe,dt,selected,false,1);
       constrain(foe);
-      plan.dashTime-=step;
-      if(plan.dashTime<=0){foe.plan=null;python.finish_attack(foe,'flurry',now,foe.phase,foe.difficulty);}
+      python.flat_limit(body.position,radius-1);
+      dash.remaining-=step;
+      const radial=Math.hypot(body.position.x,body.position.z);
+      const outward=body.position.x*dash.direction.x+body.position.z*dash.direction.z;
+      if(dash.remaining<=0||(radial>=radius-1.02&&outward>0)){
+        foe.dash=null;
+        python.finish_attack(foe,'flurry',now,foe.phase,foe.difficulty);
+      }
       return;
     }
     if(foe.flee||foe.ramming||foe.evading&&!foe.plan){
@@ -1025,7 +1141,10 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
       if(foe.plan.kind==='flurry'){
         foe.plan.direction.set(player.x-body.position.x,0,player.z-body.position.z).normalize();
         body.rotation.y=Math.atan2(foe.plan.direction.x,foe.plan.direction.z);
-        if(foe.marker) foe.marker.group.rotation.y=body.rotation.y;
+        if(foe.marker){
+          foe.marker.group.rotation.y=body.rotation.y;
+          foe.marker.setLength?.(distanceToArenaEdge(body.position,foe.plan.direction,radius-1));
+        }
       }
     }
     if(action==='fire') fire(foe);
@@ -1087,9 +1206,14 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
       const effect=effects[i];
       effect.time+=dt;
       if(effect.time>=effect.duration){
+        effect.onStep?.(1);
         dispose(effect.group);
         effects.splice(i,1);
-      }else effect.draw(effect.time/effect.duration);
+      }else{
+        const t=effect.time/effect.duration;
+        effect.onStep?.(t);
+        effect.draw(t);
+      }
     }
   }
 
