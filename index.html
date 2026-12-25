@@ -11,18 +11,17 @@
 <body>
 <div id="world"></div>
 <div id="ceremonyOverlay" aria-hidden="true"></div>
-<header><div class="brand"><b>✦</b> Boom</div><div class="header-actions"><button id="relock" type="button" hidden>重新鎖定滑鼠</button><button id="developer" hidden>開發者模式</button><button id="sound" type="button" aria-pressed="false">靜音</button><button id="testTrigger" hidden>模擬觸發</button><button id="testSet" hidden aria-pressed="false">套裝關閉</button><button id="trainingEquip" hidden>換技能 <kbd>T</kbd></button><button id="practiceButton" hidden>手勢練習</button></div></header>
+<header><div class="brand"><b>✦</b> Boom</div><div class="header-actions"><button id="relock" type="button" hidden>重新鎖定滑鼠</button><button id="sound" type="button" aria-pressed="false">靜音</button><button id="testTrigger" hidden>模擬觸發</button><button id="testSet" hidden aria-pressed="false">套裝關閉</button><button id="trainingEquip" hidden>換技能 <kbd>T</kbd></button><button id="practiceButton" hidden>手勢練習</button></div></header>
 <main id="menu">
   <h1>Boom</h1>
   <button id="start">開始闖關 <span>↗</span></button>
   <button id="enable">開啟攝影機</button>
   <button id="equipment">技能裝備</button>
   <button id="modeSelect">模式選擇</button>
-  <button id="developer">開發者模式</button>
   <div class="controls"><kbd>W A S D</kbd> 移動　 自動鎖敵　<kbd>Q / E</kbd> 切換　 <kbd>空白鍵 ×2</kbd> 二段跳　 <kbd>Shift</kbd> 閃避　 <kbd>P</kbd> 暫停</div>
   <div class="hint">普通技能 1～6 · 大招 7　<span data-ultimate></span></div>
 </main>
-<dialog id="modeDialog" aria-labelledby="modeDialogTitle"><div class="loadout-head"><h2 id="modeDialogTitle">模式選擇</h2><form method="dialog"><button>返回</button></form></div><div class="mode-options"><button id="learn">新手教學</button><button id="trainingStart">進入訓練場</button><button id="endlessStart">無盡模式</button></div></dialog>
+<dialog id="modeDialog" aria-labelledby="modeDialogTitle"><div class="loadout-head"><h2 id="modeDialogTitle">模式選擇</h2><form method="dialog"><button>返回</button></form></div><div class="mode-options"><button id="learn">新手教學</button><button id="trainingStart">進入訓練場</button><button id="endlessStart">無盡模式</button><button id="developer">開發者模式</button></div></dialog>
 <section id="overlay" hidden><h2 id="overlayTitle"></h2><p id="overlayText"></p><button id="resume"></button><button id="retryLesson" hidden>重新教學</button><button id="home">返回首頁</button></section>
 <div id="hud" hidden><div id="stage"></div><div class="health-label">生命 <b id="hp">100</b></div><progress id="health" max="100" value="100"></progress><div id="enemies"></div><div id="setStatus" hidden></div>
   <section id="survivalHud" hidden aria-label="無盡模式進度">

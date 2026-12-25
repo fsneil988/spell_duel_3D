@@ -211,6 +211,7 @@ function setMode(next,pauseText) {
   updatePointerStatus();
   if (previous!==next) cameraInput.reset();
   document.body.classList.toggle('play',game.mode!=='menu');
+  arena.showMenuArtwork(game.mode==='menu');
   avatar.setVisible(game.mode!=='menu');
   el('menu').hidden=game.mode!=='menu';
   el('hud').hidden=game.mode==='menu';
@@ -842,7 +843,7 @@ const openDeveloper=setupDeveloper(stages,(stage,difficulty,ids)=>{
   configure(run);
   preview(run,()=>{reset();enterBattle();},()=>{reset('menu');setMode('menu');});
 });
-el('developer').onclick=()=>{cameraInput.reset();chooseInput(openDeveloper);};
+el('developer').onclick=()=>{el('modeDialog').close();cameraInput.reset();chooseInput(openDeveloper);};
 function selectedDifficulty(){
   return stageSelect.querySelector('input[name="difficulty"]:checked').value;
 }
@@ -1126,8 +1127,11 @@ function animate(now) {
     return;
   }
   if(game.mode==='menu') {
-    camera.position.set(9+Math.sin(now*.00025)*2,6.0,17.5);
-    camera.lookAt(-2,1,-6);
+    player.set(0,eyeHeight+.67,0);
+    avatar.setVisible(true);
+    avatar.update(player,0,0,dt);
+    camera.position.set(.25+Math.sin(now*.00018)*.25,7.7,22);
+    camera.lookAt(0,2.6,-5.5);
   }
   const gentle=reducedMotion.matches||reducedEffects;
   const active=game.mode==='play'||game.mode==='win'||game.mode==='lose';
