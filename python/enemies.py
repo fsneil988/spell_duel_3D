@@ -40,6 +40,8 @@ def attack_profile(kind, phase, difficulty='normal', strength=1, first_boss=Fals
     delay = 3.0 if first_boss and kind == 'flurry' else attack['delay'] * (.83 if phase == 2 else 1) * profile['tempo']
     damage = floor(attack['damage'] * (1.18 if phase == 2 else 1) * profile['damage'] * strength + .5)
     spreads = ((-.34, -.17, 0, .17, .34) if phase == 2 else (-.21, 0, .21)) if kind == 'barrage' else (0,)
+    if kind == 'roninFan':
+        spreads = tuple(radians(a) for a in (-30, -15, 0, 15, 30))
     return delay, damage, spreads
 
 
@@ -83,6 +85,8 @@ def choose_attack(enemy_id, sequence, distance):
 
 
 def boss_action(model, enemy_id, sequence, distance, phase):
+    if model == 'ronin':
+        return 'crescent' if sequence % 2 else 'roninFan'
     if model == 'milkFrog':
         return 'orb'
     if model == 'lionGuard':
@@ -147,13 +151,19 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
     else:
         clear = not terrain.blocks(pos, player)
         model = getattr(foe, 'modelId', '')
+        route = None
+        if not getattr(foe, 'boss', False):
+            level = terrain.height_at(player.x, player.z)
+            if abs(level-base) > .015 or (not clear and (level or base)):
+                route = terrain.stair_route(x, z, base, radius, player, level)
+            distance = hypot(distance, level-base)
         attack = boss_action(model, foe.id, foe.sequence, distance, phase) if now >= foe.attack else ''
         first_boss = getattr(foe, 'firstBoss', False)
         if first_boss and now >= foe.attack and clear:
             attack = ('flurry' if foe.sequence % 2 else 'slash') if distance <= enemyAttacks['flurry']['range'] else ''
         if attack == 'lionSlash' and not clear:
             attack = 'storm'
-        if attack and (clear or attack == 'storm' or model == 'blackDragon' or (model == 'martial' and attack == 'slash')):
+        if route is None and attack and (clear or attack == 'storm' or model == 'blackDragon' or (model == 'martial' and attack == 'slash')):
             foe.sequence += 1
             boss_windup = .78 if getattr(foe, 'boss', False) and attack != 'flurry' else 1
             foe.windup = now + attack_profile(attack, phase, difficulty, first_boss=first_boss)[0] * boss_windup
@@ -167,6 +177,10 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
                 if intercept:
                     mx, mz = intercept
                     movement = 1
+            if route:
+                mx, mz = route
+                yaw = atan2(mx, mz)
+                movement = 1
             length = hypot(mx, mz) or 1
             slow_factor = .5 if (getattr(foe,'quakeUntil',0) or 0)>now else 1
             boss_speed = 1.4 if first_boss else 1.35 if getattr(foe, 'boss', False) else 1
@@ -181,7 +195,11 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
                 return not cylinder_blocks(x, z, nx, nz, feet, height,
                                            player.x, player.z, player_base,
                                            player_base + PLAYER_HEIGHT, radius + PLAYER_RADIUS)
-            terrain.steer_xz(pos, mx / length, mz / length, dt * movement * speed, base, radius, foe.side, clears_player)
+            if route:
+                scale = min(1, dt * speed / length)
+                terrain.move_xz(pos, mx * scale, mz * scale, base, radius, .48, clears_player)
+            else:
+                terrain.steer_xz(pos, mx / length, mz / length, dt * movement * speed, base, radius, foe.side, clears_player)
             for other in foes:
                 if other == foe:
                     continue
@@ -257,7 +275,14 @@ def step_projectile(shot, player, terrain, dt, arena_radius):
     point.x, point.y, point.z = end
     shot.life -= dt
     near = (player.x, player.y - .63, player.z)
-    impact = segment_gap_squared(start, end, near) < .59
+    width = getattr(shot, 'crescentWidth', 0)
+    if width:
+        # The upright blade reaches from the floor to 4.24 units above it.
+        feet = player.y - 1.65
+        gap = segment_gap_squared(start, end, (player.x, start[1], player.z))
+        impact = feet <= start[1]+3.14 and player.y >= start[1]-1.1 and gap <= (width/2)**2
+    else:
+        impact = segment_gap_squared(start, end, near) < .59
     expired = blocked or impact or shot.life <= 0 or end[1] < .09 or hypot(end[0],end[2]) > arena_radius + 2
     return 2 if impact and not blocked else 1 if expired else 0
 

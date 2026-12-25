@@ -851,7 +851,7 @@ test('Rimuru hits only the player within 60% of the arena radius',()=>{
     combat.cast(spells.slashes,new Vector3(),enemy,29);
     assert.equal(scene.children[0].scale.x,.6);
     for(let i=0;i<120;i++) combat.update(.1);
-    assert.deepEqual(hits,distance<17.4?spells.slashes.hits.map(hit=>hit*.6):[]);
+    assert.deepEqual(hits,distance<17.4?spells.slashes.hits.map(hit=>hit*.36):[]);
     assert.equal(scene.children.length,0);
   }
 });

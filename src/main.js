@@ -1,6 +1,7 @@
 import {setupElements,colors} from './elements.js';
 import {battlefield} from './battlefield.js';
 import {preview,developerOptions,configure} from './expedition.js';
+import {spawnSentry,backTarget} from './ambush.js';
 import {drawFreeze} from './freeze-view.js';
 import {setupDeveloper} from './developer.js';
 import {setupSets} from './sets.js';
@@ -203,6 +204,7 @@ function notify(message) {
 function setMode(next,pauseText) {
   const previous=game.mode;
   game.mode=next;
+  if(next!=='play')ambushPrompt.hidden=true;
   el('retryLesson').hidden=!run?.lesson||next!=='paused';
   el('lesson').hidden=next!=='play'||!tutorial.active;
   keys.clear();
@@ -318,7 +320,9 @@ function reset(session='battle',lesson=false) {
   } else if (session==='battle'&&!run?.direct) {
     for (const [index,[id,x,z]] of JSON.parse(game.roster()).entries()) {
       const modelId=stageModels[game.stage]?.[id]??id;
-      if(game.stage===6&&id==='shooter')enemies.spawn(id,index%2?16:-16,-4+index%4,game.stage,index,game.difficulty,{modelId});
+      if(world.maze){
+        spawnSentry(index,(sx,sz)=>enemies.spawn(id,sx,sz,game.stage,index,game.difficulty,{modelId}));
+      }else if(game.stage===6&&id==='shooter')enemies.spawn(id,index%2?16:-16,-4+index%4,game.stage,index,game.difficulty,{modelId});
       else enemies.spawn(id,x,z,game.stage,index,game.difficulty,{modelId});
     }
   }
@@ -455,7 +459,7 @@ function disposeEffect(effect) {
 }
 function hurt(foe,damage,spell,kind='direct',rolls) {
   if (!(damage>0)||!foes.includes(foe)||world.protected(foe)) return;
-  const fixed=kind==='set'||kind==='terrain';
+  const fixed=kind==='set'||kind==='terrain'||kind==='ambush';
   if(run?.lesson){
     if(fixed&&spell.key===run.lesson)tutorial.record('set');
     if(foe.boss){
@@ -541,7 +545,37 @@ function damageArea(position,range,spell,except,rolls=new WeakSet()) {
     hurt(foe,spellPower(spell).damage,spell,'direct',rolls);
   });
 }
+const ambushPrompt=document.createElement('div');
+ambushPrompt.id='ambushPrompt';
+ambushPrompt.hidden=true;
+ambushPrompt.setAttribute('role','status');
+document.body.append(ambushPrompt);
+function stealthTarget(){
+  if(!world.maze||game.mode!=='play'||grabbed||deathNote.active)return null;
+  return backTarget(foes,player,terrain,python.PLAYER_RADIUS*2);
+}
+function jumpRequired(f){
+  return f.sentry.high&&(!mobility.airborne||mobility.jumpCount===0);
+}
+function showAmbush(){
+  const f=stealthTarget();
+  ambushPrompt.hidden=!f;
+  if(!f)return;
+  const input=cameraInput.active?'🤘 伸出食指與小指':'R';
+  const message=jumpRequired(f)?'牆上伏兵 · 按空白鍵起跳，再用 '+input+' 偷襲':
+    (f.sentry.high?'空中偷襲':'背後偷襲')+'　'+input+'　·　一擊擊殺';
+  if(ambushPrompt.textContent!==message)ambushPrompt.textContent=message;
+}
+function ambush(){
+  const f=stealthTarget();
+  if(!f||jumpRequired(f))return;
+  pulse(f.body.position.clone(),0xffda74,2,.35);
+  hurt(f,f.hp,{color:0xffda74},'ambush');
+  ambushPrompt.hidden=true;
+  notify('偷襲成功');
+}
 function castSlot(slot,gesture=false){
+  if(slot==='ambush')return ambush();
   const id=slotSpell(loadout.ids,slot);
   if(id) cast(id);
   else notify('欄位 '+slot+' 尚未裝備技能');
@@ -742,6 +776,7 @@ function update(dt) {
   trackEnemy();
   target=findTarget();
   showLock();
+  if(world.maze)showAmbush();
   el('aim').classList.toggle('target',Boolean(target));
   visuals.update(dt);
   terrainMarks.update(dt);
@@ -1074,6 +1109,10 @@ addEventListener('keydown',event=>{
     return;
   }
   if (grabbed||graphicsLost||document.hidden) return;
+  if(event.code==='KeyR'&&world.maze){
+    if(!event.repeat)ambush();
+    return;
+  }
   if(event.code==='KeyF'&&sets.stop){
     if(!event.repeat)sets.throwKnife();
     return;
