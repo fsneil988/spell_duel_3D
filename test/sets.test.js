@@ -29,19 +29,19 @@ test('guard uses densest arc, hits and explodes, banks a single respawn',()=>{
   assert.equal(bestArc(new Vector3(),[enemy(1,2),enemy(-1,2),enemy(0,1),enemy(0,-2)]).targets.length,3);
   set.reset('metal');assert.equal(set.speed,1.4);
   const guard=set.guardFor(f);
-  assert.equal(guard.hp,200);
-  set.update(5);set.hitGuard(200);
+  assert.equal(guard.hp,250);
+  set.update(5);set.hitGuard(250);
   assert.deepEqual(hits,[[f,70],[f,70]]);
   assert.equal(set.guardFor(f),null);
-  set.update(35);assert.equal(set.guardFor(f).hp,200);
-  set.update(41);set.hitGuard(200);assert.equal(set.guardFor(f).hp,200);
+  set.update(35);assert.equal(set.guardFor(f).hp,250);
+  set.update(41);set.hitGuard(250);assert.equal(set.guardFor(f).hp,250);
 });
 test('armor reflects before mitigation, decays and regenerates',()=>{
   const f=enemy(0,3),{set,hits}=battle(f);
   set.reset('wood');set.update(10);
   assert.equal(set.receive(10,f),0);
-  assert.equal(set.receive(50,f),12);
-  assert.equal(set.receive(10,f),4);
+  assert.equal(set.receive(50,f),15);
+  assert.equal(set.receive(10,f),5);
   assert.deepEqual(hits,[[f,10],[f,50]]);
   set.update(15);assert.equal(set.receive(100,f),0);
 });
@@ -60,7 +60,7 @@ test('all orbiting flames share the two second gate',()=>{
   set.update(.01);set.update(2/3);set.update(2/3);
   assert.equal(hits.length,1);set.update(.68);
   assert.deepEqual(hits,[[f,25],[f,25]]);
-  assert.equal(set.receive(30,f),15);
+  assert.equal(set.receive(30,f),19.5);
   assert.equal(set.attack,.3);
 });
 test('only three waves per cycle and one wave per dodge',()=>{

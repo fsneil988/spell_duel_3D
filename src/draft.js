@@ -105,8 +105,18 @@ export function draft(run,stage,ready,quit){
       dialog.querySelector('h2').textContent=run.needsRefresh?'↓ 先花 1 點刷新，下一次需 2 點':
         '選擇亮起的'+label(run.lesson)+'系招式　'+(run.held.length+1)+' / 6';
     }
-    const refresh=button(actions,'刷新 · '+run.price+' 點',()=>{if(run.refresh()) offer();},run.points<run.price||Boolean(run.lesson&&!run.needsRefresh));
+    const refresh=button(actions,run.price?'刷新 · '+run.price+' 點':'卷軸 · 免費刷新',()=>{if(run.refresh()) offer();},run.points<run.price||Boolean(run.lesson&&!run.needsRefresh));
     if(run.needsRefresh)refresh.classList.add('suggested');
+    const help=document.createElement('details');
+    help.className='elementGuide';
+    help.innerHTML='<summary>五行連招與相生反應</summary>'+
+      '<p>普通招式命中時累積，通常每次施法對每個敵人只計一次。箭頭表示下一招的流派，每種相生反應對同一敵人冷卻 4 秒。</p>'+
+      '<div>金 · 感電三層連鎖雷擊　→ 水 · 雷霆傳導</div>'+
+      '<div>水 · 寒氣四層凍結，直接攻擊碎冰　→ 木 · 萬物復甦</div>'+
+      '<div>木 · 寄生三層綻放回血　→ 火 · 野火燎原</div>'+
+      '<div>火 · 燃燒五層爆燃　→ 土 · 熔岩爆裂</div>'+
+      '<div>土 · 崩裂三層後以土系控制震暈　→ 金 · 天雷地動</div>';
+    dialog.append(help);
     button(actions,'自選 · 7 點',library,run.points<7);
     if(run.held.length===6) button(actions,'跳過',()=>commit(null,-1,false));
     button(actions,'放棄闖關',()=>{

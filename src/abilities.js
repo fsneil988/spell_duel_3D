@@ -28,7 +28,7 @@ function pushFrom(foe,center,length){
   python.push_from(foe,center,foe.boss?length*.5:length,radius-.15);
 }
 
-export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,teleport,shortenCooldowns=()=>{},groundHeight=()=>0,distanceToCover=(_origin,_direction,distance)=>distance,onCeremonyImpact=()=>{}}) {
+export function setupAbilities({scene,player,foes,hurt:onHurt,elementPush,heal,guard,teleport,shortenCooldowns=()=>{},groundHeight=()=>0,distanceToCover=(_origin,_direction,distance)=>distance,onCeremonyImpact=()=>{}}) {
   const active=[],ending=[];
   const state=python.AbilitiesState();
   const callbacks=new WeakMap();
@@ -39,6 +39,10 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
     sourceId=id;
     try {return action();}
     finally {sourceId=previous;rolls=oldRolls;}
+  }
+  function push(foe,center,length){
+    if(elementPush)elementPush(foe,center,length,sourceId,spells[sourceId]?.category);
+    else pushFrom(foe,center,length);
   }
   function hurt(foe,damage,kind){
     onHurt(foe,damage,spells[sourceId],kind,rolls);
@@ -185,9 +189,9 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
   function nearby(center,range) {
     return foes.filter(foe=>flatDistance(foe.body.position,center)<=range);
   }
-  function poison(foe,time,duration,strength,drain=false,source=sourceId) {
+  function poison(foe,time,duration,strength,drain=false,source=sourceId,token=rolls) {
     if (!foes.includes(foe)) return;
-    foe.poisonRolls=rolls??new WeakSet();
+    foe.poisonRolls=token??new WeakSet();
     python.poison_record(foe,time,duration,strength,drain,source??null,
       (until,next,strength,source)=>({until,next,strength,source,drainUntil:0}));
   }
@@ -260,7 +264,7 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
         metadata:(item,key,encoded)=>{item.group.userData[key]=JSON.parse(encoded);},
         vector:(x,y,z)=>new T.Vector3(x,y,z),
         trail:(from,to,start,duration)=>trail(id,from,to,start,duration),
-        nearby,hurt,heal,guard,teleport,push:pushFrom,floor:groundHeight,cover:distanceToCover,impact:position=>onCeremonyImpact(id,position)
+        nearby,hurt,heal,guard,teleport,push,floor:groundHeight,cover:distanceToCover,impact:position=>onCeremonyImpact(id,position)
       });
       return;
     }
@@ -272,7 +276,7 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,heal,guard,telepor
         return item;
       },
       hurt,heal,guard,teleport,nearby,poison,alive:foe=>foes.includes(foe),foes:()=>[...foes],
-      push:pushFrom,track:trackMist,clamp:clampFloor,shorten:shortenCooldowns,
+      push,track:trackMist,clamp:clampFloor,shorten:shortenCooldowns,
       trail:(from,to,start,duration)=>trail(id,from,to,start,duration),
       bind:(item,center,range)=>{
         item.bound=new Set(nearby(center,range));

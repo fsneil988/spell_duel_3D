@@ -146,7 +146,7 @@ function effectGroup(scene,position){
   return group;
 }
 
-export function setupEnemies({scene,foes,player,receiveDamage,onGrab=()=>{},ultimates,constrain,terrain,guardFor=()=>null,hitGuard=()=>{}}){
+export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},onGrab=()=>{},ultimates,constrain,terrain,guardFor=()=>null,hitGuard=()=>{}}){
   const shots=[],effects=[];
   const physics=terrain?.logic??python.Terrain();
   let now=0;
@@ -184,13 +184,14 @@ export function setupEnemies({scene,foes,player,receiveDamage,onGrab=()=>{},ulti
       windup:0,slow:0,flash:0,sequence:0,plan:null,marker:null};
     // All spell stuns use absolute deadlines. Scale only new durations, never
     // re-apply resistance when a shorter effect retains a previous deadline.
-    if(boss){
-      let until=0;
-      Object.defineProperty(foe,'frozenUntil',{
-        get:()=>until,
-        set:end=>{if(end!==until)until=end<=now?end:Math.max(until,now+(end-now)*.5);}
-      });
-    }
+    let until=0;
+    Object.defineProperty(foe,'frozenUntil',{
+      get:()=>Math.max(until,foe.earthUntil||0,foe.iceUntil||0),
+      set:end=>{
+        if(end===foe.frozenUntil)return;
+        until=end<=now?end:Math.max(until,now+(end-now)*(boss?.5:1));
+      }
+    });
     if(modelId==='rimuru') foe.attack=now+5;
     if(modelId==='tigerChampion') foe.attack=now+4;
     foes.push(foe);
@@ -692,6 +693,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,onGrab=()=>{},ulti
     foe.model.release(now);
     const plan=foe.plan;
     const {kind,attack,origin,target,direction}=plan;
+    if(target&&attack.damage&&kind!=='orb'&&kind!=='barrage')sceneryHit(target,attack.damage,attack.range??1,true);
     if(foe.modelId==='martial'){
       clearMarker(foe);
       if(plan.dart){
@@ -855,6 +857,13 @@ export function setupEnemies({scene,foes,player,receiveDamage,onGrab=()=>{},ulti
 
   function updateFoe(foe,dt,selected){
     const {body,type,model}=foe;
+    if(foe.flee||foe.ramming||foe.evading&&!foe.plan){
+      foe.collisionBase=terrain.heightAt(body.position.x,body.position.z);
+      body.position.y=foe.collisionBase+type.height;
+      drawFoe(foe,dt,selected,false,1);
+      return;
+    }
+    if(foe.enraged&&foe.attack>now)foe.attack-=dt*(foe.stage===9?.3:.2);
     if(foe.id==='warden') foe.phase=python.enemy_phase(foe.id,foe.hp,foe.maxHp);
     if(foe.modelId==='rimuru') return updateRimuru(foe,dt,selected);
     if(foe.modelId==='milkFrog') summonFriends(foe);
@@ -903,6 +912,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,onGrab=()=>{},ulti
     model.aura.material.opacity=foe.plan ? .36 : foe===selected ? .28 : .16;
     const windup=foe.modelId==='tigerChampion'?0:foe.plan?.dragon?(foe.plan.charge??0):foe.plan&&!foe.plan.dashing?T.MathUtils.clamp(1-(foe.windup-now)/foe.plan.attack.delay,0,1):0;
     model.draw(now,moving,windup,foe.collisionBase,foe.phase);
+    if(foe.launchUntil>now)foe.body.position.y+=1.7*Math.sin(Math.PI*(foe.launchUntil-now)/.65);
   }
 
   function updateShots(dt){
@@ -911,6 +921,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,onGrab=()=>{},ulti
       const {group}=shot;
       const guard=shot.guard?.hp>0?shot.guard:null;
       const result=python.step_projectile(shot,guard?.position??player,physics,dt,radius);
+      if(result===1)sceneryHit(group.position,shot.damage,1,true);
       if(result===2){if(guard) hitGuard(shot.damage);else receiveDamage(shot.damage,shot.foe);}
       if(result){
         hitEffect('orb',group.position,shot.color,1);

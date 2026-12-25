@@ -118,9 +118,14 @@ class StandardCast:
                     elif spell.effect == 'repel':
                         self.api.push(foe, self.center, 1.6)
                     elif spell.effect == 'slow':
+                        if self.id == 'fault':
+                            foe.earthSlow = now + 1.4
                         foe.slow = max(foe.slow, now + 1.4)
                     elif spell.effect == 'stun':
-                        foe.frozenUntil = max(getattr(foe, 'frozenUntil', 0) or 0, now + 1.1)
+                        if self.id == 'quartz':
+                            foe.earthUntil = max(getattr(foe, 'earthUntil', 0) or 0, now + 1.1)
+                        else:
+                            foe.frozenUntil = max(getattr(foe, 'frozenUntil', 0) or 0, now + 1.1)
                     elif spell.effect == 'pierce':
                         foe.vulnerableUntil = max(getattr(foe, 'vulnerableUntil', 0) or 0, now + 2.5)
                     self.hit(foe, spell.factor)

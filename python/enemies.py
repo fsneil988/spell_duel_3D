@@ -165,8 +165,11 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
                     mx, mz = intercept
                     movement = 1
             length = hypot(mx, mz) or 1
-            slow_factor = (.75 if getattr(foe,'boss',False) else .5) if (getattr(foe,'quakeUntil',0) or 0)>now else 1
+            slow_factor = .5 if (getattr(foe,'quakeUntil',0) or 0)>now else 1
             speed = kind['speed'] * (min(.675 if getattr(foe,'boss',False) else .35, slow_factor) if foe.slow > now else slow_factor) * DIFFICULTIES[difficulty]['speed']
+            speed *= getattr(foe, 'elementSpeed', 1)
+            if (getattr(foe, 'earthSlow', 0) or 0) > now:
+                speed = min(speed, kind['speed'] * .35 * DIFFICULTIES[difficulty]['speed'])
             if model == 'mahoraga':
                 speed *= 1.48
             player_base = player.y - 1.65

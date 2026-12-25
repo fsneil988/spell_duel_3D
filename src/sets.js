@@ -53,7 +53,7 @@ export function setupSets({scene,camera,player,foes,terrain,game,heal,hit,notify
     if(f.immovable||!foes.includes(f))return;
     const p=pos(f),dir=p.clone().sub(origin).setY(0);
     if(dir.lengthSq()<.001)dir.z=-1;
-    dir.setLength(length*resistance(f)/10);
+    dir.setLength(length*(key==='earth'?1:resistance(f))*(1+.15*(f.auraStacks?.earth?.n??0))/10);
     for(let i=0;i<10;i++)terrain.move(p,dir,f.collisionBase??0,f.collisionRadius??.45);
     const r=Math.hypot(p.x,p.z);
     if(r>bound()-1){p.x*=(bound()-1)/r;p.z*=(bound()-1)/r;}
@@ -71,7 +71,11 @@ export function setupSets({scene,camera,player,foes,terrain,game,heal,hit,notify
     node.animate([{transform:'scale(.65)'},{transform:'translateY(-24px) scale(1.3)',offset:.3},
       {transform:'translateY(-76px)',opacity:0}],780).onfinish=()=>node.remove();
     push(f,player,2.5);
-    f.frozenUntil=Math.max(f.frozenUntil||0,game.clock+1.5);
+    if(!(f.critReady>game.clock)){
+      f.critReady=game.clock+2.5;
+      f.earthUntil=Math.max(f.earthUntil||0,game.clock+1.5);
+    }
+    return true;
   }
   function summon(){
     const body=group(feet(player));
@@ -79,7 +83,7 @@ export function setupSets({scene,camera,player,foes,terrain,game,heal,hit,notify
       const p=player.clone().add(new V(1.8*Math.cos(i*2.4),0,1.8*Math.sin(i*2.4)));
       if(Math.hypot(p.x,p.z)<bound()-1&&terrain.canOccupy(p,0,.52,0)){body.position.copy(feet(p));break;}
     }
-    guard={body,sword:knight(body),hp:200,position:body.position.clone(),next:clock+5};
+    guard={body,sword:knight(body),hp:250,position:body.position.clone(),next:clock+5};
     guard.position.y+=1.56;
     guardAt=clock+40;
     expand(body.position,3,0xffcc43);
@@ -269,7 +273,7 @@ export function setupSets({scene,camera,player,foes,terrain,game,heal,hit,notify
     status.hidden=!key;
     if(!key)return;
     let detail='';
-    if(key==='metal')detail='守衛 '+(guard?guard.hp+' / 200':'陣亡')+' · '+(clock>=guardAt?'可再生':seconds(guardAt-clock));
+    if(key==='metal')detail='守衛 '+(guard?guard.hp+' / 250':'陣亡')+' · '+(clock>=guardAt?'可再生':seconds(guardAt-clock));
     if(key==='wood')detail='藤甲 '+Math.ceil(armor)+' / 100 · '+seconds(armorAt-clock);
     if(key==='water')detail='回復 '+seconds(regen-clock)+' · 冰晶 '+crystals.length;
     if(key==='fire')detail='火球 3 / 3 · 環繞中';
@@ -324,7 +328,7 @@ export function setupSets({scene,camera,player,foes,terrain,game,heal,hit,notify
     get stop(){return stop;},
     get speed(){return key==='metal'?1.4:buff>clock?1.2:1;},
     get attack(){return key==='fire'?.30:buff>clock?.20:0;},
-    receive(amount,f){return reflect(amount,f)*(key==='wood'?.4:key==='fire'?.5:buff>clock?.8:1);},
+    receive(amount,f){return reflect(amount,f)*(key==='wood'?.5:key==='fire'?.65:buff>clock?.8:1);},
     guardFor:f=>guard&&distance(pos(f),guard.position)<=30?guard:null,
     ordinary(slot){if(key==='otherworld')used.add(slot);},
     dodge(){dodged=false;},

@@ -188,6 +188,19 @@ body:has(#lesson:not([hidden])) #lookMode{display:none}
   body.play #spells:has(.spell.ultimate) .spell:not(.ultimate) i{display:none}
 }
 
+#eventStatus{color:#ffdd89;font-size:14px;line-height:1.45;margin-top:6px}
+.elementTag{position:fixed;top:0;left:0;pointer-events:none;z-index:2;padding:3px 7px;background:#100d20cf;color:white;font-size:13px;border-radius:6px;min-width:54px;text-align:center}
+.elementTag i{display:block;height:3px;margin:2px 0;background:#ea8397}
+body:not(.play) .elementTag,body:has(#overlay:not([hidden])) .elementTag{display:none}
+.expedition{width:min(510px,90vw);background:#20182f;color:#fff8e9;border:1px solid #a27fbd88;border-radius:18px;padding:28px}
+.expedition::backdrop{background:#10091ddd;backdrop-filter:blur(6px)}
+.expedition small,.legend{color:#ffd78d}
+.expedition h2{margin:.3em 0}
+.expedition button{margin:5px}
+.expedition button:last-child{background:#f4d294;color:#1e1033}
+.elementGuide{margin-top:12px;font-size:14px;line-height:1.8}
+.elementGuide summary{cursor:pointer;color:#ffdb96}
+.devMechanics{display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:10px 0;font-size:14px}
 #inputChoice,#primer{width:min(650px,94vw);color:var(--white);background:#191327;border:1px solid #a27fbd88;border-radius:16px;padding:24px}
 #inputChoice::backdrop{background:#10091dda}
 #guideActions{justify-content:flex-end;margin-top:20px}
