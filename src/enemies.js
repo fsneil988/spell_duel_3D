@@ -965,7 +965,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
 
   function updateFoe(foe,dt,selected){
     const {body,type,model}=foe;
-    if(foe.sentry&&updateSentry(foe,player,terrain,python.PLAYER_RADIUS*2,now,dt)){
+    if(foe.sentry&&updateSentry(foe,player,terrain,python.PLAYER_RADIUS*2,now,dt,guardFor(foe))){
       drawFoe(foe,dt,selected,foe.frozenUntil>now,0);
       return;
     }

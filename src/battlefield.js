@@ -19,6 +19,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
   const root=new T.Group();
   scene.add(root);
   const tags=new Map(),props=[],boxes=[],ice=[],doors=[],zones=[],animations=[],pads=[];
+  const mazeWalls=[];
   const map=document.createElement('canvas');
   map.width=map.height=360;
   map.id='mazeMap';
@@ -141,7 +142,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
     for(const o of [...root.children])dispose(o);
     for(const node of tags.values())node.remove();
     tags.clear();
-    for(const list of [props,ice,doors,zones,animations,pads])list.length=0;
+    for(const list of [props,ice,doors,zones,animations,pads,mazeWalls])list.length=0;
     status.textContent='';
     run=current;
     stage=run&&!run.lesson?index:-1;
@@ -158,7 +159,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
     map.hidden=stage!==5;
     if(stage===5){
       const pattern=pick([-1,0,1]);
-      const wall=(x,z,w,d)=>box(x,z,w,d,4.5,0x302943);
+      const wall=(x,z,w,d)=>mazeWalls.push(box(x,z,w,d,4.5,0x302943));
       for(const side of [-1,1]){
         // Staggered central passages, with open routes around both ends.
         wall(6*side,3*side,1,12);
@@ -177,8 +178,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
         for(const [from,to] of [[a,b],[b,a]]){
           const {group,swirl}=arch(root,from,color);
           if(from.z>0)group.rotation.y=Math.PI;
-          doors.push({from,to,swirl,tint:'#'+color.toString(16)});
-          disk(from,1.65,color);
+          doors.push({from,to,group,swirl,pad:disk(from,1.65,color),tint:'#'+color.toString(16)});
         }
       }
     }
@@ -250,6 +250,18 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
       pools.reset(limit,3);
       notify('第三階段 · 跳過震波，進入綠圈');
     }
+  }
+  function clearMaze(){
+    // Leave temporary spell walls and other battlefield effects intact.
+    for(const wall of mazeWalls)dropBox(wall);
+    mazeWalls.length=0;
+    for(const {group,pad} of doors){
+      dispose(group);
+      dispose(pad);
+    }
+    doors.length=0;
+    portalReady=invincible=0;
+    map.hidden=true;
   }
   function bosses(list){
     if(stage===8){
@@ -512,18 +524,6 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
       door.swirl.rotation.z=t*1.5;
       door.swirl.material.opacity=portalReady>t ? .09 : .36+.12*Math.sin(t*4);
     }
-    if(stage===5)for(const f of foes){
-      if(!f.boss||f.hp>f.maxHp*.5||f.frozenUntil>game.clock||f.portalReady>t)continue;
-      const p=pos(f);
-      for(const door of doors){
-        if(gap(p,door.from)>1.7||gap(door.to,player)>=gap(p,player))continue;
-        p.x=door.to.x;p.z=door.to.z;
-        f.portalReady=t+4;
-        f.portalShield=t+.5;
-        visual(p,0xaf90ff,2);
-        break;
-      }
-    }
     for(const f of props)f.body.userData.animate?.(t);
     if(run.hazards!==false)hazards(dt,boss);
     else for(const f of foes)if(f.boss){f.evading=false;avoid(f,dt);}
@@ -554,7 +554,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
   }
   function linked(f){return stage===5&&f.boss&&foes.some(o=>o!==f&&o.boss&&gap(pos(f),pos(o))<8);}
   function draw(){
-    if(stage===5)drawMap(map,player,camera.rotation.y,boxes,doors,foes,portalReady-t);
+    if(mazeWalls.length)drawMap(map,player,camera.rotation.y,boxes,doors,foes,portalReady-t);
     const visible=new Set();
     for(const f of [...foes,...props]){
       const a=f.auraStacks??{};
@@ -577,7 +577,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
     }
     for(const [f,node] of tags)if(!visible.has(f)){node.remove();tags.delete(f);}
   }
-  return {get maze(){return stage===5;},props,reset,start,update,draw,bosses,dead,phaseDamage,area,visual,thermal,wall,strike,movement,
+  return {get maze(){return mazeWalls.length>0;},clearMaze,props,reset,start,update,draw,bosses,dead,phaseDamage,area,visual,thermal,wall,strike,movement,
     addDamage(k,n){damageLog[k]=(damageLog[k]??0)+n;},
     speed:()=> (slow>t?.7:1)*(1+(run?.haste??0)),
     protected:f=>f.portalShield>t,

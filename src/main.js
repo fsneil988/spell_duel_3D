@@ -800,6 +800,13 @@ function update(dt) {
     }
   }
   if(game.session==='battle'&&!tutorial.needsPractice&&!foes.length&&!stageBossSpawned&&!(game.stage===0&&duelistLoading)){
+    // Clear the collision map before validating the twin bosses' spawn positions.
+    if(world.maze){
+      world.clearMaze();
+      ambushPrompt.hidden=true;
+      lock.reset();
+      updatePointerStatus();
+    }
     // Keep the last metal lesson in sword range even when the guard is behind cover.
     const guard=run?.lesson==='metal'&&game.stage===3?sets.guardPosition:null;
     const wave=game.stage===5?twinBossWave:[[stageBossModels[game.stage]??'warden',guard?guard.x+2:0,guard?.z??-11]];
