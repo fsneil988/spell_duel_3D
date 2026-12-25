@@ -223,7 +223,7 @@ export function createStageScenery(index,terrain,cameraObstacles,edge){
   let seed=(index+1)*1619;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
   const custom=index<4;
-  const layout=layouts[index];
+  const layout=index>=4?{cover:[],steps:[]}:layouts[index];
   const surfaces=[createFloor(root,theme,edge,custom?layout:null),backdrop(root,theme,random,edge,custom)];
   const floating=[];
   for(const items of [layout.cover,layout.steps]){
@@ -368,8 +368,8 @@ function buildClassic(root,theme,index,edge,random,floating){
     buildStageRelief(group,w,d,h,theme.kind,trim,dark);
   }
 
-  for(const [i,item] of layouts[index].cover.entries()) addStructure(item,false,i);
-  for(const [i,item] of layouts[index].steps.entries()) addStructure(item,true,i);
+  if(index<4)for(const [i,item] of layouts[index].cover.entries()) addStructure(item,false,i);
+  if(index<4)for(const [i,item] of layouts[index].steps.entries()) addStructure(item,true,i);
 
   function column(parent,x,z,height,width){
     stoneMesh(beveled(width*1.42,.24,width*1.42,.055),dark,parent,x,.12,z);

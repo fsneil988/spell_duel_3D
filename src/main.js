@@ -1,3 +1,6 @@
+import {setupElements,colors} from './elements.js';
+import {battlefield} from './battlefield.js';
+import {preview,developerOptions,configure} from './expedition.js';
 import {drawFreeze} from './freeze-view.js';
 import {setupDeveloper} from './developer.js';
 import {setupSets} from './sets.js';
@@ -109,7 +112,15 @@ function startLesson(current){
   chooseStage();
 }
 const tutorial=setupTutorial(current=>chooseInput(()=>startLesson(current)),cameraInput);
-const abilities=setupAbilities({scene,player,foes,hurt,groundHeight:terrain.heightAt,distanceToCover:terrain.distanceToCover,
+const world=battlefield({scene,camera,player,foes,shots,terrain,obstacles:arena.cameraObstacles,game,notify,pools,move:mobility,
+  hit:(f,n)=>hurt(f,n,{color:0xffb445,key:'terrain'},'terrain'),
+  harm:n=>receiveDamage(n,{type:{name:'環境'}}),
+  spawn:(id,x,z,modelId)=>enemies.spawn(id,x,z,game.stage,foes.length,game.difficulty,{modelId}),
+  remove:removeFoe,warp:p=>mobility.teleport(p)
+});
+const elements=setupElements({game,player,foes,terrain,heal:recover,visual:world.visual,area:world.area,notify,
+  hit:(f,n,key)=>hurt(f,n,{color:colors[key],key},'element')});
+const abilities=setupAbilities({scene,player,foes,hurt,elementPush:elements.push,groundHeight:terrain.heightAt,distanceToCover:terrain.distanceToCover,
   onCeremonyImpact:(id,point)=>{
     presentSpell('ceremony-impact-audio',()=>spellAudio.play(id,true));
     if(!usesOriginalLibraryEffect(spells[id],id))
@@ -137,7 +148,7 @@ function equipSets(){
   const ids=run?.held??(dummy&&trainingSets?loadout.ids.slice(0,-1):[]);
   const school=fullSchool(ids,spells);
   sets.reset(school);
-  game.max_health=school==='water'?180:100;
+  game.max_health=(school==='water'?180:100)+(run?.life??0);
   game.health=game.max_health;
   el('health').max=game.max_health;
   pools.reset(run||school==='water'?radius:0,school==='water'?5:3);
@@ -152,9 +163,11 @@ function onGrab(active){
   cameraInput.reset();
   mobility.teleport(player);
 }
-const enemies=setupEnemies({scene,foes,player,receiveDamage,onGrab,ultimates,guardFor:sets.guardFor,hitGuard:sets.hitGuard,constrain:abilities.constrain,terrain});
+const enemies=setupEnemies({scene,foes,player,receiveDamage,sceneryHit:world.strike,onGrab,ultimates,guardFor:sets.guardFor,hitGuard:sets.hitGuard,constrain:abilities.constrain,terrain});
 
 function receiveDamage(damage,attacker) {
+  damage*=world.attack();
+  if(!damage)return;
   if (mobility.dodging(motionClock)) {
     tutorial.record('dodge');
     sets.evade();
@@ -162,6 +175,7 @@ function receiveDamage(damage,attacker) {
     return;
   }
   if (game.shield>game.clock) {
+    elements.block(attacker);
     feedback.hit(player.clone().add(new T.Vector3(0,-.33,0)),11,spells.shield,false);
     presentSpell('guard-contact',()=>spellAudio.contact(11));
     notify('護盾擋下攻擊');
@@ -226,7 +240,7 @@ function setMode(next,pauseText) {
       return;
     }
     if(done) el('overlayTitle').textContent='十關全破';
-    if(won) el('overlayText').textContent+=' · +1 點（共 '+run.points+' 點）';
+    if(won) el('overlayText').textContent+=' · +'+(1+world.reward())+' 點（共 '+run.points+' 點）';
     el('resume').textContent=won&&!done?'下一關 · 選招':run.developer?'重新設定測試':'重新闖關';
   }
 }
@@ -270,6 +284,8 @@ function reset(session='battle',lesson=false) {
   experienceGems.clear();
   mobility.reset();
   feedback.clear();
+  elements.clear();
+  world.reset(null,-1);
   arena.selectStage(session==='battle'?game.stage:session==='endless'?'endless':null);
   mobility.setRadius(radius);
   for (const shot of shots) shot.visual.remove();
@@ -283,6 +299,7 @@ function reset(session='battle',lesson=false) {
   reducedEffects=false;
   failedDraws=0;
   game.reset(session);
+  if(run)world.reset(run,game.stage);
 
   recovery.getAnimations().forEach(animation=>animation.cancel());
   target=null;
@@ -297,13 +314,15 @@ function reset(session='battle',lesson=false) {
     scene.add(dummy.body);
     foes.push(dummy);
     loadout.startTraining(lesson);
-  } else if (session==='battle') {
+  } else if (session==='battle'&&!run?.direct) {
     for (const [index,[id,x,z]] of JSON.parse(game.roster()).entries()) {
       const modelId=stageModels[game.stage]?.[id]??id;
-      enemies.spawn(id,x,z,game.stage,index,game.difficulty,{modelId});
+      if(game.stage===6&&id==='shooter')enemies.spawn(id,index%2?16:-16,-4+index%4,game.stage,index,game.difficulty,{modelId});
+      else enemies.spawn(id,x,z,game.stage,index,game.difficulty,{modelId});
     }
   }
   equipSets();
+  world.start();
   trackEnemy();
   el('enemies').hidden=Boolean(dummy);
   el('stage').hidden=Boolean(dummy);
@@ -357,7 +376,10 @@ function enterBattle() {
   requestMouseLock();
 }
 function finish(result) {
-  if(run && result==='win') run.clearStage();
+  if(run && result==='win'){
+    run.points+=world.reward();
+    run.clearStage();
+  }
   abilities.clearCeremonies();
   setMode(result);
   if (document.pointerLockElement) document.exitPointerLock();
@@ -431,8 +453,8 @@ function disposeEffect(effect) {
   effect.mesh.geometry.dispose();
 }
 function hurt(foe,damage,spell,kind='direct',rolls) {
-  if (!(damage>0)||!foes.includes(foe)) return;
-  const fixed=kind==='set';
+  if (!(damage>0)||!foes.includes(foe)||world.protected(foe)) return;
+  const fixed=kind==='set'||kind==='terrain';
   if(run?.lesson){
     if(fixed&&spell.key===run.lesson)tutorial.record('set');
     if(foe.boss){
@@ -441,11 +463,19 @@ function hurt(foe,damage,spell,kind='direct',rolls) {
       damage=foe.hp;
     }
   }
-  const multiplier=(run?.damage??game.damage_multiplier())+sets.attack;
+  if(kind==='set')damage*=world.defense(foe);
+  const multiplier=((run?.damage??game.damage_multiplier())+sets.attack+(run?.power??0))*elements.scale(foe)*world.defense(foe);
+  if(!fixed&&kind!=='element'&&spell.type!=='ultimate'){
+    elements.contact(foe,spellIds.get(spell),spell.category,rolls,kind!=='periodic');
+  }
   const finishing=run?.lesson&&foe.boss;
   const dealt=fixed||finishing?damage:python.damage_enemy(foe,damage*multiplier,game.clock,foe===dummy);
   if((fixed||finishing)&&foe!==dummy) foe.hp-=damage;
-  if(!fixed) sets.critical(foe,dealt,rolls);
+  if(spell.execution&&foe!==dummy&&!run?.lesson)foe.hp=0;
+  if(kind==='element')world.addDamage(spell.key,dealt);
+  if(!fixed&&kind!=='element'&&sets.critical(foe,dealt,rolls))elements.crack(foe);
+  if(kind==='set'&&spell.key==='earth')elements.crack(foe);
+  world.phaseDamage(foe,spell.execution);
   foe.flash=.18;
   feedback.hit(foe.body.position,dealt,spell);
   presentSpell('spell-contact',()=>spellAudio.contact(dealt));
@@ -461,6 +491,8 @@ function hurt(foe,damage,spell,kind='direct',rolls) {
       const reward=python.experience_reward(foe.id,foe.strength,foe.difficulty);
       experienceGems.drop(position,reward,terrain.heightAt(position.x,position.z));
     }
+    elements.death(foe);
+    world.dead(foe);
     sets.crystal(position);
     removeFoe(foe,true);
     presentSpell('guard-defeat',()=>pulse(position,0xff7797,2,.35));
@@ -473,7 +505,7 @@ function trackEnemy(direction=0){
     return;
   }
   const casting=game.casting || abilities.casting();
-  locked=lock.update(player,foes,game.clock,null,casting,direction);
+  locked=lock.update(player,world.props.length?[...foes,...world.props]:foes,game.clock,null,casting,direction);
   facingYaw=chase.follow(player,locked?lock.aim:null,locked);
 }
 function showLock(){
@@ -488,6 +520,7 @@ function showLock(){
 }
 function findTarget(projectile=false) {
   camera.getWorldDirection(look);
+  if(locked?.prop&&world.props.includes(locked))return locked;
   if(!locked||!foes.includes(locked)) return null;
   const point=locked.body.position;
   return player.distanceToSquared(point)<=extendSpellRange(26)**2 &&
@@ -497,7 +530,7 @@ function damageArea(position,range,spell,except,rolls=new WeakSet()) {
   const targets=[...foes];
   python.damage_area(targets,position,range,targets.indexOf(except),terrain.logic,foe=>{
     if (spell.slow) foe.slow=Math.max(foe.slow,game.clock+spell.slow);
-    if (spell.poison) abilities.poison(foe,game.clock,spell.poison,4,false,'snare');
+    if (spell.poison) abilities.poison(foe,game.clock,spell.poison,4,false,'snare',rolls);
     hurt(foe,spellPower(spell).damage,spell,'direct',rolls);
   });
 }
@@ -524,6 +557,7 @@ function cast(id) {
     return;
   }
   if(spell.execution){
+    if(locked?.prop)locked=foes.find(f=>f.boss)??foes[0];
     if(!locked||!foes.includes(locked)) return notify('請先鎖定敵人');
     if(!deathNote.ready) return notify(deathNote.retry()?'正在重新載入 Ryuk，請稍後再施放':'模型載入中');
     if(!game.begin_cast(id,ultimate?0:spell.cooldown*(run?.lesson ? .5 : 1))) return notify('死亡筆記本冷卻中');
@@ -577,9 +611,15 @@ function release(id) {
   }
   const center=target?.body.position.clone()??groundTarget(camera.position,look,camera.rotation.y,player,terrain);
   if(spell.type==='ultimate'){
+    world.strike(center,spellPower(spell).damage,spell.range??4);
     presentSpell('ultimates-vfx',()=>ultimates.cast(spell,center));
     return;
   }
+  const reach=spell.range??2;
+  world.strike(center,spellPower(spell).damage,reach);
+  world.thermal(spell.category,center,reach);
+  if(id!=='meteor')elements.cast(id,center,reach,spell.duration);
+  if(id==='sandwall')world.wall(center);
   if(spell.type==='ability'){
     abilities.cast(id,center,game.clock,game.health);
     return;
@@ -587,6 +627,7 @@ function release(id) {
   const floor=terrain.heightAt(center.x,center.z);
   if (id==='meteor') {
     visuals.impact(id,center,spell.range,{floor,onLand:()=>{
+      elements.cast(id,center,reach,spell.duration);
       damageArea(center,spell.range,spell);
       presentSpell('impact-audio',()=>spellAudio.play(id,true));
     }});
@@ -613,8 +654,10 @@ function readMovement() {
 function update(dt) {
   motionClock+=dt;
   game.tick(dt);
+  if(!sets.stop)world.update(dt);
+  elements.update();
   sets.update(dt);
-  const speed=grabbed?0:mobility.update(motionClock,dt,readMovement(),5.8*abilities.speed(game.clock)*sets.speed,foes);
+  const speed=grabbed?0:mobility.update(motionClock,dt,world.movement(readMovement(),dt,mobility.dodging(motionClock)),5.8*abilities.speed(game.clock)*sets.speed*world.speed(),foes);
   if(tutorial.active&&speed>0&&readMovement().lengthSq()>0) tutorial.record('move');
   arena.syncTerrain(player);
   if(run||sets.school==='water') pools.update(dt,player,eyeHeight,!mobility.airborne,recover);
@@ -638,7 +681,12 @@ function update(dt) {
     const result=python.step_player_projectile(shot,position,foes,terrain.logic,dt);
     const blocked=result===-2;
     const hit=foes[result]??null;
-    if (!hit&&!blocked&&shot.life>0&&position.y>-.1) {
+    const object=world.props.find(f=>f.body.position.distanceTo(position)<1.25);
+    if(blocked||object||hit){
+      world.strike(position,spellPower(shot.spell).damage,shot.spell.blast??.5);
+      world.thermal(shot.spell.category,position,shot.spell.blast??1);
+    }
+    if (!object&&!hit&&!blocked&&shot.life>0&&position.y>-.1) {
       if (!shot.visualFailed) {
         shot.visualFailed=presentSpell('projectile-animation',()=>{
           shot.visual.animate(projectileLifetime-shot.life);
@@ -707,12 +755,15 @@ function update(dt) {
     }
   }
   if(game.session==='battle'&&!tutorial.needsPractice&&!foes.length&&!stageBossSpawned&&!(game.stage===0&&duelistLoading)){
-    const wave=game.stage===5?twinBossWave:[[stageBossModels[game.stage]??'warden',0,-11]];
+    // Keep the last metal lesson in sword range even when the guard is behind cover.
+    const guard=run?.lesson==='metal'&&game.stage===3?sets.guardPosition:null;
+    const wave=game.stage===5?twinBossWave:[[stageBossModels[game.stage]??'warden',guard?guard.x+2:0,guard?.z??-11]];
     const strength=(1.9+game.stage*.11)*(wave.length===2 ? .7 : 1);
     const bosses=wave.map(([modelId,x,z],i)=>enemies.spawn('warden',x,z,game.stage,i,game.difficulty,
       {strength,boss:true,duelist:game.stage===0?duelistAsset:null,modelId}));
     if(bosses.every(Boolean)){
       stageBossSpawned=true;
+      world.bosses(bosses);
       chase.follow(player);
       lock.revealBoss(bosses[0],game.clock);
       trackEnemy();
@@ -743,12 +794,14 @@ function spawnSurvivalEnemies(){
 
 const stageList=el('stageList');
 function chooseStage(){
-  draft(run,stages[run.stage],()=>{
+  const quit=()=>{reset('menu');setMode('menu');};
+  if(run.developer){run.direct=false;run.phase=1;run.event='';}
+  preview(run,()=>draft(run,stages[run.stage],()=>{
     game.stage=run.stage;
     reset();
     if(run.lesson)tutorial.begin(run,enterBattle,()=>el('home').click());
     else enterBattle();
-  },()=>{reset('menu');setMode('menu');});
+  },quit),quit);
 }
 el('beginCampaign').onclick=()=>{
   if(graphicsLost) return;
@@ -767,6 +820,7 @@ function prepareDuelist(){
     notify('第一關首領模型載入失敗，暫時使用裂隙領主');
   }).finally(()=>{duelistLoading=false;});
 }
+developerOptions();
 const openDeveloper=setupDeveloper(stages,(stage,difficulty,ids)=>{
   if(graphicsLost)return;
   spellAudio.unlock();
@@ -774,8 +828,8 @@ const openDeveloper=setupDeveloper(stages,(stage,difficulty,ids)=>{
   game.difficulty=difficulty;
   run=Campaign.developerRun(spells,stage,ids);
   game.stage=stage;
-  reset();
-  enterBattle();
+  configure(run);
+  preview(run,()=>{reset();enterBattle();},()=>{reset('menu');setMode('menu');});
 });
 el('developer').onclick=()=>{cameraInput.reset();chooseInput(openDeveloper);};
 function selectedDifficulty(){
@@ -1087,6 +1141,7 @@ function animate(now) {
     document.body.classList.toggle('time-stop',!!sets.stop);
     arena.draw(now,sets.stop?null:renderCue,sets.stop?
       (r,c)=>drawFreeze(r,c,scene,foes,sets.stop):ultimates.render);
+    if(game.mode==='play')world.draw();
     drawing=false;
     if (failedDraws) {
       failedDraws=0;
