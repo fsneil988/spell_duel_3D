@@ -34,10 +34,10 @@ def enemy_phase(enemy_id, hp, max_hp):
     return 2 if enemy_id == 'warden' and hp <= max_hp / 2 else 1
 
 
-def attack_profile(kind, phase, difficulty='normal', strength=1):
+def attack_profile(kind, phase, difficulty='normal', strength=1, first_boss=False):
     attack = enemyAttacks[kind]
     profile = DIFFICULTIES[difficulty]
-    delay = attack['delay'] * (.83 if phase == 2 else 1) * profile['tempo']
+    delay = 3.0 if first_boss and kind == 'flurry' else attack['delay'] * (.83 if phase == 2 else 1) * profile['tempo']
     damage = floor(attack['damage'] * (1.18 if phase == 2 else 1) * profile['damage'] * strength + .5)
     spreads = ((-.34, -.17, 0, .17, .34) if phase == 2 else (-.21, 0, .21)) if kind == 'barrage' else (0,)
     return delay, damage, spreads
@@ -156,7 +156,7 @@ def step_enemy(foe, player, foes, terrain, now, dt, planned, delay, difficulty='
         if attack and (clear or attack == 'storm' or model == 'blackDragon' or (model == 'martial' and attack == 'slash')):
             foe.sequence += 1
             boss_windup = .78 if getattr(foe, 'boss', False) and attack != 'flurry' else 1
-            foe.windup = now + attack_profile(attack, phase, difficulty)[0] * boss_windup
+            foe.windup = now + attack_profile(attack, phase, difficulty, first_boss=first_boss)[0] * boss_windup
             action = attack
         else:
             mx, mz, movement = tactical_motion(foe.id, dx, dz, distance, clear, kind['near'], foe.side)
@@ -220,7 +220,7 @@ def flurry_step(foe, direction, player, terrain, dt):
     base = terrain.supports_at(pos.x, pos.z, base + .495, radius)
     pos.y = base + enemyTypes[foe.id]['height']
     foe.collisionBase = base
-    return segment_gap_squared(start, xyz(player), (pos.x, pos.y, pos.z)) < (radius + PLAYER_RADIUS + .45) ** 2
+    return segment_gap_squared(start, xyz(pos), xyz(player)) < (radius + PLAYER_RADIUS + .45) ** 2
 
 
 def attack_hits(kind, origin, center, direction, player, terrain):

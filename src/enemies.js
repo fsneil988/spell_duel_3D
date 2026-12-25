@@ -335,7 +335,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
 
   function aim(foe,kind,direction,guard){
     const victim=guard?.position??player;
-    const [delay,damage,spreads]=pythonTuple(python.attack_profile(kind,foe.phase,foe.difficulty,foe.attackStrength));
+    const [delay,damage,spreads]=pythonTuple(python.attack_profile(kind,foe.phase,foe.difficulty,foe.attackStrength,Boolean(foe.firstBoss)));
     const attack={...enemyAttacks[kind],delay,damage};
     const origin=foe.body.position.clone();
     const target=victim.clone();
@@ -370,7 +370,13 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
     const group=effectGroup(scene,floor);
     group.rotation.y=Math.atan2(direction.x,direction.z);
     let charge;
-    if(kind==='orb'||kind==='barrage'){
+    if(kind==='flurry'){
+      const lane=addMesh(group,new T.BoxGeometry(.72,.045,attack.range),
+        new T.MeshBasicMaterial({color:foe.type.color,transparent:true,opacity:.24,depthWrite:false,
+          blending:T.AdditiveBlending,toneMapped:false}));
+      lane.position.set(0,.035,attack.range*.5);
+      charge=t=>{lane.material.opacity=.24+.44*t;lane.scale.x=1.25-.25*t;};
+    }else if(kind==='orb'||kind==='barrage'){
       const spark=glow(group,'flash',foe.type.color);
       spark.position.y=foe.type.height;
       charge=t=>{spark.scale.setScalar(.6+t*1.44);spark.material.opacity=.43+t*.55;};
@@ -871,7 +877,11 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
       const hit=python.flurry_step(foe,plan.direction,player,physics,step);
       if(hit&&!plan.hit){receiveDamage(plan.attack.damage,foe);plan.hit=true;}
       plan.dashBeat-=step;
-      if(plan.dashBeat<=0){hitEffect('slash',body.position,type.color,2.8,body.rotation.y);plan.dashBeat=.14;}
+      if(plan.dashBeat<=0){
+        model.release(now);
+        hitEffect('slash',body.position,type.color,2.8,body.rotation.y);
+        plan.dashBeat=.14;
+      }
       drawFoe(foe,dt,selected,false,1);
       constrain(foe);
       plan.dashTime-=step;
@@ -917,6 +927,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
       if(foe.plan.kind==='flurry'){
         foe.plan.direction.set(player.x-body.position.x,0,player.z-body.position.z).normalize();
         body.rotation.y=Math.atan2(foe.plan.direction.x,foe.plan.direction.z);
+        if(foe.marker) foe.marker.group.rotation.y=body.rotation.y;
       }
     }
     if(action==='fire') fire(foe);
