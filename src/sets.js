@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {timeSpirit} from './time-spirit.js';
 import {bonuses} from './set-info.js';
 import {part,ring,drop,knight,vines,flames,stream} from './set-art.js';
 
@@ -203,8 +204,8 @@ export function setupSets({scene,camera,player,foes,terrain,game,heal,hit,notify
     if(stop||key!=='otherworld'||used.size<6||!foes.length)return false;
     const target=foes.includes(locked)?locked:nearest(player,foes);
     const spirit=group(player);
-    const dial=knight(spirit,true);
-    stop={root,caster:player.clone(),elapsed:0,target,spirit,dial,remaining:foes.every(f=>f.boss)?5:10,marked:new Set(),knives:[],cooldown:0};
+    const {dial,animate}=timeSpirit(spirit);
+    stop={root,caster:player.clone(),elapsed:0,target,spirit,dial,animate,remaining:foes.every(f=>f.boss)?5:10,marked:new Set(),knives:[],cooldown:0};
     used.clear();
     notify('時間支配者 · F 投刀 · 技能照常施放');
     return true;
@@ -254,7 +255,7 @@ export function setupSets({scene,camera,player,foes,terrain,game,heal,hit,notify
     stop.cooldown-=dt;
     stop.spirit.position.copy(player).add(new V(.84,-1.15,.55));
     stop.spirit.lookAt(pos(stop.target).x,stop.spirit.position.y,pos(stop.target).z);
-    stop.dial.rotation.z+=dt*2;
+    stop.animate(stop.elapsed);
     if(stop.flight){
       const k=stop.flight,f=k.victim;
       k.age+=dt;
