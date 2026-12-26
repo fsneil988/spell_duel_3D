@@ -1,4 +1,4 @@
-import {setupElements,colors} from './elements.js';
+import {setupElements,colors,reactionHint} from './elements.js';
 import {battlefield} from './battlefield.js';
 import {preview,developerOptions,configure} from './expedition.js';
 import {spawnSentry,backTarget} from './ambush.js';
@@ -23,7 +23,7 @@ import {castWindup} from './cast-motion.js';
 import * as T from 'three';
 import {makeArena,radius} from './arena.js';
 import {setupCamera} from './camera.js';
-import {spellPower,spells} from './spells.js';
+import {spellPower,spells,poisonScale} from './spells.js';
 import {setupLoadout} from './loadout.js';
 import {setupEffects} from './effects.js';
 import {setupAvatar} from './player-avatar.js';
@@ -55,6 +55,10 @@ const pools=setupHealingPools(scene,terrain);
 const recovery=document.createElement('span');
 recovery.style.cssText='position:fixed;left:53%;top:57%;z-index:4;color:#adffcb;text-shadow:0 0 7px #18df85,0 1px 3px #002917;font:bold 21px system-ui;pointer-events:none;opacity:0';
 document.body.append(recovery);
+function collectCrystal(amount){
+  tutorial.record('crystal');
+  recover(amount);
+}
 function recover(amount){
   if(prism.active)return;
   const before=game.health;
@@ -143,7 +147,7 @@ const world=battlefield({scene,camera,player,foes,shots,terrain,obstacles:arena.
   hit:(f,n)=>hurt(f,n,{color:0xffb445,key:'terrain'},'terrain'),
   harm:n=>receiveDamage(n,{type:{name:'環境'}}),
   spawn:(id,x,z,modelId)=>enemies.spawn(id,x,z,game.stage,foes.length,game.difficulty,{modelId}),
-  remove:removeFoe,warp:p=>mobility.teleport(p)
+  warp:p=>mobility.teleport(p)
 });
 const elements=setupElements({game,player,foes,terrain,heal:recover,visual:world.visual,area:world.area,notify,
   hit:(f,n,key)=>hurt(f,n,{color:colors[key],key},'element')});
@@ -169,7 +173,7 @@ const ultimates=setupUltimates({scene,terrain,foes,hurt,player,receiveDamage,
 });
 
 let trainingSets=false, motionClock=0;
-const sets=setupSets({scene,camera,player,foes,terrain,game,heal:recover,notify,bound:()=>radius,
+const sets=setupSets({scene,camera,player,foes,terrain,game,heal:recover,notify,gestureMode:()=>cameraInput.active,bound:()=>radius,
   hit:(f,n,key)=>hurt(f,n,{color:0xffce61,key},'set')});
 const prism=setupPrism({scene,camera,renderer,player,avatar,foes,world,hurt,
   consume(){run.cast(arrowId);loadout.meter(run);},
@@ -179,7 +183,7 @@ function equipSets(){
   const ids=run?.held??(dummy&&trainingSets?loadout.ids.slice(0,-1):[]);
   const school=fullSchool(ids,spells);
   sets.reset(school);
-  game.max_health=(run?.unity?140:school==='water'?180:100)+(run?.life??0);
+  game.max_health=(run?.unity?140:school==='water'?180:100);
   game.health=game.max_health;
   el('health').max=game.max_health;
   pools.reset(run||school==='water'?radius:0,school==='water'?5:3);
@@ -360,7 +364,6 @@ function reset(session='battle',lesson=false) {
     }
   }
   equipSets();
-  world.start();
   trackEnemy();
   el('enemies').hidden=Boolean(dummy);
   el('stage').hidden=Boolean(dummy);
@@ -474,8 +477,11 @@ function updateHud() {
     el('survivalBoss').textContent=(foes.some(foe=>foe.boss)?'首領在場 · ':'')+'下次首領 '+formatClock(Math.ceil(nextBoss-game.clock));
     survivalHudAt=game.clock+.20;
   }
+  const hint=reactionHint(locked??dummy,spells[lastSpellId]?.category,game.clock);
   for (const id of (run ? run.held : loadout.ids)) {
-    el(id+'-cd').style.width=(game.cooldown(id)/(spells[id].cooldown*(run?.lesson ? .5 : run?.unity ? .8 : 1)))*100+'%';
+    const bar=el(id+'-cd'),cooldown=game.cooldown(id);
+    bar.parentElement.classList.toggle('reactionReady',cooldown<=0&&spells[id].category===hint);
+    bar.style.width=(cooldown/(spells[id].cooldown*(run?.lesson ? .5 : run?.unity ? .8 : 1)))*100+'%';
   }
 }
 function formatClock(seconds){
@@ -516,10 +522,11 @@ function hurt(foe,damage,spell,kind='direct',rolls) {
     }
   }
   if(kind==='set')damage*=world.defense(foe);
-  const multiplier=((run?.damage??game.damage_multiplier())+sets.attack+(run?.power??0)+(run?.resonance??0)*.03)*elements.scale(foe)*world.defense(foe);
+  const multiplier=((run?.damage??game.damage_multiplier())+sets.attack+(run?.resonance??0)*.03)*elements.scale(foe)*world.defense(foe);
   if(!fixed&&kind!=='element'&&spell.type!=='ultimate'){
     elements.contact(foe,spellIds.get(spell),spell.category,rolls,kind!=='periodic');
   }
+  damage*=poisonScale(spellIds.get(spell),kind);
   const finishing=run?.lesson&&foe.boss;
   const dealt=fixed||finishing?damage:python.damage_enemy(foe,damage*multiplier,abilityClock?abilityTime():game.clock,foe===dummy);
   if((fixed||finishing)&&foe!==dummy) foe.hp-=damage;
@@ -630,6 +637,10 @@ function castSlot(slot,gesture=false){
     keys.clear();
     prism.begin(gesture,locked);
     locked=null;lock.reset();
+    return;
+  }
+  if(slot==='knife'){
+    if(game.mode==='play'&&!grabbed&&!deathNote.active&&sets.stop)sets.throwKnife();
     return;
   }
   if(slot==='ambush')return ambush();
@@ -771,7 +782,7 @@ function update(dt) {
   const speed=grabbed||suspended?0:mobility.update(motionClock,dt,world.movement(readMovement(),dt,mobility.dodging(motionClock)),5.8*pace*abilities.speed(abilityTime())*sets.speed*world.speed(),foes);
   if(tutorial.active&&speed>0&&readMovement().lengthSq()>0) tutorial.record('move');
   arena.syncTerrain(player);
-  if(!suspended&&(run||sets.school==='water')) pools.update(dt,player,eyeHeight,!mobility.airborne,recover);
+  if(!suspended&&(run||sets.school==='water')) pools.update(dt,player,eyeHeight,!mobility.airborne,collectCrystal);
   if(game.session==='endless') spawnSurvivalEnemies();
   trackEnemy();
   avatar.update(player,facingYaw,speed,dt,mobility.airborne);
@@ -858,7 +869,7 @@ function update(dt) {
   }
   if(run?.lesson){
     tutorial.update(foes,game.clock,mobility.dodgeRemaining(motionClock)<=0);
-    if(!foes.length&&tutorial.needsPractice){
+    if(game.stage===0&&!foes.length&&tutorial.needsPractice){
       for(const x of [-3,3])enemies.spawn('blade',x,5,0,foes.length,'normal');
     }
     if(!tutorial.needsBoss&&!tutorial.needsPractice)stageBossSpawned=true;
@@ -879,7 +890,7 @@ function update(dt) {
     const wave=game.stage===5?twinBossWave:[[stageBossModels[game.stage]??'warden',guard?guard.x+2:0,guard?.z??-11]];
     const strength=(1.9+game.stage*.11)*(wave.length===2 ? .7 : 1);
     const bosses=wave.map(([modelId,x,z],i)=>enemies.spawn('warden',x,z,game.stage,i,game.difficulty,
-      {strength,boss:true,duelist:game.stage===0?duelistAsset:null,modelId}));
+      {strength,campaignBoss:!!run&&!run.lesson,boss:true,duelist:game.stage===0?duelistAsset:null,modelId}));
     if(game.stage===0) for(const boss of bosses) if(boss) boss.firstBoss=true;
     if(bosses.every(Boolean)){
       stageBossSpawned=true;
@@ -915,7 +926,7 @@ function spawnSurvivalEnemies(){
 const stageList=el('stageList');
 function chooseStage(){
   const quit=()=>{reset('menu');setMode('menu');};
-  if(run.developer){run.direct=false;run.phase=1;run.event='';}
+  if(run.developer){run.direct=false;run.phase=1;}
   preview(run,()=>draft(run,stages[run.stage],()=>{
     game.stage=run.stage;
     reset();
@@ -1192,7 +1203,7 @@ addEventListener('keydown',event=>{
   keys.add(event.code);
   if (event.code==='Space') {
     event.preventDefault();
-    if (!event.repeat&&mobility.jump()) tutorial.record('jump');
+    if (!event.repeat&&mobility.jump()&&mobility.jumpCount===2) tutorial.record('jump');
   }
   if (event.code==='ShiftLeft'||event.code==='ShiftRight') {
     if (!event.repeat&&mobility.dodge(motionClock,readMovement(),locked?facingYaw:camera.rotation.y)) {

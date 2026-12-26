@@ -88,6 +88,14 @@ class GameStateTests(unittest.TestCase):
 
 
 class PhysicsAndEnemyTests(unittest.TestCase):
+    def test_normal_campaign_boss_health(self):
+        for stage, expected in enumerate([580,750,900,1050,1200,800,1450,1230,1343,1461]):
+            strength = (1.9 + stage*.11) * (.7 if stage == 5 else 1)
+            self.assertEqual(spawn_stats('warden',stage,0,'normal',strength,True)[0],expected)
+            for diff in ('easy','hard'):
+                self.assertEqual(spawn_stats('warden',stage,0,diff,strength,True),
+                                 spawn_stats('warden',stage,0,diff,strength))
+
     def test_ronin_volley_and_vertical_blade(self):
         from enemies import boss_action, attack_profile
         from math import degrees

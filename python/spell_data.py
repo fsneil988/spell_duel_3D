@@ -168,7 +168,7 @@ SPELL_ROWS = [
     ('rainbow', '虹彩黑洞', 'ultimate', '◉', 0x65deff, 'ultimate', 50, 'HVTHO', '全場持續撕裂，最後坍縮爆發',
      {'beats': [1, 2, 3, 4, 5, 6, 7, 8], 'hits': [60, 60, 60, 60, 60, 60, 60, 300], 'rate': 1}),
     ('slashes', '一瞬千斬', 'ultimate', '彡', 0x86e9b2, 'ultimate', 40, 'HTIFV', '瞬間斬擊全場五次',
-     {'beats': [.3, .57, .88, 1.19, 1.5], 'hits': [120, 120, 120, 120, 120], 'rate': 1}),
+     {'beats': [.3, .57, .88, 1.19, 1.5], 'hits': [132, 132, 132, 132, 132], 'rate': 1}),
     ('blink', '相位閃現', 'space', '↗', 0xc89dff, 'ability', 5, 'PIF', '朝瞄準方向短距離瞬移',
      {'duration': 0, 'range': 2.415}),
     ('gravity', '重力井', 'space', '◉', 0xc89dff, 'ability', 9, 'PIO', '在落點拉攏附近守衛並逐步造成傷害',

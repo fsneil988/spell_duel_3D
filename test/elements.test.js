@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Vector3} from 'three';
-import {setupElements,stacks} from '../src/elements.js';
-import {rollEvent} from '../src/expedition.js';
+import {setupElements,stacks,reactionHint} from '../src/elements.js';
+import {preview} from '../src/expedition.js';
 
 function battle(){
   const game={clock:0};
@@ -58,10 +58,24 @@ test('all five directed reactions have separate four-second cooldowns',()=>{
   }
   assert.equal(names.size,5);
 });
-test('only stages 3–9 roll, with no duplicate event',()=>{
-  const run={stage:1,random:()=>0};
-  assert.equal(rollEvent(run),'');
-  run.stage=2;
-  assert.deepEqual([rollEvent(run),rollEvent(run),rollEvent(run),rollEvent(run)],['gold','shop','scroll','']);
-  run.stage=9;run.events.clear();assert.equal(rollEvent(run),'');
+test('early stages go straight to draft without random events',()=>{
+  for(let stage=0;stage<4;stage++){
+    let played=false;
+    preview({stage,random:()=>assert.fail('unexpected event')},()=>played=true);
+    assert.equal(played,true);
+  }
+});
+
+test('reaction hints follow the target, aura expiration and per-target cooldown',()=>{
+  for(const [from,to] of Object.entries({metal:'water',water:'wood',wood:'fire',fire:'earth',earth:'metal'})){
+    const {cast,foes}=battle();
+    cast(from);
+    assert.equal(reactionHint(foes[0],from,0),to);
+    assert.equal(reactionHint(foes[1],from,0),null);
+    assert.equal(reactionHint(foes[0],from,9),null);
+    cast(to);
+    cast(from);
+    assert.equal(reactionHint(foes[0],from,1),null);
+    assert.equal(reactionHint(foes[0],from,4),to);
+  }
 });

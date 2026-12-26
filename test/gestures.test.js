@@ -124,6 +124,20 @@ test('retired otherworld spells are removed from saved loadouts',()=>{
   assert.deepEqual(normalizeLoadout([...retired,'ow_void','sm_helios','slashes']),['ow_void','sm_helios','slashes']);
 });
 
+test('thumb and pinky keep throwing knives while held without taking a spell slot',()=>{
+  const p=hand({thumb:true});
+  p[3].x=-.85; p[4].x=-1.15;
+  p.splice(17,4,...hand({extended:4}).slice(17));
+  assert.equal(classify(p),'knife');
+  assert.equal(classify(p.map(v=>({...v,x:-v.x}))),'knife');
+  const sequence=new GestureSequence();
+  assert.equal(gesture(sequence,'knife',0),'knife');
+  assert.equal(sequence.update('knife',290),'knife');
+  gesture(sequence,'other',400);
+  assert.equal(gesture(sequence,'knife',600),'knife');
+  assert.equal(gesture(sequence,'peace',800),1);
+});
+
 test('the ambush gesture has its own action and cannot fire repeatedly while held',()=>{
   const points=hand({extended:1});
   const open=hand({extended:4});

@@ -1,4 +1,4 @@
-import {spellPower,spells} from './spells.js';
+import {spellPower,spells,poisonScale} from './spells.js';
 
 // Per-target hit fractions from StandardCast and Choreography, before run bonuses.
 // Combine adjacent hits only after rounding, just like the combat engine.
@@ -32,16 +32,18 @@ export function cardDamage(id){
   const s=spells[id];
   const base=spellPower(s).damage;
   const hit=f=>Math.round(base*f);
+  const boosted=n=>Number((n*poisonScale(id)).toFixed(2));
+  if(id==='snare')return boosted(base)+' + '+boosted(4)+' × 5';
   if(s.type!=='ability') return String(base);
   if(s.pulses) return sequence(repeat(hit(s.factor),s.pulses.length));
   // Poison strength is fixed per tick. A pre-existing poison changes fasttick.
   switch(id){
-    case 'venom': return hit(.28)+' + 7 × 5';
-    case 'acid': return hit(.28)+' + 4 × 10';
-    case 'sporemine': return hit(.38)+' + 6 × 6';
-    case 'miasma': return '最多 4 × 11';
-    case 'siphon': return '5 × 8';
-    case 'plague': return '5 × 6（首個目標）';
+    case 'venom': return boosted(hit(.28))+' + '+boosted(7)+' × 5';
+    case 'acid': return boosted(hit(.28))+' + '+boosted(4)+' × 10';
+    case 'sporemine': return boosted(hit(.38))+' + '+boosted(6)+' × 6';
+    case 'miasma': return '最多 '+boosted(4)+' × 11';
+    case 'siphon': return boosted(5)+' × 8';
+    case 'plague': return boosted(5)+' × 6（首個目標）';
     case 'fasttick': return '現有毒傷 × 最多 4 次';
     case 'ow_compass': return hit(.78)+'／次反擊';
     case 'sm_fork': return hit(.83)+'（主目標） · '+hit(.46)+'（每個傳導目標）';

@@ -1,6 +1,7 @@
 import {Campaign,schools,finishers} from './campaign.js';
 import {names,slotPoses,ultimateGesture} from './gestures.js';
 import {spells,categories} from './spells.js';
+import {elementIcons,reactionGuide} from './elements.js';
 import {bonuses} from './set-info.js';
 
 const label=key=>categories[key].replace(/類$/,'');
@@ -11,10 +12,10 @@ const actions={
   water:'擊殺後走過冰晶，讓水柱擊中另一名敵人。首領戰會補充冰晶。',
   fire:'靠近敵人，用環繞身旁的火球命中。',
   earth:'在攻擊命中前按 Shift 閃避，以地震波擊中敵人。',
-  otherworld:'六招各施放一次，再用普通招觸發時停。按 F 投刀，時間恢復時結算傷害。'
+  otherworld:'六招各施放一次，再用普通招觸發時停。按 F 投刀或維持 🤙（拇指與小指）連投，時間恢復時結算傷害。'
 };
 const palette=['#ffd570','#77e0a0','#77caff','#ff826b','#d7a274','#c89aff'];
-const goals={move:'WASD 移動',jump:'空白鍵跳躍',switch:'Q / E 切換目標',spell:'施放普通招式',dodge:'Shift 閃避攻擊'};
+const goals={move:'WASD 移動',jump:'空白鍵 × 2 二段跳',switch:'Q / E 切換目標',spell:'施放普通招式',dodge:'Shift 閃避攻擊'};
 
 export class LessonRun extends Campaign {
   constructor(school){
@@ -43,6 +44,16 @@ export function setupTutorial(start,camera){
   const grid=(render,count=6)=>'<div class="schoolGrid">'+schools.slice(0,count).map((key,i)=>
     '<div style="--ink:'+palette[i]+'"><b>'+label(key)+'</b> '+render(key)+'</div>').join('')+'</div>';
   const examples=['spark','gust','ice','fire'];
+  const effects={
+    water:'雷電連鎖攻擊附近敵人',
+    wood:'寄生綻放，造成傷害並回復 5 點生命',
+    fire:'引爆寄生，向周圍敵人散播燃燒',
+    earth:'留下熔岩，持續灼傷範圍內的敵人',
+    metal:'落雷追加傷害並暈眩目標'
+  };
+  const badge=k=>'<b style="--ink:'+palette[schools.indexOf(k)]+'"><span aria-hidden="true">'+elementIcons[k]+'</span> '+label(k)+'</b>';
+  const reactions=reactionGuide.map(({from,to,name})=>
+    '<li>'+badge(from)+'<span>→</span>'+badge(to)+'<div><strong>'+name+'</strong><small>'+effects[to]+'</small></div></li>').join('');
   const pages=[
     ['闖關流程','<div class="route">選擇招式 → 清除小兵 → 擊敗首領<br>↓<br>獲得點數 → 選招或替換 → 下一關</div>'+
       '<p>正式闖關共十關。教學共四關，受擊免扣血，技能冷卻減半。第二關有大招試煉，第四關視進度追加首領。</p>'+
@@ -51,6 +62,11 @@ export function setupTutorial(start,camera){
       '<p>集齊同流派四招，每關從零充能。普通招式可重複施放，六次充滿，異界需十次。按 7 或做出「'+ultimateGesture+'」。</p>'],
     ['六件套 · 專屬能力',grid(k=>'<strong>'+bonuses[k][0]+'</strong><p>'+bonuses[k][1]+'</p>')+
       '<p>同流派六招即可啟動。替換成其他流派後會解除六件套。</p>'],
+    ['五行相生 · 跟著亮框接招',
+      '<p>正式闖關時，先用一招附加元素，再用發亮的招式命中同一名敵人，就能觸發相生。也可以自由出招，亮框會隨新招式與目標更新。</p>'+
+      '<ul class="reactionGuide">'+reactions+'</ul>'+
+      '<p><strong>同系疊層</strong>　金 3 層連鎖雷擊，水 4 層凍結，木 3 層綻放回血，火 5 層爆炸。土疊滿 3 層後，接土系控制可震暈敵人。</p>'+
+      '<p>同一敵人的每種相生反應各有 4 秒冷卻。元素消失或招式冷卻時，亮框會熄滅。</p>'],
     ['四選一 · 點數與替換',grid((k)=>{const spell=spells[examples[schools.indexOf(k)]];return spell.name+' · 冷卻 '+spell.cooldown+' 秒';},4)+
       '<p>首關選三次，之後每關一次。看流派、傷害與冷卻選招。未選及刷掉的牌會暫停出現三關。</p>'+
       '<p>過關得 1 點。每關刷新依次花 1、2、3… 點，7 點可自選。開戰時每保留 1 點加 1% 傷害。</p>'+
@@ -74,8 +90,9 @@ export function setupTutorial(start,camera){
   function page(i){
     const [title,body]=pages[i];
     const buttons=i?[['上一步',()=>page(i-1)]]:[];
-    buttons.push([i===3?'選擇流派':'下一步',()=>i===3?pick():page(i+1)]);
-    show((i+1)+' / 4　'+title,body,buttons);
+    const last=i===pages.length-1;
+    buttons.push([last?'選擇流派':'下一步',last?pick:()=>page(i+1)]);
+    show((i+1)+' / '+pages.length+'　'+title,body,buttons);
   }
   function pick(){
     show('選擇想體驗的流派','<p>四關皆會提供指定流派，第二關解鎖大招，第四關啟動六件套。</p>',
@@ -130,6 +147,7 @@ export function setupTutorial(start,camera){
     }else if(stage===0&&pending.length){
       title=goals[pending[0]];
       tip=pending.map(k=>goals[k]).join('　·　');
+      if(pending[0]==='jump')tip='按空白鍵起跳，在落地前放開再按一次。';
       if(pending[0]==='dodge')tip='靠近敵人，等待攻擊預警再按 Shift。';
     }else if(stage===1){
       const full=run.charge===run.chargeLimit;
@@ -137,8 +155,9 @@ export function setupTutorial(start,camera){
       tip=full?(boss?'施放大招　'+(camera.active?ultimateGesture:'7'):'等首領出現後施放大招'):
         '施放普通招式 → 大招充能 '+run.charge+' / '+run.chargeLimit;
     }else if(stage===2){
-      title='清除敵人，練習利用掩體';
-      tip='靠近綠色光圈可回血。教學期間受擊免扣血。';
+      const picked=done.has('crystal');
+      title=picked?'已拾取回血晶體 · 清除剩餘敵人':'拾取一顆綠色回血晶體';
+      tip=picked?'利用掩體避開攻擊，再找機會反擊。':'走近晶體可回復 20 點生命，滿血也算完成。每 10 秒重新生成 3 顆。';
     }else if(stage===3&&!done.has('set')){
       title=boss?'僅六件套可擊破首領':bonuses[run.lesson][0]+' · 命中一次';
       tip=actions[run.lesson];
@@ -163,6 +182,6 @@ export function setupTutorial(start,camera){
       return performance.now()<highlightUntil ? .25 : 1;
     },
     get active(){return !!run;},get slow(){return slow;},
-    get needsPractice(){return run?.stage===0&&Object.keys(goals).some(k=>!done.has(k));},
+    get needsPractice(){return run?.stage===2?!done.has('crystal'):run?.stage===0&&Object.keys(goals).some(k=>!done.has(k));},
     get needsBoss(){return run?.stage===1||run?.stage===3&&!done.has('set');}};
 }

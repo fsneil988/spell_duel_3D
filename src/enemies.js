@@ -247,7 +247,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
   const physics=terrain?.logic??python.Terrain();
   let now=0;
 
-  function spawn(id,x,z,stage,index,difficulty='normal',{strength=1,boss=false,duelist=null,modelId=id}={}){
+  function spawn(id,x,z,stage,index,difficulty='normal',{strength=1,campaignBoss=false,boss=false,duelist=null,modelId=id}={}){
     const type=duelist?{...enemyTypes[id],name:'緋髮劍姬',color:0xffb739}:
       mascotNames[modelId]?{...enemyTypes[id],name:mascotNames[modelId]}:
       modelId.startsWith('gojo')?{...enemyTypes[id],name:'五條悟'}:
@@ -273,7 +273,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
     const body=model.root;
     body.position.set(spawnX,type.height+ground,spawnZ);
     scene.add(body);
-    const [hp,attack,side]=pythonTuple(python.spawn_stats(id,stage,index,difficulty,strength));
+    const [hp,attack,side]=pythonTuple(python.spawn_stats(id,stage,index,difficulty,strength,campaignBoss));
     const attackStrength=strength*(1+stage*.037);
     const foe={id,modelId,stage,laugher:modelId==='milkFrog'||Boolean(frogFriends[modelId]),type,model,body,hp,maxHp:hp,difficulty,strength,attackStrength,boss,phase:1,attack:now+attack,side,
       collisionRadius,collisionHeight,collisionBase:ground,
@@ -1104,7 +1104,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
       }
       return;
     }
-    if(foe.flee||foe.ramming||foe.evading&&!foe.plan){
+    if(foe.ramming||foe.evading&&!foe.plan){
       foe.collisionBase=foe.escape?body.position.y-type.height:terrain.heightAt(body.position.x,body.position.z);
       body.position.y=foe.collisionBase+type.height;
       drawFoe(foe,dt,selected,false,1);

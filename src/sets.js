@@ -25,7 +25,7 @@ export function bestArc(p,foes){
   return {targets:best,yaw};
 }
 
-export function setupSets({scene,camera,player,foes,terrain,game,heal,hit,notify,bound}){
+export function setupSets({scene,camera,player,foes,terrain,game,heal,hit,notify,gestureMode=()=>false,bound}){
   const root=new T.Group();
   root.name='School effects';
   scene.add(root);
@@ -207,7 +207,7 @@ export function setupSets({scene,camera,player,foes,terrain,game,heal,hit,notify
     const {dial,animate}=timeSpirit(spirit);
     stop={root,caster:player.clone(),elapsed:0,target,spirit,dial,animate,remaining:foes.every(f=>f.boss)?5:10,marked:new Set(),knives:[],cooldown:0};
     used.clear();
-    notify('時間支配者 · F 投刀 · 技能照常施放');
+    notify('時間支配者 · '+knifeHint()+' · 技能照常施放');
     return true;
   }
   function focus(direction=0){
@@ -221,6 +221,7 @@ export function setupSets({scene,camera,player,foes,terrain,game,heal,hit,notify
     }
     return stop.target;
   }
+  function knifeHint(){return gestureMode()?'🤙 維持拇指＋小指連投':'F 投刀';}
   function throwKnife(){
     if(!stop||!foes.length||stop.flight||stop.cooldown>0)return;
     const current=focus();
@@ -280,7 +281,7 @@ export function setupSets({scene,camera,player,foes,terrain,game,heal,hit,notify
     if(key==='fire')detail='火球 3 / 3 · 環繞中';
     if(key==='earth')detail='震波 '+charges+' / 3'+(charges?'':' · '+seconds(reload-clock));
     if(key==='otherworld'){
-      detail=stop?'時停 '+seconds(stop.remaining)+' · F 投刀':
+      detail=stop?'時停 '+seconds(stop.remaining)+' · '+knifeHint():
         used.size===6?'時停就緒 · 使用普通招式':Array.from({length:6},(_,i)=>used.has(i+1)?'✓':i+1).join('  ');
       if(buff>clock)detail+=' · 強化 '+seconds(buff-clock);
     }

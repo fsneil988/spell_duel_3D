@@ -5,7 +5,7 @@ export function slotSpell(ids,slot){
   return slot>=1 && slot<ids.length ? ids[slot-1] : undefined;
 }
 
-export const names = {peace:'V 字', fist:'握拳', open:'張掌', pinch:'捏合', point:'伸食指', thumb:'比讚', three:'伸三指',ambush:'偷襲（食指與小指）', other:'辨識中'};
+export const names = {peace:'V 字', fist:'握拳', open:'張掌', pinch:'捏合', point:'伸食指', thumb:'比讚', three:'伸三指',knife:'飛刀（拇指與小指）',ambush:'偷襲（食指與小指）', other:'辨識中'};
 export const ultimateGesture=ultimatePoses.map(pose=>names[pose]).join(' → ');
 export const ultimateWindow=1150;
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
@@ -18,6 +18,9 @@ export function classify(p) {
   const fingers = [5,9,13,17].map(i => straight(p[i],p[i+1],p[i+2]) &&
     straight(p[i+1],p[i+2],p[i+3]) && distance(p[0],p[i+3]) > distance(p[0],p[i+1])*1.12);
   const [index,middle,ring,pinky] = fingers;
+  if (!index && !middle && !ring && pinky && straight(p[2],p[3],p[4]) &&
+      distance(p[4],p[2])>scale*.52 && distance(p[4],p[5])>scale*.45 &&
+      distance(p[4],p[8])>scale*.4) return 'knife';
   if (distance(p[4],p[8]) < scale*.30 && !index && (middle || ring || pinky || distance(p[0],p[8]) > scale*1.16)) return 'pinch';
   if (index && !middle && !ring && pinky) return 'ambush';
   if (index && !middle && !ring && !pinky) return 'point';
@@ -54,11 +57,17 @@ export class GestureSequence {
       this.since = now;
       return;
     }
+    // A stable knife pose keeps requesting throws. Combat enforces flight and cooldown.
+    if (pose==='knife' && now-this.since>=125) {
+      this.held=pose;
+      this.moves=[];
+      return pose;
+    }
     if (pose === 'other' || pose === this.held || now-this.since < 125) return;
     this.held = pose;
     if(pose==='ambush'){
       this.moves=[];
-      return 'ambush';
+      return pose;
     }
     if (pose===ultimatePoses[0]) {
       this.moves=[pose];

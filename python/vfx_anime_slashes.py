@@ -101,48 +101,6 @@ def animeSlashCue(spell, t):
     shock = max(sequence_map(marks, lambda at, *_unused: span(t, at - 0.012, at + 0.02, at + 0.036, at + 0.13)))
     return Record({'color': 0xff5a21 if fire else 0xb6c4c9, 'shadow': span(t, 0.07, 0.32, 1.03, 1.59) * 0.47 if fire else shock * 0.29, 'flash': shock * (0.28 if fire else 0.32), 'shake': shock * (0.83 if fire else 0.73), 'fov': shock * (1.65 if fire else 1.28)})
 
-def kaguraArt(group):
-    _value_3 = slashTiming.kagura
-    beats = get(_value_3, 'beats')
-    reach = get(_value_3, 'reach')
-    stroke = construct(T.Group)
-    group.add(stroke)
-
-    def animate_4(u, side):
-        angle = -0.45 - u * 8.3
-        radius = 1.25 + u * 0.6 + side * (0.27 + u * 0.31)
-        return [cos(angle) * radius, 0.49 + u * 0.96 + sin(angle) * 0.35 + side * 0.67, -u + sin(angle) * 0.11]
-    flame = ribbon(stroke, animate_4, 0)
-    crest = glow(group, 'flash', 0xffb04f)
-    embers = array_from(Record({'length': 36}), lambda _, i, *_unused: glow(group, 'spark' if remainder(i, 3) else 'trace', 0xff6420 if remainder(i, 4) else 0xffd779))
-    heat = construct(T.PointLight, 0xff6921, 0, 8)
-    group.add(heat)
-
-    def animate_5(t):
-        distance = coalesce(get(group.userData, 'slashReach'), lambda: reach)
-        first = beats[0]
-        last = beats[-1]
-        advance = smooth(t, first - 0.19, last + 0.1)
-        intensity = span(t, first - 0.2, first - 0.015, last + 0.13, 1.56)
-        stroke.scale.z = distance
-        draw(flame, t, intensity, 0.12 + advance * 1.03, -0.12 + smooth(t, 0.77, 1.52) * 1.1)
-        crest.position.set(cos(-0.45 - advance * 8.3) * 1.5, 0.65 + advance * 0.8, -advance * distance)
-        crest.scale.set(2.25, 0.91, 1)
-        crest.material.opacity = span(t, last - 0.045, last + 0.032, last + 0.065, last + 0.27) * 0.46
-        heat.position.copy(crest.position)
-        heat.intensity = intensity * 21
-        for i, ember in enumerate(embers):
-            seed = remainder(i * 0.618034, 1)
-            phase = remainder(seed + t * 1.22, 1)
-            path = max(0, advance - phase * 0.52)
-            angle = -0.45 - path * 8.3 + i * 0.073
-            r = 1.45 + phase * (0.62 + seed)
-            ember.position.set(cos(angle) * r, 0.48 + path * 0.89 + phase * remainder(i, 5) * 0.38, -distance * path + sin(angle) * phase * 0.73)
-            ember.material.opacity = intensity * sin(phase * pi) * (0.41 + seed * 0.46)
-            ember.material.rotation = angle
-            ember.scale.set(0.13 + seed * 0.24, 0.19 + phase * 0.58, 1)
-    return animate_5
-
 def dismantleArt(group):
     _value_6 = slashTiming.dismantle
     launch = get(_value_6, 'launch')
@@ -232,9 +190,8 @@ def cleaveArt(group):
     return animate_13
 
 def configure(dependencies):
-    global slashTiming, T, vfxTexture, smooth, animeSlashArt
+    global slashTiming, T, vfxTexture, smooth
     slashTiming = dependencies.slashTiming
     T = dependencies.T
     vfxTexture = dependencies.vfxTexture
     smooth = T.MathUtils.smoothstep
-    animeSlashArt = Record({'kagura': kaguraArt, 'dismantle': dismantleArt, 'cleave': cleaveArt})

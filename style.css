@@ -7,6 +7,14 @@
 #bossBar:has(#bossPartner:not([hidden])) span{display:inline;font-size:.76rem;margin-left:6px}
 #bossBar progress{display:block;width:100%;height:11px;margin-top:5px;accent-color:#ed3159}
 #spells .spell{flex:1 1 140px;min-height:52px}
+body.play #spells .spell.reactionReady{
+  border-color:var(--accent);
+  box-shadow:0 0 0 1px var(--accent),0 0 15px color-mix(in srgb,var(--accent) 70%,transparent),inset 0 0 19px color-mix(in srgb,var(--accent) 32%,transparent);
+}
+body.play #spells .spell.reactionReady strong{color:white;text-shadow:0 0 7px var(--accent)}
+body.play #spells .spell.reactionReady::before{
+  content:"";position:absolute;top:0;left:25%;width:50%;height:2px;background:white;box-shadow:0 0 8px 2px var(--accent);pointer-events:none
+}
 #loadout{width:min(780px,94vw);max-height:88dvh;padding:clamp(14px,3vw,28px);border-radius:14px;border:1px solid #a47bd366;background:#191127;color:var(--white)}
 #loadout::backdrop{background:#110a20b8;backdrop-filter:blur(5px)}
 .loadout-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
@@ -191,6 +199,14 @@ body:not(.play) .elementTag,body:has(#overlay:not([hidden])) .elementTag{display
 .devMechanics{display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:10px 0;font-size:14px}
 #inputChoice,#primer{width:min(650px,94vw);color:var(--white);background:#191327;border:1px solid #a27fbd88;border-radius:16px;padding:24px}
 #inputChoice::backdrop{background:#10091dda}
+.reactionGuide{display:grid;gap:6px;padding:0;margin:14px 0;list-style:none}
+.reactionGuide li{display:grid;grid-template-columns:auto auto auto 1fr;align-items:center;gap:8px;padding:9px 12px;background:#302441;border-radius:10px}
+.reactionGuide b{color:var(--ink);white-space:nowrap}
+.reactionGuide b span{font-size:1.15rem}
+.reactionGuide li>span{color:#c3aecc}
+.reactionGuide div{margin-left:8px;border-left:1px solid #69577a;padding-left:16px}
+.reactionGuide small{display:block;color:#ddd1ee;margin-top:2px;line-height:1.45}
+@media(max-width:500px){.reactionGuide li{gap:4px;padding:8px;font-size:14px}.reactionGuide div{margin-left:2px;padding-left:8px}.reactionGuide small{font-size:12px}}
 #guideActions{justify-content:flex-end;margin-top:20px}
 #guideActions button:last-child,#keyboardChoice{background:#f6d796;color:#28183a}
 #guideBody .route{margin:16px 0;padding:16px;border-radius:12px;text-align:center;background:#322248;color:#ffdb96;font-weight:700;line-height:2}

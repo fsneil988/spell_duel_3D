@@ -780,7 +780,9 @@ test('draft cards show base hits and omit non-damaging abilities',()=>{
   assert.equal(cardDamage('quake'),'14 × 3');
   assert.equal(cardDamage('ow_kagura'),'12 × 2 + 28');
   assert.equal(cardDamage('ow_shrine'),'12 × 6 + 13 + 25');
-  assert.equal(cardDamage('venom'),'13 + 7 × 5');
+  assert.equal(cardDamage('venom'),'14.95 + 8.05 × 5');
+  assert.equal(cardDamage('snare'),'36.8 + 4.6 × 5');
+  assert.equal(spellPower(spells.slashes).damage,660);
   assert.equal(cardDamage('fire'),String(spellPower(spells.fire).damage));
 });
 

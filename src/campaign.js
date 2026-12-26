@@ -50,8 +50,7 @@ export class Campaign {
   }
   beginDraft() {
     this.remaining=this.stage===0?3:1;
-    this.price=this.free?0:1;
-    this.free=false;
+    this.price=1;
     this.charge=0;
     this.offer=this.draw();
   }

@@ -1,13 +1,12 @@
 import {tower,magma} from './forge-art.js';
 import {masonry,arch,drawMap} from './arena-details.js';
 import * as T from 'three';
-import {colors} from './elements.js';
+import {colors,elementIcons as labels} from './elements.js';
 
 const V=T.Vector3;
 const pos=f=>f.body.position;
 const gap=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
 const pick=list=>list[Math.floor(Math.random()*list.length)];
-const labels={metal:'⚡',wood:'🪵',water:'❄️',fire:'🔥',earth:'🪨'};
 const tau=Math.PI*2;
 const polar=(a,r)=>new V(Math.sin(a)*r,0,Math.cos(a)*r);
 const amber=0xffcb45,red=0xff364c,green=0x53ffa7;
@@ -15,7 +14,7 @@ function dispose(node){
   node.removeFromParent();
   node.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();o.material?.dispose();});
 }
-export function battlefield({scene,camera,player,foes,terrain,obstacles,game,notify,hit,harm,spawn,shots,remove,warp,pools,move}){
+export function battlefield({scene,camera,player,foes,terrain,obstacles,game,notify,hit,harm,spawn,shots,warp,pools,move}){
   const root=new T.Group();
   scene.add(root);
   const tags=new Map(),props=[],boxes=[],ice=[],doors=[],zones=[],animations=[],pads=[];
@@ -30,7 +29,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
   status.id='eventStatus';
   document.getElementById('hud').append(status);
   let run,stage,t,phase,limit,damageLog,boundary,nextIce,nextBolt,nextRise,nextCharge,nextWave,nextDoom,nextSpawn,nextStorm;
-  let goblin,portalReady,invincible,slow,slide=new V(),lava,hotUntil,lastTick,charge,iceBrake,warning;
+  let portalReady,invincible,slow,slide=new V(),lava,hotUntil,lastTick,charge,iceBrake,warning;
   function mesh(shape,color,p,alpha=1){
     const object=new T.Mesh(shape,new T.MeshBasicMaterial({color,transparent:alpha<1,opacity:alpha,depthWrite:alpha===1,side:T.DoubleSide}));
     object.position.copy(p);
@@ -101,9 +100,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
   function prop(kind,p,color,hp){
     const column=kind==='柱';
     const item=column?box(p.x,p.z,2,2,5,0x675a87):null;
-    const node=item?.node??(kind==='寶箱'
-      ?mesh(new T.BoxGeometry(1.6,1.2,1.3),color,new V(p.x,1.4,p.z))
-      :tower(kind,p,color));
+    const node=item?.node??tower(kind,p,color);
     if(!node.parent)root.add(node);
     const base=disk(p,1.65,color);
     const f={kind,body:node,item,base,hp,maxHp:hp,color,prop:true,type:{name:kind},collisionRadius:1};
@@ -125,9 +122,6 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
         const rock=mesh(new T.DodecahedronGeometry(.23+Math.random()*.3),0x776589,pos(f).clone().add(polar(i,1.3)));
         rock.position.y=.13;
       }
-    }else if(f.kind==='寶箱'){
-      run.free=true;
-      notify('遺失的卷軸 · 下次選卡可免費刷新一次');
     }else run.broken.add(f.kind);
   }
   function strike(p,n,r=1.6,enemy=false){
@@ -148,7 +142,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
     stage=run&&!run.lesson?index:-1;
     t=phase=portalReady=invincible=slow=hotUntil=lastTick=iceBrake=0;
     limit=29;damageLog={};warning='';
-    charge=goblin=boundary=lava=null;
+    charge=boundary=lava=null;
     slide.setScalar(0);
     nextIce=13;nextBolt=3.5;nextRise=9;nextCharge=7;
     nextWave=nextDoom=nextSpawn=nextStorm=Infinity;
@@ -208,23 +202,8 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
       root.add(lava);
     }
     if(stage===8){run.broken=new Set();for(let i=0;i<3;i++)altar(i);}
-    if(run?.event==='scroll')prop('寶箱',new V(0,0,8),amber,40);
-  }
-  function start(){
-    if(run?.event==='gold'){
-      goblin=spawn('blade',0,7,'goblinBlade');
-      if(goblin){
-        goblin.flee=true;
-        goblin.hp=goblin.maxHp=55;
-        goblin.body.traverse(o=>{if(o.material?.color)o.material.color.setHex(amber);});
-      }
-    }
   }
   function dead(f){
-    if(f===goblin){
-      run.points+=2;goblin=null;
-      notify('黃金哥布林 · +2 點');
-    }
     if(stage===5&&f.boss)for(const other of foes)if(other!==f&&other.boss)other.enraged=true;
     if(stage===9&&f.boss){
       f.ramming=false;
@@ -505,15 +484,6 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
     }
     if(!run||stage<0)return;
     const boss=foes.find(f=>f.boss);
-    if(goblin){
-      const p=pos(goblin);
-      if(t>=15){remove(goblin);goblin=null;notify('哥布林逃走了');}
-      else{
-        const d=p.clone().sub(player).setY(0).normalize();
-        if(Math.hypot(p.x,p.z)>23)d.set(-p.z,0,p.x).normalize().addScaledVector(p,-.02);
-        terrain.move(p,d.multiplyScalar(dt*4.5),goblin.collisionBase,.48);
-      }
-    }
     for(const door of doors)if(!suspended&&t>=portalReady&&gap(player,door.from)<1.55){
       const exit=door.to.clone();
       exit.z-=Math.sign(exit.z)*5.35;
@@ -540,7 +510,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
     warning=z?(z.type==='doom'?'毀滅 · 進入綠圈':z.type)+' '+Math.max(0,z.due-t).toFixed(1)+' 秒':'';
     if(hotUntil>t)warning=hotUntil-t>5?'熔岩上升 '+(hotUntil-t-5).toFixed(1)+' 秒':'熔岩 · 前往石橋';
     if(stage===9&&boss)warning='第 '+phase+' 階段　'+warning;
-    if(goblin)warning='哥布林 '+Math.ceil(15-t)+' 秒';
+
     if(stage===5&&boss)warning=linked(boss)?'雙生羈絆 · 減傷 20%':boss.enraged?'狂怒 · 攻速 +20%':'羈絆解除';
     if(stage===5&&portalReady>t)warning+=" 傳送冷卻 "+Math.ceil(portalReady-t)+" 秒";
     if(run.developer){
@@ -562,7 +532,7 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
     const visible=new Set();
     for(const f of [...foes,...props]){
       const a=f.auraStacks??{};
-      if(!f.prop&&!f.flee&&!Object.keys(a).length&&!(f.iceUntil>game.clock))continue;
+      if(!f.prop&&!Object.keys(a).length&&!(f.iceUntil>game.clock))continue;
       const p=pos(f).clone();
       p.y+=f.prop?(f.body.userData.animate?2.85:1.5):1.55;
       p.project(camera);
@@ -574,16 +544,16 @@ export function battlefield({scene,camera,player,foes,terrain,obstacles,game,not
         document.body.append(node);tags.set(f,node);
       }
       node.style.transform='translate(-50%,-100%) translate('+Math.round((1+p.x)*innerWidth/2)+'px,'+Math.round((1-p.y)*innerHeight/2)+'px)';
-      const html=(f.prop?f.kind+' '+Math.ceil(f.hp):f.flee?'黃金哥布林':'')+
+      const html=(f.prop?f.kind+' '+Math.ceil(f.hp):'')+
         (f.maxHp?'<i style="width:'+Math.max(0,Math.min(100,f.hp/f.maxHp*100))+'%"></i>':'')+
         (f.iceUntil>game.clock?'凍結 ':'')+Object.entries(a).map(([k,s])=>'<b style="color:#'+colors[k].toString(16)+';opacity:'+Math.min(1,Math.max(.3,s.until-game.clock))+'">'+labels[k]+s.n+'</b>').join(' ');
       if(node.dataset.html!==html){node.innerHTML=html;node.dataset.html=html;}
     }
     for(const [f,node] of tags)if(!visible.has(f)){node.remove();tags.delete(f);}
   }
-  return {get edge(){return limit;},get maze(){return mazeWalls.length>0;},clearMaze,props,reset,start,update,draw,bosses,dead,phaseDamage,area,visual,thermal,wall,strike,movement,
+  return {get edge(){return limit;},get maze(){return mazeWalls.length>0;},clearMaze,props,reset,update,draw,bosses,dead,phaseDamage,area,visual,thermal,wall,strike,movement,
     addDamage(k,n){damageLog[k]=(damageLog[k]??0)+n;},
-    speed:()=> (slow>t?.7:1)*(1+(run?.haste??0)),
+    speed:()=> slow>t?.7:1,
     protected:f=>f.portalShield>t,
     defense:f=>(has('守護')?.75:1)*(linked(f)?.8:1),
     attack:()=>invincible>t?0:has('力量')?1.25:1,

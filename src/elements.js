@@ -2,10 +2,18 @@ import * as T from 'three';
 
 const lifetime={metal:6,wood:8,water:6,fire:5,earth:8};
 export const colors={metal:0xffdb62,wood:0x70ea88,water:0x66dcff,fire:0xff653d,earth:0xe1ad70};
+export const elementIcons={metal:'⚡',wood:'🪵',water:'❄️',fire:'🔥',earth:'🪨'};
 const source={water:'metal',wood:'water',fire:'wood',earth:'fire',metal:'earth'};
+const successors=Object.fromEntries(Object.entries(source).map(([next,prev])=>[prev,next]));
+export function reactionHint(f,previous,now){
+  const next=successors[previous];
+  const aura=f?.auraStacks?.[previous];
+  return next && aura?.n>0 && aura.until>now && !(f.reactions?.[next]>now) ? next : null;
+}
 const reactions={water:'雷霆傳導',wood:'萬物復甦',fire:'野火燎原',earth:'熔岩爆裂',metal:'天雷地動'};
 const pos=f=>f.body.position;
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+export const reactionGuide=Object.entries(source).map(([to,from])=>({from,to,name:reactions[to]}));
 export const stacks=(f,k)=>f.auraStacks?.[k]?.n??0;
 
 export function setupElements({game,player,foes,terrain,hit,heal,visual,area,notify}){

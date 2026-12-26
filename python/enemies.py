@@ -28,10 +28,16 @@ def enemy_spawn_position(terrain, kind, x, z, arena_radius, foes, player):
     return terrain.spawn_position(x, z, radius, arena_radius, occupied=occupied)
 
 
-def spawn_stats(enemy_id, stage, index, difficulty='normal', strength=1):
+NORMAL_BOSS_HP = (580, 750, 900, 1050, 1200, 800, 1450)
+
+
+def spawn_stats(enemy_id, stage, index, difficulty='normal', strength=1, campaign_boss=False):
     kind = enemyTypes[enemy_id]
     multiplier = DIFFICULTIES[difficulty]['hp'] * strength
-    return floor(kind['hp'] * (1 + stage * .073) * multiplier + .5), .18 + index * .24, 1 if index % 2 else -1
+    hp = floor(kind['hp'] * (1 + stage * .073) * multiplier + .5)
+    if campaign_boss and enemy_id == 'warden' and difficulty == 'normal' and 0 <= stage < len(NORMAL_BOSS_HP):
+        hp = NORMAL_BOSS_HP[stage]
+    return hp, .18 + index * .24, 1 if index % 2 else -1
 
 
 def enemy_phase(enemy_id, hp, max_hp):

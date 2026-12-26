@@ -1,3 +1,4 @@
+import {disposeSlash} from './anime-slashes.js';
 import {makeRockBurst,makeTargetMist,makeLifeDrainPulse,makeDrainRay} from './spell-objects.js';
 import {attachLibraryEffect,disposeLibraryEffect,usesOriginalLibraryEffect} from './library-vfx.js';
 import {ceremonyCue,ceremonyForms,createCeremony} from './ceremony-effects.js';
@@ -145,6 +146,7 @@ export function setupAbilities({scene,player,foes,hurt:onHurt,elementPush,heal,g
   function dispose(group) {
     for(const callback of callbacks.get(group)??[]) callback.destroy();
     callbacks.delete(group);
+    disposeSlash(group);
     disposeLibraryEffect(group);
     scene.remove(group);
     const geometries=new Set(),materials=new Set();

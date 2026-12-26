@@ -1,6 +1,10 @@
 import {python,pythonTuple} from './python-runtime.js';
 
 export const [spells,categories,defaultLoadout,maxEquipped]=JSON.parse(python.spell_catalog());
+const poisonSkills=new Set(['snare','venom','acid','sporemine','miasma','siphon','plague']);
+export function poisonScale(id,kind='direct'){
+  return kind==='periodic'||(kind==='direct'&&poisonSkills.has(id))?1.15:1;
+}
 const extras={
   spark:'附加兩層感電',magnet:'感電牽引 +50%',anvil:'消耗感電，每層易傷 +5% 持續 6 秒',
   platinum:'第二輪向感電目標附近彈射雷電',brass:'格擋反加兩層感電',ironrain:'末輪引爆感電，每層 8 傷害',
