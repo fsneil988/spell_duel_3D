@@ -318,3 +318,12 @@ body:not(.gestureMode) #ultMeter.unity strong:before{content:'7 · '}
 #prismAim svg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:62px;fill:none;stroke:#fffade;stroke-width:1.45;filter:drop-shadow(0 0 2px black) drop-shadow(0 0 3px #302045)}
 #prismAim div{position:absolute;bottom:8%;left:50%;transform:translateX(-50%);background:#100925cd;padding:8px 20px;border-radius:18px;border:1px solid #d5cfff50}
 body:not(.play) #prismAim,body:has(#overlay:not([hidden])) #prismAim{display:none}
+
+#prismFocus{position:fixed;inset:0;pointer-events:none;z-index:3}
+#prismFocus.gather{mask-image:radial-gradient(ellipse 35% 50%,transparent 34%,black 96%);animation:prismDefocus 1.2s ease-out both}
+@keyframes prismDefocus{from{backdrop-filter:blur(0)}to{backdrop-filter:blur(7px) brightness(.53)}}
+#prismFocus.strike{background:radial-gradient(ellipse,#fff 10%,#fffbe2ad 65%,transparent);animation:prismFlash .21s ease-out both}
+#prismFocus.strike:after{content:'';position:absolute;inset:-20%;background:repeating-conic-gradient(#fff 0deg .35deg,transparent .5deg 4deg,#aafaff 4.2deg 4.35deg,transparent 4.5deg 7deg);mask-image:radial-gradient(ellipse,transparent 24%,black 65%);animation:prismRush .21s ease-out}
+@keyframes prismFlash{from{opacity:.76}to{opacity:0}}
+@keyframes prismRush{to{transform:scale(1.48)}}
+body:has(#overlay:not([hidden])) #prismFocus{display:none}
