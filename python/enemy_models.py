@@ -598,7 +598,7 @@ def ronin_pose(stride,moving,windup,elapsed,breath):
 
 def ashigaru(rig, body, ranged=False):
     """Outpost foot soldiers share a laced cuirass and striped field trousers."""
-    ochre, silk, rust = 0xd8a153, 0xf6ce85, 0x964337
+    ochre, rust = 0xd8a153, 0x964337
     iron, lacquer, cord = 0x3c3434, 0x542a23, 0xf2cd8d
     skin, hair = 0xb07653, 0x2c201d
     body.hull(ochre,ZERO,[(-.21,.208,.156),(.06,.19,.152),(.313,.258,.169),
@@ -1880,11 +1880,11 @@ def tiger_champion(rig,body):
                        (s*.049,.095+.052*j,.181-.033*j,.002)])
         arm=Bone(rig,'tigerArm'+str(s),(s*.324,.416,0))
         # Overlapping striped shoulder panels follow the punching arm.
-        for j,(y,r) in enumerate([(.146,.073),(.117,.133),(.058,.177),(.029,.185),(-.06,.196),(-.096,.201)]):
-            if j:
-                arm.hull(INK if j in (3,5) else TIGER_GOLD,ZERO,
-                         [(y,r,r+.013),(last_y,last_r,last_r+.013)],24,(0,0,-s*.34))
-            last_y,last_r=y,r
+        panels = [(.146,.073),(.117,.133),(.058,.177),(.029,.185),(-.06,.196),(-.096,.201)]
+        for j, (y, r) in enumerate(panels[1:], 1):
+            last_y, last_r = panels[j-1]
+            arm.hull(INK if j in (3,5) else TIGER_GOLD,ZERO,
+                     [(y,r,r+.013),(last_y,last_r,last_r+.013)],24,(0,0,-s*.34))
         arm.oval(TAN,(0,-.025,0),(.136,.149,.149))
         arm.oval(TAN,(0,-.187,0),(.118,.209,.125))
         fore=Bone(rig,'tigerFist'+str(s),(0,-.333,0),'tigerArm'+str(s))

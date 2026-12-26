@@ -45,8 +45,7 @@ def shrineCue(t):
     opening = infiniteDomainCue(t)
 
     def animate_1(_argument_0):
-        _value_2 = _argument_0
-        time = get(_value_2, 'time')
+        time = get(_argument_0, 'time')
         return 0 if t < time else exp(-(t - time) * 12)
     wave = max(0, *sequence_map(shrineWaves, animate_1))
     return Record({'color': 0xe74254, 'shadow': opening.shadow, 'flash': max(opening.flash * 0.78, wave * 0.24), 'shake': opening.shake + wave * 0.54, 'fov': opening.fov})
@@ -149,9 +148,8 @@ def monument(group, radius):
     return animate_4
 
 def streak(group, wave, _argument_2, radius, number):
-    _value_5 = _argument_2
-    angle = get(_value_5, 'angle')
-    offset = get(_value_5, 'offset')
+    angle = get(_argument_2, 'angle')
+    offset = get(_argument_2, 'offset')
     trace = bladeRibbon(group, angle, offset, radius, wave.width, 0.058 + number * 0.002, 0, 1)
     blade = bladeRibbon(group, angle, offset, radius, 1.66, 0.78 + remainder(number, 3) * 0.38, (1 if remainder(number, 2) else -1) * 0.89, 0)
     ghost = bladeRibbon(group, angle, offset, radius, 1.13, 1.18 + remainder(number, 3) * 0.38, (1 if remainder(number, 2) else -1) * 1.1, 0)
@@ -168,8 +166,7 @@ def streak(group, wave, _argument_2, radius, number):
     return animate_6
 
 def shrineDomainArt(group, spell, source):
-    _value_7 = spell
-    range = get(_value_7, 'range')
+    range = get(spell, 'range')
     drawBackdrop = invoke(infiniteDomainArt, group, spell, source, Record({'timing': Record({'open': 0.51, 'close': 3.32, 'end': shrineEnd, 'beats': sequence_map(shrineWaves, lambda wave, *_unused: wave.time)}), 'tint': 0xff4e64}))
     drawMonument = monument(group, range)
     lanes = sequence_flatMap(shrineWaves, lambda wave, i, *_unused: sequence_map(patterns.get(wave), lambda lane, j, *_unused: streak(group, wave, lane, range, i + j)))

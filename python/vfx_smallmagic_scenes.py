@@ -1,6 +1,6 @@
 """Smallmagic scenes spell geometry and animation."""
 from vfx_bridge import (
-    _mapper, MISSING, Record, absent, array_from, atan2, construct, cos, floor, get, hypot,
+    _mapper, MISSING, Record, absent, array_from, atan2, construct, cos, get, hypot,
     loop_range, pi, remainder, sequence_map, sin,
 )
 from smallmagic_frames import smallmagic_frame
@@ -65,10 +65,9 @@ fragmentShader = """
 """
 
 def buildStage(group, spell, source):
-    _value_69 = spell
-    color = get(_value_69, 'color')
-    range = get(_value_69, 'range')
-    form = get(_value_69, 'form')
+    color = get(spell, 'color')
+    range = get(spell, 'range')
+    form = get(spell, 'form')
     _value_70 = smallMagicStyle(form)
     accent = get(_value_70, 1)
     map = get(_value_70, 6)
@@ -134,21 +133,19 @@ def buildStage(group, spell, source):
     return Record({'group': group, 'origin': origin, 'radius': radius, 'color': color, 'accent': accent, 'plane': plane, 'floor': floor, 'paint': paint, 'glow': glow, 'link': link, 'embers': embers, 'drawWithClock': drawWithClock})
 
 def cone(fx, cold):
-    _value_72 = fx
-    glow = get(_value_72, 'glow')
-    plane = get(_value_72, 'plane')
-    radius = get(_value_72, 'radius')
+    glow = get(fx, 'glow')
+    plane = get(fx, 'plane')
+    radius = get(fx, 'radius')
     sheets = array_from(Record({'length': 3}), lambda *_unused: plane(2 if cold else 1))
     flecks = array_from(Record({'length': 12}), lambda _, i, *_unused: glow(('trace' if remainder(i, 3) else 'smoke') if cold else 'slash'))
     key = 'frost' if cold else 'wind'
     return lambda t, *_unused: smallmagic_frame('cone', t, key, cold, sheets, radius, flecks)
 
 def strata(fx, earth):
-    _value_73 = fx
-    group = get(_value_73, 'group')
-    plane = get(_value_73, 'plane')
-    radius = get(_value_73, 'radius')
-    glow = get(_value_73, 'glow')
+    group = get(fx, 'group')
+    plane = get(fx, 'plane')
+    radius = get(fx, 'radius')
+    glow = get(fx, 'glow')
     cluster = construct(T.Group)
     group.add(cluster)
     stone = construct(T.MeshStandardMaterial, Record({'color': 0x6d4a3b if earth else 0x603e53, 'roughness': 0.85, 'emissive': 0xff995d if earth else 0xfc7f94, 'emissiveIntensity': 0.29, 'flatShading': True}))
@@ -165,13 +162,11 @@ def strata(fx, earth):
     return lambda t, length, *_unused: smallmagic_frame('strata', t, length, earth, chips, radius, cluster, cracks, dust, beam)
 
 def thunder(fx, chain):
-    _value_75 = fx
-    origin = get(_value_75, 'origin')
-    group = get(_value_75, 'group')
-    radius = get(_value_75, 'radius')
-    glow = get(_value_75, 'glow')
-    floor = get(_value_75, 'floor')
-
+    origin = get(fx, 'origin')
+    group = get(fx, 'group')
+    radius = get(fx, 'radius')
+    glow = get(fx, 'glow')
+    floor = get(fx, 'floor')
     def animate_76(_, branch):
 
         def animate_77(_, i):
@@ -192,11 +187,10 @@ def thunder(fx, chain):
     return lambda t, *_unused: smallmagic_frame('thunder', t, chain, paths, javelin, origin, edge, floorGlow, radius, flash)
 
 def salvo(fx, red):
-    _value_78 = fx
-    glow = get(_value_78, 'glow')
-    floor = get(_value_78, 'floor')
-    origin = get(_value_78, 'origin')
-    radius = get(_value_78, 'radius')
+    glow = get(fx, 'glow')
+    floor = get(fx, 'floor')
+    origin = get(fx, 'origin')
+    radius = get(fx, 'radius')
     reticle = floor(0 if red else 4)
     bolts = array_from(Record({'length': 3 if red else 9}), lambda _, i, *_unused: glow('trace' if remainder(i, 3) else 'flash', 0xff4c6c if red else 0xb8a2ff))
     return lambda t, *_unused: smallmagic_frame('salvo', t, red, reticle, radius, bolts, origin)
@@ -223,12 +217,11 @@ def configure(dependencies):
     TAU = pi * 2
 
     def animate_35(fx):
-        _value_36 = fx
-        glow = get(_value_36, 'glow')
-        floor = get(_value_36, 'floor')
-        embers = get(_value_36, 'embers')
-        origin = get(_value_36, 'origin')
-        radius = get(_value_36, 'radius')
+        glow = get(fx, 'glow')
+        floor = get(fx, 'floor')
+        embers = get(fx, 'embers')
+        origin = get(fx, 'origin')
+        radius = get(fx, 'radius')
         flame = glow('flame')
         core = glow('flash', 0xfff5bc)
         sparks = embers(16, 'spark')
@@ -243,11 +236,10 @@ def configure(dependencies):
         return cone(fx, False)
 
     def animate_39(fx):
-        _value_40 = fx
-        group = get(_value_40, 'group')
-        floor = get(_value_40, 'floor')
-        glow = get(_value_40, 'glow')
-        radius = get(_value_40, 'radius')
+        group = get(fx, 'group')
+        floor = get(fx, 'floor')
+        glow = get(fx, 'glow')
+        radius = get(fx, 'radius')
         seal = floor(4)
 
         def animate_41(_, i):
@@ -264,13 +256,12 @@ def configure(dependencies):
         return lambda t, *_unused: smallmagic_frame('bloom', t, seal, radius, flora)
 
     def animate_42(fx):
-        _value_43 = fx
-        group = get(_value_43, 'group')
-        plane = get(_value_43, 'plane')
-        floor = get(_value_43, 'floor')
-        glow = get(_value_43, 'glow')
-        radius = get(_value_43, 'radius')
-        origin = get(_value_43, 'origin')
+        group = get(fx, 'group')
+        plane = get(fx, 'plane')
+        floor = get(fx, 'floor')
+        glow = get(fx, 'glow')
+        radius = get(fx, 'radius')
+        origin = get(fx, 'origin')
         basin = floor(0, 0xa667ff)
         halo = plane(0)
         hollow = construct(T.Mesh, construct(T.SphereGeometry, 1, 28, 18), construct(T.MeshBasicMaterial, Record({'color': 0x09071a})))
@@ -280,11 +271,9 @@ def configure(dependencies):
         return lambda t, *_unused: smallmagic_frame('well', t, halo, origin, radius, hollow, basin, flecks, rupture)
 
     def animate_44(fx):
-        _value_45 = fx
-        radius = get(_value_45, 'radius')
-        glow = get(_value_45, 'glow')
-        floor = get(_value_45, 'floor')
-
+        radius = get(fx, 'radius')
+        glow = get(fx, 'glow')
+        floor = get(fx, 'floor')
         def spiral(index):
             points = []
             for step in loop_range(39):
@@ -299,11 +288,10 @@ def configure(dependencies):
         return lambda t, *_unused: smallmagic_frame('funnel', t, spirals, foot, radius, mist)
 
     def animate_47(fx):
-        _value_48 = fx
-        radius = get(_value_48, 'radius')
-        floor = get(_value_48, 'floor')
-        link = get(_value_48, 'link')
-        glow = get(_value_48, 'glow')
+        radius = get(fx, 'radius')
+        floor = get(fx, 'floor')
+        link = get(fx, 'link')
+        glow = get(fx, 'glow')
         dial = floor(4, 0xffd395)
 
         def animate_49(_, i):
@@ -315,12 +303,11 @@ def configure(dependencies):
         return lambda t, *_unused: smallmagic_frame('clock', t, dial, radius, hand, ticks, ghosts)
 
     def animate_50(fx):
-        _value_51 = fx
-        origin = get(_value_51, 'origin')
-        group = get(_value_51, 'group')
-        plane = get(_value_51, 'plane')
-        radius = get(_value_51, 'radius')
-        glow = get(_value_51, 'glow')
+        origin = get(fx, 'origin')
+        group = get(fx, 'group')
+        plane = get(fx, 'plane')
+        radius = get(fx, 'radius')
+        glow = get(fx, 'glow')
         cut = construct(T.Group)
         group.add(cut)
         cut.position.copy(origin).multiplyScalar(0.46)
@@ -341,12 +328,11 @@ def configure(dependencies):
         return strata(fx, True)
 
     def animate_54(fx):
-        _value_55 = fx
-        group = get(_value_55, 'group')
-        floor = get(_value_55, 'floor')
-        plane = get(_value_55, 'plane')
-        paint = get(_value_55, 'paint')
-        radius = get(_value_55, 'radius')
+        group = get(fx, 'group')
+        floor = get(fx, 'floor')
+        plane = get(fx, 'plane')
+        paint = get(fx, 'paint')
+        radius = get(fx, 'radius')
         roof = paint(group, construct(T.SphereGeometry, 1, 40, 24, 0, TAU, 0, pi / 2), 3, 0xd963b7)
         roof.position.y = 0.05
         boundary = floor(0)
@@ -354,11 +340,10 @@ def configure(dependencies):
         return lambda t, *_unused: smallmagic_frame('dome', t, roof, radius, boundary, cuts)
 
     def animate_56(fx):
-        _value_57 = fx
-        floor = get(_value_57, 'floor')
-        plane = get(_value_57, 'plane')
-        radius = get(_value_57, 'radius')
-        glow = get(_value_57, 'glow')
+        floor = get(fx, 'floor')
+        plane = get(fx, 'plane')
+        radius = get(fx, 'radius')
+        glow = get(fx, 'glow')
         rings = array_from(Record({'length': 3}), lambda _, i, *_unused: floor(0 if remainder(i, 2) else 4))
         beam = plane(5, 0xff6a69)
         flash = glow('flash')
@@ -373,13 +358,12 @@ def configure(dependencies):
         return thunder(fx, True)
 
     def animate_60(fx):
-        _value_61 = fx
-        group = get(_value_61, 'group')
-        paint = get(_value_61, 'paint')
-        link = get(_value_61, 'link')
-        glow = get(_value_61, 'glow')
-        radius = get(_value_61, 'radius')
-        origin = get(_value_61, 'origin')
+        group = get(fx, 'group')
+        paint = get(fx, 'paint')
+        link = get(fx, 'link')
+        glow = get(fx, 'glow')
+        radius = get(fx, 'radius')
+        origin = get(fx, 'origin')
         sentinel = construct(T.Group)
         group.add(sentinel)
         sentinel.rotation.y = atan2(origin.x, origin.z) + pi
@@ -404,12 +388,11 @@ def configure(dependencies):
         return lambda t, *_unused: smallmagic_frame('giant', t, sentinel, head, helm, chest, hammer, joints, headFlare, impact, radius)
 
     def animate_63(fx):
-        _value_64 = fx
-        group = get(_value_64, 'group')
-        paint = get(_value_64, 'paint')
-        floor = get(_value_64, 'floor')
-        radius = get(_value_64, 'radius')
-        glow = get(_value_64, 'glow')
+        group = get(fx, 'group')
+        paint = get(fx, 'paint')
+        floor = get(fx, 'floor')
+        radius = get(fx, 'radius')
+        glow = get(fx, 'glow')
         shield = paint(group, construct(T.SphereGeometry, 1, 36, 25), 3, 0x7edbed)
         circuit = floor(0, 0x9cedef)
         sparks = array_from(Record({'length': 8}), lambda *_unused: glow('spark'))
@@ -422,12 +405,11 @@ def configure(dependencies):
         return salvo(fx, True)
 
     def animate_67(fx):
-        _value_68 = fx
-        glow = get(_value_68, 'glow')
-        origin = get(_value_68, 'origin')
-        plane = get(_value_68, 'plane')
-        floor = get(_value_68, 'floor')
-        radius = get(_value_68, 'radius')
+        glow = get(fx, 'glow')
+        origin = get(fx, 'origin')
+        plane = get(fx, 'plane')
+        floor = get(fx, 'floor')
+        radius = get(fx, 'radius')
         bird = plane(1, 0xa6f4ff)
         streak = glow('trace', 0xc1ebff)
         shock = floor(4)

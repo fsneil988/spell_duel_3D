@@ -135,9 +135,8 @@ def ceremonyCue(form, t):
     return Record({'color': color, 'shadow': shadow, 'flash': flash, 'shake': shake, 'fov': fov})
 
 def createCeremony(group, spell, duration, source):
-    _value_3 = spell
-    form = get(_value_3, 'form')
-    range = get(_value_3, 'range')
+    form = get(spell, 'form')
+    range = get(spell, 'range')
     radius = min(range, 6.7)
     color = 0xe04e80 if form == 'rift' else 0xff8839
     target = construct(T.Vector3)

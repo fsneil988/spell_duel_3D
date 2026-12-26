@@ -25,8 +25,8 @@ npm start
 - `python/physics.py` 處理角色移動、二段跳、閃避、傳送與障礙物碰撞。
 - `python/game_state.py` 管理對局狀態、生命、護盾、冷卻、施法佇列、訓練木樁統計及裝備規則。
 - `python/spell_data.py` 定義技能與原始威力參數。欄位手勢由 `src/gestures.js` 定義。金、木、水、火、土各 10 招，木系包含風與毒。空間與混沌共用一個分類。一般特殊技能、異界招式與大招的戰鬥規則分別由 `standard_combat.py`、`ability_casts.py` 和 `src/ultimates.js` 執行。
-- `python/spell_timing.py` 提供傷害與演出共用時序。`presentation.py` 計算角色姿勢、儀式特效、飛矢、碎石和毒雨的關鍵畫面。`model_config.py` 提供人物裝飾、場地造型與關卡配置。
-- 瀏覽器端 JavaScript 負責 Three.js 網格、材質、Shader、UI、輸入與手勢辨識。部分既有自寫特效的繪製與動畫仍在 JavaScript，原始 00GameDevs 檔案由瀏覽器原樣執行。
+- `python/spell_timing.py` 提供傷害與演出共用時序。`presentation.py` 計算角色姿勢、儀式特效、飛矢、碎石和毒雨的關鍵畫面。`model_config.py` 提供場地造型與關卡配置。
+- 瀏覽器端 JavaScript 負責 Three.js 網格、材質、Shader、UI、輸入與手勢辨識。部分既有自寫特效的繪製與動畫仍在 JavaScript，00GameDevs 特效共用相同的渲染程式，各自保留預設參數。隕石和地面冰凍使用獨立的渲染程式。
 
 ## 驗證
 

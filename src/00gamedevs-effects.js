@@ -13614,25 +13614,6 @@ const presets = {
       "arcane"
     ]
   },
-  "smoke-column": {
-    "id": "smoke-column",
-    "lifecycle": {
-      "start": 0.5,
-      "end": 1.2
-    },
-    "name": "湧升煙柱",
-    "english": "Billowing Smoke Column",
-    "category": "smoke",
-    "color": "#aeb9cb",
-    "description": "一團團煙往上冒，越高越散，也慢慢變淡。",
-    "tags": "煙 環境 燃燒 煙柱 Smoke column",
-    "maxParticles": 128,
-    "kind": 5,
-    "variant": 0,
-    "duration": 5,
-    "burst": false,
-    "seed": 192927
-  },
   "ground-fog": {
     "id": "ground-fog",
     "lifecycle": {
@@ -13910,39 +13891,6 @@ const presets = {
     "previewTime": 1.2,
     "thumbnailTime": 1.2
   },
-  "revival-bloom": {
-    "id": "revival-bloom",
-    "quantity": {
-      "min": 1,
-      "max": 28,
-      "default": 14,
-      "label": "光瓣數量",
-      "unit": "片",
-      "help": "上下兩層光瓣的總數，調整後保持環形分布與向上綻放。"
-    },
-    "lifecycle": {
-      "start": 0.22,
-      "end": 0.99
-    },
-    "name": "生機光綻",
-    "english": "Vitality Blossom",
-    "category": "burst",
-    "color": "#ff8fbd",
-    "description": "柔光從低處聚起，再像花朵往上綻放，適合復活或補血。",
-    "tags": "復活 復甦 治療 生命 自然 Nature 聖光 Light 生命回綻 Revival bloom",
-    "maxParticles": 512,
-    "kind": 3,
-    "variant": 9,
-    "duration": 2.2,
-    "burst": true,
-    "seed": 404228,
-    "schools": [
-      "nature",
-      "light"
-    ],
-    "previewTime": 1,
-    "thumbnailTime": 1
-  },
   "frost-lance-rain": {
     "id": "frost-lance-rain",
     "spread": {
@@ -14095,27 +14043,53 @@ const presets = {
     "description": "藍白刀光掃出接近一整圈，停留一下後，尾巴追上前端並消失。",
     "tags": "斬擊 迴旋 刀光 劍氣 藍色 奧術 slash sweep sword blade arc azure spin arcane 蒼藍迴旋斬 Azure Sweep"
   },
-  "ice-shard": {
-    "id": "ice-shard",
+  "dust-devil": {
+    "id": "dust-devil",
     "lifecycle": {
-      "start": 0.35,
-      "end": 0.8
+      "start": 1.7,
+      "end": 1.4
     },
-    "name": "霜晶飛矢",
-    "english": "Frostcrystal Dart",
-    "category": "projectile",
-    "color": "#b3dcff",
-    "description": "一簇尖冰向前飛，身後掉落旋轉的小冰塊與細霜。",
-    "tags": "冰 魔法 射擊 冰晶彈 Ice shard",
-    "maxParticles": 512,
-    "kind": 0,
-    "variant": 2,
+    "name": "飛砂風旋",
+    "english": "Sand-Swept Vortex",
+    "category": "vortex",
+    "color": "#dcbb87",
+    "description": "一圈圈沙塵交錯往上捲，中央留著空隙，旁邊有砂石飛動。",
+    "tags": "沙 土 龍捲風 沙漠 卡通 賽璐璐 沙塵旋風 Dust devil",
+    "maxParticles": 1024,
+    "kind": 4,
+    "variant": 1,
     "duration": 5,
     "burst": false,
-    "seed": 27561,
+    "seed": 165366,
+    "renderStyle": "toon",
     "schools": [
-      "ice"
+      "sand"
     ]
+  },
+  "electric-magic-arrow-strike": {
+    "id": "electric-magic-arrow-strike",
+    "name": "金刃雷矢",
+    "english": "Golden-Bladed Lightning Arrow",
+    "category": "projectile",
+    "kind": 0,
+    "variant": 7,
+    "schools": [
+      "storm"
+    ],
+    "color": "#ffd36a",
+    "seed": 829646,
+    "duration": 5,
+    "burst": false,
+    "maxParticles": 256,
+    "defaultDensity": 0.5,
+    "lifecycle": {
+      "start": 1.2,
+      "end": 1.4
+    },
+    "previewTime": 1.15,
+    "thumbnailTime": 1.15,
+    "description": "金色箭身纏著閃電往前飛，打中時炸出雷光與兩道光圈。",
+    "tags": "雷光 魔箭 雷電 魔法箭 蓄力 命中 弓箭 投射物 電擊 電流 金色 electric magic arrow strike lightning charge impact projectile golden 雷光魔箭 Electric Magic Arrow Strike"
   }
 };
 
@@ -14125,4 +14099,12 @@ export function createLibraryEffect(id, options) {
 
 export function libraryPresetDuration(id) {
   return presets[id]?.duration;
+}
+
+// The standalone exports supply these defaults before applying caller overrides.
+export function createOriginalEffect(id, defaults, options) {
+  return createLibraryEffect(id, {
+    speed: 1, detail: 1, color: presets[id].color, size: 1, density: .5,
+    ...defaults, ...options
+  });
 }

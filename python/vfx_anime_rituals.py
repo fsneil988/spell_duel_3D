@@ -164,9 +164,8 @@ def guanyinArt(group, spell):
         gold.emissiveIntensity = 0.48 + appear * 0.46
         halo.rotation.z = t * 0.13
         for _entry in enumerate(arms):
-            _value_7 = _entry
-            i = get(_value_7, 0)
-            _value_8 = get(_value_7, 1)
+            i = get(_entry, 0)
+            _value_8 = get(_entry, 1)
             upper = get(_value_8, 'upper')
             lower = get(_value_8, 'lower')
             palm = get(_value_8, 'palm')
@@ -206,8 +205,7 @@ def guanyinArt(group, spell):
 def compassArt(group, spell):
     _value_9 = ritualTiming.compass
     end = get(_value_9, 'end')
-    _value_10 = spell
-    range = get(_value_10, 'range')
+    range = get(spell, 'range')
     floor = construct(T.Mesh, construct(T.PlaneGeometry, range * 2.23, range * 2.23), construct(T.ShaderMaterial, Record({'uniforms': Record({'strength': Record({'value': 0}), 'front': Record({'value': 0})}), 'side': T.DoubleSide, 'blending': T.AdditiveBlending, 'transparent': True, 'depthWrite': False, 'toneMapped': False, 'vertexShader': 'varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', 'fragmentShader': """varying vec2 p;uniform float strength,front;
           float band(float x,float w){return exp(-abs(x)/w);}
           void main(){
@@ -241,9 +239,8 @@ def compassArt(group, spell):
         floor.material.uniforms.strength.value = rise
         marks = coalesce(get(group.userData, 'compassTargets'), lambda: [])
         for _entry in enumerate(targets):
-            _value_12 = _entry
-            i = get(_value_12, 0)
-            _value_13 = get(_value_12, 1)
+            i = get(_entry, 0)
+            _value_13 = get(_entry, 1)
             marker = get(_value_13, 'marker')
             flash = get(_value_13, 'flash')
             mark = get(marks, i)

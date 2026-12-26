@@ -85,7 +85,7 @@ test('tap latches aim, hold releases, and flyby cuts to a perpendicular visual-o
   tick(2);
   const spectator=camera.position.clone();
   assert.ok(camera.getWorldDirection(new V()).dot(forward)<-.9);
-  tick(19);
+  tick(36);
   assert.equal(prism.phase,'flight');
   assert.ok(camera.position.distanceTo(spectator)<1e-5);
   assert.ok(camera.getWorldDirection(new V()).dot(forward)>.9);
@@ -111,11 +111,11 @@ test('tap latches aim, hold releases, and flyby cuts to a perpendicular visual-o
   assert.equal(prism.phase,'flight');
   assert.equal(consumed,2);
   prism.clear();
-  // Near-wall shots use shorter cuts.
+  // Near-wall shots still get the full pass, then a shorter replay.
   prism.begin(false,{body:{position:new V(0,1.65,29)}});
   tick(15);
   prism.release();
-  tick(11);
+  tick(41);
   assert.equal(prism.phase,'flight');
   tick(1);
   assert.equal(prism.phase,'replay');
@@ -128,4 +128,50 @@ test('tap latches aim, hold releases, and flyby cuts to a perpendicular visual-o
   prism.release();
   assert.equal(prism.phase,'aim');
   prism.clear();
+});
+
+
+test('boss close-up defers impact, tracks the head, and never replays damage',t=>{
+  const original=globalThis.document;
+  t.after(()=>{if(original)globalThis.document=original;else delete globalThis.document;});
+  globalThis.document={createElement:()=>({lastElementChild:{}}),
+    body:{append(){},classList:{add(){},remove(){}}}};
+  for(const distance of [1.3,12]){
+    const camera=new PerspectiveCamera(62,1.5);
+    const player=new V(0,1.65,14);
+    const bosses=[distance,distance+8].map(d=>({
+      boss:true,collisionRadius:1,collisionHeight:3.5,body:{position:new V(0,1.65,14-d)},damage:0
+    }));
+    const prism=setupPrism({scene:new Scene(),camera,player,avatar:{setVisible(){}},foes:bosses,
+      renderer:{getDrawingBufferSize(v){v.set(800,600);}},world:{edge:29,strike(){}},
+      hurt(f,n){f.damage+=n;},consume(){},done(){}});
+    const tick=n=>{for(let i=0;i<n;i++)prism.update(.05,.0025,null,false);};
+    prism.begin(false,bosses[0]);
+    tick(10);prism.release();
+    tick(20);
+    assert.ok(camera.position.z>bosses[0].body.position.z&&camera.position.z<player.z);
+    tick(22);
+    assert.equal(prism.phase,'focus');
+    tick(23);
+    assert.equal(prism.phase,'focus');
+    assert.equal(bosses[0].damage,0);
+    tick(1);
+    assert.equal(prism.phase,'pierce');
+    tick(1);
+    assert.equal(bosses[0].damage,900);
+    tick(6);
+    assert.equal(prism.phase,'replay');
+    assert.equal(bosses[1].damage,900);
+    tick(30);
+    assert.equal(prism.active,false);
+    assert.deepEqual(bosses.map(f=>f.damage),[900,900]);
+    assert.equal(camera.fov,62);
+    prism.begin(false,bosses[0]);tick(10);prism.release();tick(45);
+    prism.clear();
+    assert.equal(prism.active,false);
+    assert.equal(camera.fov,62);
+    prism.begin(false,bosses[0]);prism.mouse(700,0);tick(10);prism.release();tick(42);
+    assert.equal(prism.phase,'replay');
+    prism.clear();
+  }
 });
