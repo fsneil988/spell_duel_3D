@@ -156,9 +156,8 @@ def particleCloud(group, map, color, count):
     return array_from(Record({'length': count}), lambda _, index, *_unused: Record({'item': sprite(group, map, color if remainder(index, 4) else 0xfff0d2), 'angle': index * 2.39996323, 'seed': remainder(index * 17, 23) / 23}))
 
 def chaosImpact(group, id, _argument_2):
-    _value_1 = _argument_2
-    color = get(_value_1, 'color')
-    range = get(_value_1, 'range')
+    color = get(_argument_2, 'color')
+    range = get(_argument_2, 'range')
     style, duration, accent, width, height = spells[id]
     tint = construct(T.Color, color)
     plane = construct(T.PlaneGeometry, 2, 2)

@@ -165,9 +165,8 @@ def dismantleArt(group):
         draw(sliver, t, alpha)
         draw(tail, t, alpha * 0.9)
         for _entry in enumerate(cuts):
-            _value_9 = _entry
-            i = get(_value_9, 0)
-            _value_10 = get(_value_9, 1)
+            i = get(_entry, 0)
+            _value_10 = get(_entry, 1)
             streak = get(_value_10, 'streak')
             dust = get(_value_10, 'dust')
             slashTime = launch + travel * (i + 1) / 5
@@ -210,9 +209,8 @@ def cleaveArt(group):
         snap.scale.set(1.46, 1.85, 1)
         snap.material.opacity = flash + (span(t, 0.61, 0.647, 0.67, 0.79) * 0.54 if contact else 0)
         for _entry in enumerate(cuts):
-            _value_14 = _entry
-            i = get(_value_14, 0)
-            _value_15 = get(_value_14, 1)
+            i = get(_entry, 0)
+            _value_15 = get(_entry, 1)
             dark = get(_value_15, 'dark')
             white = get(_value_15, 'white')
             age = t - beats[floor(i / 2)]

@@ -1,5 +1,5 @@
 """Spell finish spell geometry and animation."""
-from vfx_bridge import MISSING, Number, Record, array_from, atan2, coalesce, construct, cos, exp, floor, get, pi, remainder, sequence_indexOf, sin
+from vfx_bridge import MISSING, Number, Record, array_from, atan2, coalesce, construct, cos, exp, get, pi, remainder, sequence_indexOf, sin
 getProfile = lambda id, *_unused: coalesce(profiles.get(id), lambda: smallMagicStyle(coalesce(get(smallMagicSpells, id), lambda: get(otherworldSpells, id)).form))
 vertexShader = """
   varying vec2 vUv;

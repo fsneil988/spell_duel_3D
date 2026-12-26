@@ -1,5 +1,5 @@
 """Terrain marks spell geometry and animation."""
-from vfx_bridge import Record, construct, floor, get, hypot, integer, loop_range, pi
+from vfx_bridge import Record, construct, get, hypot, integer, loop_range, pi
 
 def createTerrainMarks(scene):
     marks = []

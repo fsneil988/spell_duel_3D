@@ -6,9 +6,8 @@ def excaliburPose(t):
     return Record({'lift': smooth(t, 0.03, 0.69), 'swing': smooth(t, excalibur.launch - 0.035, excalibur.launch + 0.17)})
 
 def excaliburCue(t):
-    _value_1 = excalibur
-    launch = get(_value_1, 'launch')
-    end = get(_value_1, 'end')
+    launch = get(excalibur, 'launch')
+    end = get(excalibur, 'end')
     return Record({'color': 0xffd26b, 'shadow': window(t, 0.05, 0.68, 1.48, end) * 0.51, 'flash': window(t, launch - 0.03, launch + 0.03, launch + 0.064, launch + 0.25) * 0.67, 'shake': window(t, launch - 0.02, launch + 0.055, 1.23, 1.96) * 1.09, 'fov': window(t, launch - 0.06, launch + 0.13, 1.44, end) * 4.2})
 
 def makeSword(parent):
@@ -58,11 +57,10 @@ def lightCurrent(parent):
     return sheet
 
 def excaliburArt(group, width):
-    _value_2 = excalibur
-    launch = get(_value_2, 'launch')
-    travel = get(_value_2, 'travel')
-    end = get(_value_2, 'end')
-    length = get(_value_2, 'length')
+    launch = get(excalibur, 'launch')
+    travel = get(excalibur, 'travel')
+    end = get(excalibur, 'end')
+    length = get(excalibur, 'length')
     sword = makeSword(group)
     chime = flare(group, 'flash', 0xffd26d)
     crest = flare(group, 'flash', 0xffdf8d)

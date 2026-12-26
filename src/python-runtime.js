@@ -4,9 +4,9 @@ const sources=[
   'effect_swarms', 'ability_frames', 'smallmagic_frames', 'otherworld_frames', 'impact_frames',
   'browser_api', 'vfx_effects', 'vfx_ability_scenes', 'vfx_smallmagic_scenes', 'vfx_anime_rituals', 'vfx_anime_slashes', 'vfx_anime_strikes', 'vfx_bleach_effects',
   'vfx_bridge', 'vfx_chaos_effects', 'vfx_otherworld_accents', 'vfx_otherworld_scenes',
-  'vfx_ceremony_effects', 'vfx_spell_objects', 'vfx_eclipse_kagune', 'vfx_energy', 'vfx_excalibur',
-  'vfx_infinite_domain', 'vfx_kamehameha', 'vfx_shrine_domain', 'vfx_spell_finish', 'vfx_spell_paths',
-  'vfx_spell_scenes', 'vfx_spell_volume', 'vfx_stand_and_arrow', 'vfx_stand_models', 'vfx_terrain_marks',
+  'vfx_ceremony_effects', 'vfx_spell_objects', 'vfx_eclipse_kagune', 'vfx_excalibur',
+  'vfx_infinite_domain', 'vfx_kamehameha', 'vfx_shrine_domain', 'vfx_spell_finish',
+  'vfx_spell_scenes', 'vfx_stand_and_arrow', 'vfx_stand_models', 'vfx_terrain_marks',
   'vfx_void_cast'
 ];
 const inNode=typeof process!=='undefined'&&Boolean(process.versions?.node);

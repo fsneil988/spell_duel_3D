@@ -1,5 +1,5 @@
 """Void cast spell geometry and animation."""
-from vfx_bridge import Record, array_from, call_optional, coalesce, construct, cos, exp, get, pi, remainder, sequence_map, sign, sin
+from vfx_bridge import Record, array_from, call_optional, coalesce, construct, cos, exp, get, pi, remainder, sequence_map, sin
 beat = lambda t, a, b, c, d, *_unused: ease(t, a, b) * (1 - ease(t, c, d))
 vertexShader = """
   varying vec3 surface;
@@ -139,9 +139,8 @@ def voidCastArt(group, source):
         forming = ease(t, 0.06, 0.56)
         fusion = ease(t, 0.54, 1.02)
         for _entry in enumerate(pair):
-            _value_5 = _entry
-            i = get(_value_5, 0)
-            _value_6 = get(_value_5, 1)
+            i = get(_entry, 0)
+            _value_6 = get(_entry, 1)
             node = get(_value_6, 'node')
             orb = get(_value_6, 'orb')
             rings = get(_value_6, 'rings')

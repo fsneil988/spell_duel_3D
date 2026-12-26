@@ -9,7 +9,7 @@ import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 const {PNG}=await import(process.env.PNG_DECODER||'pngjs');
 const photo=PNG.sync.read(fs.readFileSync(process.argv[2]));
 if(photo.width!==946||photo.height!==838) throw Error('Expected the 946x838 reference');
-const {sin,cos,PI,exp,sqrt}=Math, tau=2*PI;
+const {sin,cos,PI,exp}=Math, tau=2*PI;
 const v=(...xyz)=>new T.Vector3(...xyz);
 const color=c=>new T.Color(c);
 function sample(x,y){

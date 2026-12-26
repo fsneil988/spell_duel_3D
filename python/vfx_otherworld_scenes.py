@@ -1,6 +1,6 @@
 """Otherworld scenes spell geometry and animation."""
 from vfx_bridge import (
-    Record, array_from, atan2, construct, floor, get, invoke, loop_range, pi, remainder,
+    Record, array_from, atan2, construct, get, invoke, loop_range, pi, remainder,
     sequence_map, sin,
 )
 from otherworld_frames import otherworld_frame
@@ -24,11 +24,9 @@ def configure(dependencies):
     beats = dependencies.beats
 
     def animate_18(fx):
-        _value_19 = fx
-        origin = get(_value_19, 'origin')
-        glow = get(_value_19, 'glow')
-        floor = get(_value_19, 'floor')
-        radius = get(_value_19, 'radius')
+        origin = get(fx, 'origin')
+        glow = get(fx, 'glow')
+        floor = get(fx, 'floor')
         pair = [glow('twirl', 0x67bfff), glow('twirl', 0xff5e8c)]
         contact = construct(T.Vector3, 0, 0.8, 0)
         start = origin.clone().setY(max(1.3, origin.y))
@@ -38,44 +36,36 @@ def configure(dependencies):
         return lambda t, *_unused: otherworld_frame('base_parallax', t, pair, start, contact, fibers, lens, fx.radius, mark)
 
     def animate_20(fx):
-        _value_21 = fx
-        plane = get(_value_21, 'plane')
-        glow = get(_value_21, 'glow')
-        floor = get(_value_21, 'floor')
-        radius = get(_value_21, 'radius')
+        plane = get(fx, 'plane')
+        glow = get(fx, 'glow')
+        floor = get(fx, 'floor')
         breaks = array_from(Record({'length': 3}), lambda _, i, *_unused: plane(4, 0xff4977 if i else 0xffe0e9))
         snap = glow('spark', 0xff5985)
         crack = floor(4, 0xff4269)
         return lambda t, *_unused: otherworld_frame('base_fractured', t, breaks, fx.radius, snap, crack)
 
     def animate_22(fx):
-        _value_23 = fx
-        group = get(_value_23, 'group')
-        paint = get(_value_23, 'paint')
-        floor = get(_value_23, 'floor')
-        glow = get(_value_23, 'glow')
-        radius = get(_value_23, 'radius')
+        group = get(fx, 'group')
+        paint = get(fx, 'paint')
+        floor = get(fx, 'floor')
+        glow = get(fx, 'glow')
         shell = paint(group, construct(T.SphereGeometry, 1, 45, 22, 0, pi * 2, 0, pi / 2), 3, 0x96a9ff)
         seal = floor(0, 0xb594ff)
         stars = array_from(Record({'length': 18}), lambda _, i, *_unused: glow('magic' if remainder(i, 3) else 'flash', 0xbbaaff if remainder(i, 2) else 0xb7ecff))
         return lambda t, *_unused: otherworld_frame('base_silent', t, shell, fx.radius, seal, stars)
 
     def animate_24(fx):
-        _value_25 = fx
-        plane = get(_value_25, 'plane')
-        floor = get(_value_25, 'floor')
-        radius = get(_value_25, 'radius')
-        glow = get(_value_25, 'glow')
+        plane = get(fx, 'plane')
+        floor = get(fx, 'floor')
+
         axes = array_from(Record({'length': 4}), lambda _, i, *_unused: plane(1, 0xff5a83 if remainder(i, 2) else 0xff99b3))
         seal = floor(4, 0xfc497a)
         shards = fx.embers(13, 'spark')
         return lambda t, *_unused: otherworld_frame('base_crosscut', t, axes, seal, fx.radius, shards)
 
     def animate_26(fx):
-        _value_27 = fx
-        origin = get(_value_27, 'origin')
-        glow = get(_value_27, 'glow')
-        radius = get(_value_27, 'radius')
+        origin = get(fx, 'origin')
+        glow = get(fx, 'glow')
         start = origin.clone().setY(max(0.9, origin.y))
         end = construct(T.Vector3, 0, 1.1, 0)
         threads = sequence_map(beats.spring, lambda _, i, *_unused: trajectory(fx, start, end, 0xffb285, 0.08 + i * 0.025, (i - 2) * 0.53))
@@ -84,12 +74,10 @@ def configure(dependencies):
         return lambda t, *_unused: otherworld_frame('base_spring', t, threads, line, start, end, knuckles, fx.radius)
 
     def animate_28(fx):
-        _value_29 = fx
-        plane = get(_value_29, 'plane')
-        floor = get(_value_29, 'floor')
-        origin = get(_value_29, 'origin')
-        radius = get(_value_29, 'radius')
-        group = get(_value_29, 'group')
+        plane = get(fx, 'plane')
+        floor = get(fx, 'floor')
+        origin = get(fx, 'origin')
+        group = get(fx, 'group')
         root = construct(T.Group)
         group.add(root)
         root.position.copy(origin)
@@ -100,11 +88,9 @@ def configure(dependencies):
         return lambda t, *_unused: otherworld_frame('base_triplet', t, mist, fx.radius, blade)
 
     def animate_30(fx):
-        _value_31 = fx
-        glow = get(_value_31, 'glow')
-        floor = get(_value_31, 'floor')
-        link = get(_value_31, 'link')
-        radius = get(_value_31, 'radius')
+        glow = get(fx, 'glow')
+        floor = get(fx, 'floor')
+        link = get(fx, 'link')
         banks = array_from(Record({'length': 6}), lambda _, i, *_unused: glow('smoke' if remainder(i, 2) else 'twirl', 0x5152a6 if remainder(i, 2) else 0x7aa8ec))
 
         def bolt(index):
@@ -115,12 +101,10 @@ def configure(dependencies):
         return lambda t, *_unused: otherworld_frame('base_cloud', t, banks, fx.radius, bolts, strike)
 
     def animate_33(fx):
-        _value_34 = fx
-        origin = get(_value_34, 'origin')
-        glow = get(_value_34, 'glow')
-        floor = get(_value_34, 'floor')
-        plane = get(_value_34, 'plane')
-        radius = get(_value_34, 'radius')
+        origin = get(fx, 'origin')
+        glow = get(fx, 'glow')
+        floor = get(fx, 'floor')
+        plane = get(fx, 'plane')
         splash = floor(0, 0xff963e)
         heels = [plane(1, 0xff773b), plane(1, 0xffbf67)]
         flare = glow('flame', 0xff8143)

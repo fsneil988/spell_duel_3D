@@ -278,12 +278,14 @@ class PythonSpellAndPresentationTests(unittest.TestCase):
         self.assertFalse(shrine_hits(7, 0, 6, shrineWaves[0]))
 
     def test_model_recipes_and_cast_animation(self):
-        from model_config import avatar_details, enemy_details, summon_details, stage_relief
+        from model_config import CRESTS, backdrop_relief, stage_relief
         from presentation import AvatarMotion, bolt_pose, sun_pose
 
-        self.assertTrue(any(part[1] == 'shoulder1' for part in avatar_details()))
-        self.assertEqual(enemy_details('warden')[0][0], 'relief')
-        self.assertEqual(summon_details('knight')[1][-1][0], 'dodecahedron')
+        for theme in CRESTS:
+            parts = backdrop_relief(theme)
+            towers = {part[7] for part in parts if part[0] == 'group'}
+            self.assertEqual(towers, {'tower0', 'tower1'})
+            self.assertEqual({part[1] for part in parts if part[0] == 'relief'}, towers)
         self.assertEqual(sum(part[0] == 'cylinder' for part in stage_relief(2, 3, 4, 'forge')), 2)
         position, _ = bolt_pose(1, 4, 2, -4)
         self.assertEqual(position, (4, 2, -4))

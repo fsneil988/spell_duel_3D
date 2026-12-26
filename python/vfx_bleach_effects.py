@@ -66,16 +66,14 @@ fragmentShader = """
 
 def bleachCue(form, t):
     if form == 'blackCoffin':
-        _value_1 = coffinTiming
-        seal = get(_value_1, 'seal')
-        collapse = get(_value_1, 'break')
-        end = get(_value_1, 'end')
+        seal = get(coffinTiming, 'seal')
+        collapse = get(coffinTiming, 'break')
+        end = get(coffinTiming, 'end')
         impact = window(t, collapse - 0.054, collapse + 0.025, collapse + 0.057, collapse + 0.25)
         return Record({'color': 0x6230a9, 'shadow': window(t, 0.09, seal + 0.14, collapse + 0.26, end - 0.08) * 0.62, 'flash': impact * 0.31, 'shake': impact * 0.84, 'fov': window(t, 0.42, 0.83, 1.98, 2.48) * 3.3})
-    _value_2 = mugetsuTiming
-    launch = get(_value_2, 'launch')
-    travel = get(_value_2, 'travel')
-    end = get(_value_2, 'end')
+    launch = get(mugetsuTiming, 'launch')
+    travel = get(mugetsuTiming, 'travel')
+    end = get(mugetsuTiming, 'end')
     snap = window(t, launch + 0.018, launch + 0.056, launch + 0.081, launch + 0.173)
     surge = window(t, launch + 0.015, launch + 0.16, launch + travel, end - 0.14)
     gather = window(t, 0.19, 0.79, launch - 0.07, launch + 0.09)
@@ -90,11 +88,10 @@ def paint(object, t, alpha):
     object.material.uniforms.alpha.value = alpha
 
 def coffinArt(group, radius):
-    _value_3 = coffinTiming
-    seal = get(_value_3, 'seal')
-    crush = get(_value_3, 'crush')
-    collapse = get(_value_3, 'break')
-    end = get(_value_3, 'end')
+    seal = get(coffinTiming, 'seal')
+    crush = get(coffinTiming, 'crush')
+    collapse = get(coffinTiming, 'break')
+    end = get(coffinTiming, 'end')
     face = construct(T.PlaneGeometry, 1, 1)
     panelWidth = radius / 4
     height = radius * 2.82
@@ -135,12 +132,11 @@ def coffinArt(group, radius):
     def animate_5(t):
         mass = window(t, 0.12, seal + 0.13, collapse - 0.035, collapse + 0.22)
         for _entry in panels:
-            _value_6 = _entry
-            panel = get(_value_6, 'panel')
-            sine = get(_value_6, 'sin')
-            cosine = get(_value_6, 'cos')
-            across = get(_value_6, 'across')
-            seed = get(_value_6, 'seed')
+            panel = get(_entry, 'panel')
+            sine = get(_entry, 'sin')
+            cosine = get(_entry, 'cos')
+            across = get(_entry, 'across')
+            seed = get(_entry, 'seed')
             start = 0.11 + seed * 0.34
             rise = ease(t, start, start + 0.37)
             settle = ease(t, seal + 0.03, seal + 0.25)
@@ -165,11 +161,10 @@ def coffinArt(group, radius):
     return animate_5
 
 def mugetsuArt(group, width):
-    _value_7 = mugetsuTiming
-    launch = get(_value_7, 'launch')
-    travel = get(_value_7, 'travel')
-    end = get(_value_7, 'end')
-    length = get(_value_7, 'length')
+    launch = get(mugetsuTiming, 'launch')
+    travel = get(mugetsuTiming, 'travel')
+    end = get(mugetsuTiming, 'end')
+    length = get(mugetsuTiming, 'length')
     surface = construct(T.PlaneGeometry, 1, 1, 35, 1)
     skyMaterial = material(4)
     skyMaterial.side = T.BackSide
