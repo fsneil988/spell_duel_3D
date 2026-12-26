@@ -247,7 +247,7 @@ body:not(.play) .header-actions{display:flex;align-items:center;gap:16px}
 body:not(.play) #sound{display:none}
 body:not(.play) .header-actions button{display:flex;align-items:center;gap:9px;padding:0;border:0;background:none;color:#b9aece}
 #sound[aria-pressed=true] .mute{display:block}
-#menu{top:26%;left:6.8%;max-width:40vw;overflow:visible}
+#menu{top:26%;left:6.8%;width:max-content;max-width:92vw;overflow:visible}
 #menu h1{font:500 clamp(72px,8vw,128px)/1.05 system-ui,sans-serif;letter-spacing:.046em;margin:0 0 1.4vw}
 #menu button{font-size:clamp(12px,.95vw,16px);padding:10px clamp(10px,1.04vw,19px);letter-spacing:.04em}
 #menu button:where(:not(#start,#learn)){background:#251837b8;border-color:#ccb1ef50}
@@ -256,17 +256,16 @@ body:not(.play) .header-actions button{display:flex;align-items:center;gap:9px;p
 #menu #learn:is(:hover,:focus-visible){background:#60402e;border-color:#fff0ad;box-shadow:0 0 16px #ffbe5166}
 #menu #start:hover{background:#f3d7ff}
 body:not(.play) #tracker:has(#feed:not([hidden])),body:not(.play):has(#feed:not([hidden])) #spells{visibility:visible}
-#menu:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
- #menu h1,#menu .controls,#menu .hint{grid-column:1/-1}
- #menu button{margin:0}
+#menu:not([hidden]){display:grid;grid-template-columns:repeat(4,max-content);gap:7px;justify-content:center}
+#menu h1{grid-column:1/-1}
+#menu .controls,#menu .hint{display:none}
+#menu button{margin:0;white-space:nowrap}
 @media(max-width:1100px){
- #menu{max-width:37vw}
  #start span{margin-left:5px}
 }
 @media(max-aspect-ratio:1/1){
  #menu{top:auto;bottom:8%;left:50%;transform:translateX(-50%);max-width:none;width:min(92vw,390px);text-align:center}
  #menu h1{font-size:60px;margin-bottom:6px}
- #menu .controls,#menu .hint{display:none}
  body:not(.play) .header-actions{gap:9px}
  body:not(.play) .brand{font-size:13px}
 }
@@ -274,9 +273,13 @@ body:not(.play):after{background:radial-gradient(circle at 35% 17%,#ecb6ff2b,tra
 body:not(.play):has(#enable:disabled) #tracker{visibility:visible}
 @media(max-height:520px) and (orientation:landscape){
  body:not(.play) header{padding:10px 3vw}
- #menu{left:4%;top:24%;max-width:42vw}
+ #menu{left:4%;top:24%}
  #menu h1{font-size:clamp(42px,8vw,72px)}
  #menu button{padding:7px 8px}
+}
+@media(max-width:390px){
+ #menu button{padding-inline:clamp(3px,calc(10vw - 28px),10px)}
+ #menu #start span{display:none}
 }
 #ultMeter.unity{position:relative;height:90px;background:none;border:0;box-shadow:none;color:white;text-shadow:0 1px 5px black;align-content:end}
 #ultMeter.unity .prismDial{position:absolute;left:21px;top:0;width:70px;height:70px;border-radius:50%;background:repeating-conic-gradient(#0c101f 0deg 2deg,transparent 2deg 72deg),var(--sectors);box-shadow:0 0 0 2px #ffecb9aa,inset 0 0 9px #050317}
