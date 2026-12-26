@@ -250,14 +250,17 @@ body:not(.play) .header-actions button{display:flex;align-items:center;gap:9px;p
 #menu{top:26%;left:6.8%;max-width:40vw;overflow:visible}
 #menu h1{font:500 clamp(72px,8vw,128px)/1.05 system-ui,sans-serif;letter-spacing:.046em;margin:0 0 1.4vw}
 #menu button{font-size:clamp(12px,.95vw,16px);padding:10px clamp(10px,1.04vw,19px);letter-spacing:.04em}
-#menu button:not(#start){background:#251837b8;border-color:#ccb1ef50}
-#menu button:not(#start):hover{background:#533872;border-color:#ebbfff}
+#menu button:where(:not(#start,#learn)){background:#251837b8;border-color:#ccb1ef50}
+#menu button:where(:not(#start,#learn)):hover{background:#533872;border-color:#ebbfff}
+#menu #learn{border-color:#ffd16b;color:#ffe6a8;background:#372338ed;box-shadow:0 0 12px #ffb34140,inset 0 0 9px #ffc3541a}
+#menu #learn:is(:hover,:focus-visible){background:#60402e;border-color:#fff0ad;box-shadow:0 0 16px #ffbe5166}
 #menu #start:hover{background:#f3d7ff}
 body:not(.play) #tracker:has(#feed:not([hidden])),body:not(.play):has(#feed:not([hidden])) #spells{visibility:visible}
-@media(max-width:1100px){
- #menu{max-width:37vw;display:grid;grid-template-columns:repeat(2,auto);gap:6px}
+#menu:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
  #menu h1,#menu .controls,#menu .hint{grid-column:1/-1}
  #menu button{margin:0}
+@media(max-width:1100px){
+ #menu{max-width:37vw}
  #start span{margin-left:5px}
 }
 @media(max-aspect-ratio:1/1){
