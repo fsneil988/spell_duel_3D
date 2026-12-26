@@ -17,8 +17,8 @@ export function ring(parent,r,color,width=.035){
   m.rotation.x=Math.PI/2;
   return m;
 }
-export function knight(root,clock=false){
-  const gold=clock?0xe8a83c:0xffca47,black=0x30233f;
+export function knight(root){
+  const gold=0xffca47,black=0x30233f;
   const box=(w,h,d,c,x,y,z)=>part(root,new T.BoxGeometry(w,h,d),c,x,y,z);
   box(.65,.82,.41,black,0,1.19,0);
   for(let i=0;i<4;i++) box(.71+i*.054,.19,.51,gold,0,.93+i*.18,0).rotation.x=-.14;
@@ -31,18 +31,9 @@ export function knight(root,clock=false){
     part(root,new T.ConeGeometry(.095,.42,5),gold,x*.39,2.26,0).rotation.z=-side*.46;
     part(root,new T.DodecahedronGeometry(.344),gold,x,1.6,0);
     box(.28,.57,.32,black,x,1.23,0);
-    box(.37,.43,.47,gold,x,clock?1.38:1.04,clock?.47:.23);
+    box(.37,.43,.47,gold,x,1.04,.23);
     box(.28,.68,.32,black,x*.4,.49,0);
     box(.35,.41,.46,gold,x*.4,.26,.06);
-  }
-  if(clock){
-    const dial=ring(root,1.16,0xffd45b);
-    dial.rotation.x=0;dial.position.set(0,1.42,-.39);
-    for(let i=0;i<12;i++){
-      const a=tau*i/12;
-      part(dial,new T.BoxGeometry(.046,.19,.05),0xffdb62,Math.sin(a),Math.cos(a),0,true).rotation.z=-a;
-    }
-    return dial;
   }
   box(.88,1.31,.09,0x9e243b,0,1,-.39).rotation.x=-.2;
   const sword=new T.Group();
