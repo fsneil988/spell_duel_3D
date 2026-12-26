@@ -68,19 +68,16 @@ def configure(dependencies):
     flameTexture = dependencies.flameTexture
     TAU = pi * 2
     up = construct(T.Vector3, 0, 1, 0)
-    forward = construct(T.Vector3, 0, 0, 1)
 
     def animate_27(group, _argument_1):
-        _value_28 = _argument_1
-        color = get(_value_28, 'color')
+        color = get(_argument_1, 'color')
         shell = mesh(group, construct(T.IcosahedronGeometry, 1.85, 1), color, 0.37, True)
         bands = [arc(group, color, 1.65, 0.032), arc(group, white, 1.79, 0.018)]
         return Record({'duration': 1.8, 'animate': lambda t, *_unused: impact_frame('shield', t, shell, bands, group)})
 
     def animate_29(group, _argument_1):
-        _value_30 = _argument_1
-        layers = get(_value_30, 'layers')
-        size = get(_value_30, 'size')
+        layers = get(_argument_1, 'layers')
+        size = get(_argument_1, 'size')
         flash = flame(group, 0xffad55)
         embers = scatter(group, 8 * layers, 0xff953d, construct(T.OctahedronGeometry, 0.105), 2.2 * size)
 
@@ -90,11 +87,9 @@ def configure(dependencies):
         return Record({'duration': 0.94, 'animate': animate_31})
 
     def animate_32(group, _argument_1):
-        _value_33 = _argument_1
-        range = get(_value_33, 'range')
-        layers = get(_value_33, 'layers')
-        size = get(_value_33, 'size')
-
+        range = get(_argument_1, 'range')
+        layers = get(_argument_1, 'layers')
+        size = get(_argument_1, 'size')
         def animate_34(_, i):
             crystal = mesh(group, construct(T.OctahedronGeometry, 1), white if remainder(i, 3) == 0 else 0x8beaff, 0.82)
             return Record({'crystal': crystal, 'dist': range * (0.22 + 0.76 * i / (layers * 5 - 1)), 'angle': i * 2.39996})
@@ -102,18 +97,16 @@ def configure(dependencies):
         return Record({'duration': 0.98, 'animate': lambda t, *_unused: impact_frame('ice', t, spikes, range, size)})
 
     def animate_35(group, _argument_1):
-        _value_36 = _argument_1
-        color = get(_value_36, 'color')
-        size = get(_value_36, 'size')
-        layers = get(_value_36, 'layers')
+        color = get(_argument_1, 'color')
+        size = get(_argument_1, 'size')
+        layers = get(_argument_1, 'layers')
         blades = array_from(Record({'length': layers}), lambda *_unused: crescent(group, color))
         return Record({'duration': 0.43, 'animate': lambda t, *_unused: impact_frame('gust', t, blades, size)})
 
     def animate_37(group, _argument_1):
-        _value_38 = _argument_1
-        color = get(_value_38, 'color')
-        layers = get(_value_38, 'layers')
-        range = get(_value_38, 'range')
+        color = get(_argument_1, 'color')
+        layers = get(_argument_1, 'layers')
+        range = get(_argument_1, 'range')
         for branch in loop_range(0, integer(layers)):
             points = []
             for i in loop_range(0, integer(8) + 1):
@@ -131,9 +124,8 @@ def configure(dependencies):
         return Record({'duration': 0.36, 'animate': lambda t, *_unused: impact_frame('spark', t, flash, group, range)})
 
     def animate_39(group, _argument_1):
-        _value_40 = _argument_1
-        range = get(_value_40, 'range')
-        layers = get(_value_40, 'layers')
+        range = get(_argument_1, 'range')
+        layers = get(_argument_1, 'layers')
         count = layers * 6
         geometry = construct(T.InstancedBufferGeometry)
         geometry.setAttribute('position', construct(T.Float32BufferAttribute, [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3))
@@ -183,19 +175,16 @@ def configure(dependencies):
         return Record({'duration': 1.25, 'animate': lambda t, *_unused: impact_frame('nova', t, uniforms.age)})
 
     def animate_41(group, _argument_1):
-        _value_42 = _argument_1
-        color = get(_value_42, 'color')
-        layers = get(_value_42, 'layers')
-        size = get(_value_42, 'size')
+        color = get(_argument_1, 'color')
+        layers = get(_argument_1, 'layers')
+        size = get(_argument_1, 'size')
         chunks = scatter(group, 5 * layers, color, construct(T.DodecahedronGeometry, 0.28), 3.5 * size, 4)
         return Record({'duration': 0.66, 'animate': chunks})
 
     def animate_43(group, _argument_1):
-        _value_44 = _argument_1
-        color = get(_value_44, 'color')
-        layers = get(_value_44, 'layers')
-        range = get(_value_44, 'range')
-
+        color = get(_argument_1, 'color')
+        layers = get(_argument_1, 'layers')
+        range = get(_argument_1, 'range')
         def animate_45(_, i):
             vine = construct(T.Group)
             angle = i * TAU / (layers * 3)
@@ -213,12 +202,11 @@ def configure(dependencies):
         return Record({'duration': 1.05, 'animate': lambda t, *_unused: impact_frame('snare', t, vines)})
 
     def animate_46(group, _argument_1):
-        _value_47 = _argument_1
-        color = get(_value_47, 'color')
-        range = get(_value_47, 'range')
-        layers = get(_value_47, 'layers')
-        size = get(_value_47, 'size')
-        onLand = get(_value_47, 'onLand')
+        color = get(_argument_1, 'color')
+        range = get(_argument_1, 'range')
+        layers = get(_argument_1, 'layers')
+        size = get(_argument_1, 'size')
+        onLand = get(_argument_1, 'onLand')
         incoming = construct(T.Group)
         group.add(incoming)
         rock = mesh(incoming, construct(T.DodecahedronGeometry, size * 0.65), 0x514039)
@@ -240,11 +228,9 @@ def configure(dependencies):
         return Record({'duration': 1.31, 'animate': animate_48})
 
     def animate_49(group, _argument_1):
-        _value_50 = _argument_1
-        color = get(_value_50, 'color')
-        range = get(_value_50, 'range')
-        layers = get(_value_50, 'layers')
-
+        color = get(_argument_1, 'color')
+        range = get(_argument_1, 'range')
+        layers = get(_argument_1, 'layers')
         def animate_51(_, i):
 
             def animate_52(_, j):

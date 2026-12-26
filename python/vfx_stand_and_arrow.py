@@ -1,5 +1,5 @@
 """Stand and arrow spell geometry and animation."""
-from vfx_bridge import Float32Array, Record, absent, array_from, coalesce, construct, cos, exp, floor, get, integer, loop_range, pi, remainder, sequence_map, sign, sin
+from vfx_bridge import Float32Array, Record, absent, array_from, coalesce, construct, cos, exp, get, integer, loop_range, pi, remainder, sequence_map, sign, sin
 envelope = lambda t, a, b, c, d, *_unused: smooth(t, a, b) * (1 - smooth(t, c, d))
 
 def flare(parent, map, color):

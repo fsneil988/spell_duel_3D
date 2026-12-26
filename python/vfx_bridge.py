@@ -3,7 +3,7 @@
 from functools import reduce
 from importlib import import_module
 from inspect import signature
-from math import atan2, ceil, cos, e, exp, floor, fmod, hypot, inf, log, log2, nan, pi, sin, sqrt, tan
+from math import atan2, cos, exp, floor, fmod, hypot, pi, sin, sqrt
 
 import js
 from pyodide.ffi import JsProxy, create_proxy, to_js
@@ -11,11 +11,7 @@ from pyodide.ffi import JsProxy, create_proxy, to_js
 
 MISSING = object()
 Float32Array = js.Float32Array
-Float64Array = js.Float64Array
 Uint8Array = js.Uint8Array
-Uint16Array = js.Uint16Array
-Uint32Array = js.Uint32Array
-Set = set
 Map = js.Map
 loop_range = range
 Boolean = bool
@@ -75,9 +71,6 @@ def get(item, key):
     if isinstance(key, int):
         return item[key] if -len(item) <= key < len(item) else None
     return getattr(item, key, None)
-
-
-field = get
 
 
 def coalesce(value, fallback):
@@ -147,39 +140,6 @@ def sequence_flatMap(sequence, callback):
 
 def sequence_reduce(sequence, callback, start):
     return reduce(callback, sequence, start)
-
-
-def sequence_find(sequence, callback):
-    mapper = _mapper(callback)
-    return next((value for i, value in enumerate(sequence) if mapper(value, i, sequence)), None)
-
-
-def sequence_findIndex(sequence, callback):
-    mapper = _mapper(callback)
-    return next((i for i, value in enumerate(sequence) if mapper(value, i, sequence)), -1)
-
-
-def sequence_slice(sequence, start=0, stop=None):
-    return list(sequence)[start:stop]
-
-
-def sequence_includes(sequence, value):
-    return value in sequence
-
-
-def sequence_fill(sequence, value):
-    for index in range(len(sequence)):
-        sequence[index] = value
-    return sequence
-
-
-def sequence_some(sequence, callback):
-    return bool(sequence_findIndex(sequence, callback) >= 0)
-
-
-def sequence_every(sequence, callback):
-    mapper = _mapper(callback)
-    return all(mapper(value, i, sequence) for i, value in enumerate(sequence))
 
 
 def sequence_indexOf(sequence, value):

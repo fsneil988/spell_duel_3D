@@ -48,9 +48,8 @@ def sword(group, pale):
     return root
 
 def eclipseArt(group):
-    _value_2 = eclipseTiming
-    beats = get(_value_2, 'beats')
-    end = get(_value_2, 'end')
+    beats = get(eclipseTiming, 'beats')
+    end = get(eclipseTiming, 'end')
     swords = [sword(group, False), sword(group, True)]
     ribbons = array_from(Record({'length': 7}), lambda *_unused: bladeWake(group))
     glints = array_from(Record({'length': 21}), lambda _, i, *_unused: sprite(group, 'trace' if remainder(i, 4) else 'spark', 0x78dfff if remainder(i, 3) else 0x89ffbd))
@@ -167,9 +166,8 @@ def tendril(group, index):
     return mesh
 
 def kaguneArt(group):
-    _value_4 = kaguneTiming
-    beats = get(_value_4, 'beats')
-    end = get(_value_4, 'end')
+    beats = get(kaguneTiming, 'beats')
+    end = get(kaguneTiming, 'end')
     coils = array_from(Record({'length': 4}), lambda _, i, *_unused: tendril(group, i))
     shadow = sprite(group, 'smoke', 0x9a294f)
     flash = sprite(group, 'spark', 0xff6285)

@@ -1,7 +1,7 @@
 """Otherworld accents spell geometry and animation."""
 from vfx_bridge import (
     Record, array_from, atan2, call_optional, construct, cos, get, integer, invoke,
-    loop_range, pi, random, remainder, sequence_map, sin,
+    loop_range, pi, remainder, sequence_map, sin,
 )
 from otherworld_frames import otherworld_frame
 
@@ -36,9 +36,8 @@ def cut(group, color, start, end, roll):
     uvs = []
     indices = []
     for _entry in enumerate(path):
-        _value_23 = _entry
-        i = get(_value_23, 0)
-        _value_24 = get(_value_23, 1)
+        i = get(_entry, 0)
+        _value_24 = get(_entry, 1)
         a = get(_value_24, 'a')
         w = get(_value_24, 'w')
         for side in [-1, 1]:
@@ -81,11 +80,9 @@ def configure(dependencies):
     TAU = pi * 2
 
     def animate_11(fx):
-        _value_12 = fx
-        origin = get(_value_12, 'origin')
-        radius = get(_value_12, 'radius')
-        group = get(_value_12, 'group')
-        glow = get(_value_12, 'glow')
+        origin = get(fx, 'origin')
+
+        glow = get(fx, 'glow')
         start = origin.clone().setY(max(1.3, origin.y))
         end = construct(T.Vector3, 0, 1, 0)
         line = glow('flash', 0xcbb5ff)

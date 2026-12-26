@@ -133,9 +133,7 @@ def configure(dependencies):
     PI = pi
 
     def animate_39(group, _argument_1):
-        _value_40 = _argument_1
-        color = get(_value_40, 'color')
-
+        color = get(_argument_1, 'color')
         def animate_41(p, f, s, t):
             a = f * TAU + (t if t < 0.62 else 0.62 - (t - 0.62) * 1.9) * 8
             r = 1.4 + sin(t * PI) * 0.42
@@ -162,9 +160,8 @@ def configure(dependencies):
         return animate_44
 
     def animate_45(group, _argument_1):
-        _value_46 = _argument_1
-        range = get(_value_46, 'range')
-        heading = get(_value_46, 'heading')
+        range = get(_argument_1, 'range')
+        heading = get(_argument_1, 'heading')
         space = orient(group, heading)
         freezing = frostFront(space, range)
 
@@ -184,8 +181,7 @@ def configure(dependencies):
         return animate_48
 
     def animate_49(group, _argument_1):
-        _value_50 = _argument_1
-        heading = get(_value_50, 'heading')
+        heading = get(_argument_1, 'heading')
         space = orient(group, heading)
 
         def animate_51(p, f, s, t):
@@ -198,9 +194,8 @@ def configure(dependencies):
         return stream
 
     def animate_52(group, _argument_1):
-        _value_53 = _argument_1
-        color = get(_value_53, 'color')
-        source = get(_value_53, 'source')
+        color = get(_argument_1, 'color')
+        source = get(_argument_1, 'source')
         spear = construct(T.Group)
         group.add(spear)
         luminous(spear, construct(T.CylinderGeometry, 0.065, 0.105, 2.6, 6), 0xfff5c3)
@@ -231,10 +226,8 @@ def configure(dependencies):
         return animate_55
 
     def animate_56(group, _argument_1):
-        _value_57 = _argument_1
-        range = get(_value_57, 'range')
-        color = get(_value_57, 'color')
-
+        range = get(_argument_1, 'range')
+        color = get(_argument_1, 'color')
         def animate_58(p, f, s, t):
             lift = clamp(t * 3.4 - f * 0.74)
             out = clamp((t - 0.34) * 1.55)
@@ -250,8 +243,7 @@ def configure(dependencies):
         return animate_59
 
     def animate_60(group, _argument_1):
-        _value_61 = _argument_1
-        heading = get(_value_61, 'heading')
+        heading = get(_argument_1, 'heading')
         space = orient(group, heading)
 
         def animate_62(p, f, s, t, i):
@@ -265,9 +257,7 @@ def configure(dependencies):
         return fracture
 
     def animate_63(group, _argument_1):
-        _value_64 = _argument_1
-        range = get(_value_64, 'range')
-
+        range = get(_argument_1, 'range')
         def animate_65(p, f, s, t):
             grow = clamp(t * 2.8 - s * 1.5)
             a = f * TAU + grow * 1.4
@@ -291,9 +281,8 @@ def configure(dependencies):
         return animate_67
 
     def animate_68(group, _argument_1):
-        _value_69 = _argument_1
-        range = get(_value_69, 'range')
-        color = get(_value_69, 'color')
+        range = get(_argument_1, 'range')
+        color = get(_argument_1, 'color')
         ember = luminous(group, construct(T.SphereGeometry, 0.91, 20, 12), color, 0.83)
         ring = luminous(group, construct(T.TorusGeometry, 1.42, 0.05, 6, 36), 0xffe29e, 0.81)
 
@@ -319,9 +308,8 @@ def configure(dependencies):
         return animate_71
 
     def animate_72(group, _argument_1):
-        _value_73 = _argument_1
-        range = get(_value_73, 'range')
-        color = get(_value_73, 'color')
+        range = get(_argument_1, 'range')
+        color = get(_argument_1, 'color')
         aperture = construct(T.Mesh, construct(T.SphereGeometry, 1, 24, 16), construct(T.MeshBasicMaterial, Record({'color': 0x0c071b, 'transparent': True, 'depthWrite': False, 'opacity': 0.97})))
         aperture.position.y = 3.7
         group.add(aperture)

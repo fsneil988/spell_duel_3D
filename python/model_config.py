@@ -12,72 +12,6 @@ def mesh(parent, shape, dimensions, material, position, scale=None, rotation=Non
     return [shape,parent,dimensions,material,position,scale,rotation]
 
 
-def avatar_details():
-    coat=[[-.29,.12],[-.33,-.38],[-.18,-.57],[-.07,-.37],[0,-.05]]
-    shoulder=[[-.20,.04],[-.13,.14],[.09,.16],[.19,.02],[.07,-.13],[-.13,-.10]]
-    lapel=[[0,.14],[.14,.05],[.30,-.27],[.21,-.34],[.12,-.19]]
-    parts=[]
-    for i,side in enumerate((-1,1)):
-        arm=f'shoulder{i}'
-        parts.extend([
-            relief('root',coat,.027,'fabric',[side*.13,.79,.13],[side,1,1]),
-            relief('root',lapel,.027,'lining',[side*.045,1.39,-.186],[side,1,1]),
-            relief(arm,shoulder,.051,'brass',[0,-.048,-.019],[side,1,1]),
-            relief(arm,[[-.106,.12],[.09,.12],[.091,-.11],[0,-.18],[-.106,-.083]],.03,'leather',[0,-.277,-.054]),
-            relief(arm,[[-.058,.01],[.05,.02],[.044,-.071],[-.045,-.09]],.013,'brass',[0,-.30,-.090]),
-        ])
-    parts.extend([
-        relief('root',[[0,.16],[.104,.035],[.068,-.11],[0,-.151],[-.068,-.11],[-.104,.035]],.035,'brass',[0,1.14,-.201]),
-        relief('root',[[0,.074],[.051,0],[0,-.076],[-.051,0]],.026,'glow',[0,1.14,-.226]),
-        mesh('root','sphere',[1,26,15,0,pi*2,0,pi*.57],'fabric',[0,1.64,.015],[.24,.258,.24]),
-    ])
-    return parts
-
-
-ENEMY_PROFILES={
-    'blade':(.34,.17,.31,.31,.21),'shooter':(.26,.14,.25,.25,.31),
-    'brute':(.48,.23,.46,.39,.33),'oracle':(.32,.30,.31,.34,.48),'warden':(.41,.23,.39,.38,.42),
-}
-
-
-def enemy_details(kind):
-    width,height,z,y,length=ENEMY_PROFILES[kind]
-    shell=[[-width,.025],[-width*.77,height*.87],[0,height],[width*.77,height*.87],
-           [width,.025],[width*.48,-height*.66],[0,-height],[-width*.48,-height*.66]]
-    parts=[relief('root',shell,.052,'trim',[0,y,z])]
-    for side in (-1,1):
-        parts.extend([
-            relief('root',[[0,.06],[width*.73,.11],[width*.58,-.04],[.04,-.10]],.025,'dark',
-                   [0,y-.056,z+.045],[side,1,1]),
-            relief('root',[[.031,0],[width*.59,.067],[width*.56,.027],[.044,-.027]],.011,'light',
-                   [0,y+.012,z+.069],[side,1,1]),
-        ])
-    fin=[[0,0],[.12,.072],[.17,.10],[.15,-length*.55],[.04,-length]]
-    for side in (-1,1):
-        parts.append(relief('root',fin,.050,'trim',[side*width*.71,y+.13,-z*.92],[side,1,1],[0,pi+side*.25,0]))
-    return parts
-
-
-SUMMON_TONES={
-    'wyrm':0xff8f51,'beetle':0xe8b45e,'jelly':0x9cdfcd,'knight':0xe6b896,'turret':0x9af3dc,
-    'wolf':0x9fc8ff,'familiar':0xc7a7ff,'guardian':0xadf8ed,'healer':0xffdd80,'prism':0xcfa7ff,
-}
-
-
-def summon_details(kind):
-    tall=kind in ('guardian','healer','prism','turret')
-    y=.35 if tall else .55 if kind=='knight' else .19
-    profile=[[-.14,0],[-.10,.08],[.064,.15],[.145,.068],[.104,-.071],[0,-.10]]
-    stripes=[[-.092,0],[-.044,.058],[.09,.064],[.046,.023],[-.055,-.046]]
-    parts=[]
-    for i,side in enumerate((-1,1)):
-        panel=relief('root',profile,.038,'plate',[side*.24,y,.16],None,[.27,side*.62,side*.36])
-        panel.append(f'panel{i}')
-        parts.extend([panel,relief(f'panel{i}',stripes,.012,'metal',[0,0,.045])])
-    parts.append(mesh('root','dodecahedron',[.081 if tall else .059,0],'metal',[0,y+.19,.235],[1,1.8 if tall else 1.17,1]))
-    return SUMMON_TONES[kind],parts
-
-
 def stage_relief(width,depth,height,theme):
     parts=[]
     outline=[[-width*.43,.05],[-width*.34,.14],[width*.34,.14],[width*.43,.05],
@@ -130,8 +64,7 @@ def backdrop_relief(theme):
 
 
 def mesh_config(kind,*arguments):
-    factories={'avatar':avatar_details,'enemy':enemy_details,'summon':summon_details,
-               'stage':stage_relief,'backdrop':backdrop_relief}
+    factories={'stage':stage_relief,'backdrop':backdrop_relief}
     return json.dumps(factories[kind](*arguments))
 
 

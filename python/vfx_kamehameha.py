@@ -41,10 +41,9 @@ plasmaFragment = """
 """
 
 def kamehamehaCue(t):
-    _value_1 = kamehameha
-    launch = get(_value_1, 'launch')
-    fade = get(_value_1, 'fade')
-    end = get(_value_1, 'end')
+    launch = get(kamehameha, 'launch')
+    fade = get(kamehameha, 'fade')
+    end = get(kamehameha, 'end')
     return Record({'color': 0x34bfff, 'shadow': envelope(t, 0.02, 0.67, fade, end) * 0.42, 'flash': envelope(t, launch - 0.026, launch + 0.022, launch + 0.05, launch + 0.22) * 0.68, 'shake': envelope(t, launch - 0.03, launch + 0.035, launch + 0.16, end) * 0.92, 'fov': envelope(t, 0.18, 0.73, launch, launch + 0.26) * -3.1 + envelope(t, launch, launch + 0.09, fade, end) * 3.8})
 
 def kamehamehaArt(group, width):
@@ -77,12 +76,11 @@ def kamehamehaArt(group, width):
     group.add(light)
 
     def animate_2(t):
-        _value_3 = kamehameha
-        launch = get(_value_3, 'launch')
-        full = get(_value_3, 'full')
-        fade = get(_value_3, 'fade')
-        end = get(_value_3, 'end')
-        length = get(_value_3, 'length')
+        launch = get(kamehameha, 'launch')
+        full = get(kamehameha, 'full')
+        fade = get(kamehameha, 'fade')
+        end = get(kamehameha, 'end')
+        length = get(kamehameha, 'length')
         charge = envelope(t, 0, launch - 0.04, launch, launch + 0.16)
         thrust = envelope(t, launch, launch + 0.085, fade, end)
         travel = smooth(t, launch, full)

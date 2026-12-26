@@ -89,10 +89,9 @@ def ornament(group, color):
     return sprite
 
 def infiniteDomainCue(t):
-    _value_1 = domainTiming
-    open = get(_value_1, 'open')
-    close = get(_value_1, 'close')
-    end = get(_value_1, 'end')
+    open = get(domainTiming, 'open')
+    close = get(domainTiming, 'close')
+    end = get(domainTiming, 'end')
     return Record({'color': 0xa476ef, 'shadow': envelope(t, 0.12, open, close, end) * 0.85, 'flash': envelope(t, open - 0.11, open - 0.025, open + 0.025, open + 0.17) * 0.68 + envelope(t, close - 0.08, close + 0.025, close + 0.055, close + 0.24) * 0.54, 'shake': envelope(t, open - 0.05, open + 0.06, open + 0.13, open + 0.36) * 0.45 + envelope(t, close - 0.08, close + 0.045, close + 0.12, close + 0.36) * 0.57, 'fov': envelope(t, open - 0.25, open + 0.19, close - 0.14, close + 0.52) * 4.8})
 
 def infiniteDomainArt(group, spell, source, _argument_3=MISSING):
@@ -101,13 +100,11 @@ def infiniteDomainArt(group, spell, source, _argument_3=MISSING):
     _value_2 = _argument_3
     timing = coalesce(get(_value_2, 'timing'), lambda: domainTiming)
     tint = get(_value_2, 'tint')
-    _value_4 = spell
-    range = get(_value_4, 'range')
-    _value_5 = timing
-    open = get(_value_5, 'open')
-    close = get(_value_5, 'close')
-    end = get(_value_5, 'end')
-    beats = get(_value_5, 'beats')
+    range = get(spell, 'range')
+    open = get(timing, 'open')
+    close = get(timing, 'close')
+    end = get(timing, 'end')
+    beats = get(timing, 'beats')
     sky = surface(group, construct(T.SphereGeometry, 61, 38, 24), 0, T.BackSide, T.NormalBlending)
     sky.renderOrder = -3
     ground = surface(group, construct(T.PlaneGeometry, 2, 2), 1, T.DoubleSide, T.AdditiveBlending)

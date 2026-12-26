@@ -1,5 +1,5 @@
 """Spell objects spell geometry and animation."""
-from vfx_bridge import Float32Array, MISSING, Record, array_from, call_optional, coalesce, construct, cos, floor, get, integer, loop_range, pi, remainder, sin
+from vfx_bridge import Float32Array, MISSING, Record, array_from, call_optional, coalesce, construct, cos, get, integer, loop_range, pi, remainder, sin
 from presentation import rock_paths, rock_frame, bolt_pose
 
 def stoneGeometry():
@@ -114,11 +114,10 @@ def makeTargetMist(parent, color, range, dense=False):
     def animate_6(t):
         envelope = T.MathUtils.smoothstep(t, 0, 0.09) * (1 - T.MathUtils.smoothstep(t, 0.69, 1))
         for _entry in puffs:
-            _value_7 = _entry
-            sprite = get(_value_7, 'sprite')
-            angle = get(_value_7, 'angle')
-            spread = get(_value_7, 'spread')
-            phase = get(_value_7, 'phase')
+            sprite = get(_entry, 'sprite')
+            angle = get(_entry, 'angle')
+            spread = get(_entry, 'spread')
+            phase = get(_entry, 'phase')
             yaw = angle + t * 1.45
             drift = spread * (0.45 + t * 0.55)
             sprite.position.set(cos(yaw) * drift, 0.32 + remainder(phase, 1) * 1.65 + sin(t * 6 + phase) * 0.22, sin(yaw) * drift)
