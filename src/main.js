@@ -250,7 +250,6 @@ function setMode(next,pauseText) {
   el('hud').hidden=game.mode==='menu';
   el('aim').hidden=game.mode!=='play';
   el('lockMarker').hidden=true;
-  el('practiceButton').hidden=game.mode==='menu';
   el('testTrigger').hidden=!dummy||!sets.school||game.mode!=='play';
   el('testSet').hidden=el('trainingEquip').hidden=!dummy||game.mode!=='play';
   el('overlay').hidden=game.mode==='menu'||game.mode==='play';
@@ -258,12 +257,13 @@ function setMode(next,pauseText) {
   const copy={
     paused:dummy?['訓練暫停',pauseText??'點擊繼續以返回訓練場。','繼續訓練']:
       ['戰鬥暫停',pauseText??'點擊繼續以返回戰鬥。','繼續戰鬥'],
-    win:['第 '+(game.stage+1)+' 關通過',stages[game.stage].name+' · '+stages[game.stage].setting,'重玩本關'],
+    win:[game.stage===0?'第一關 通過':'第 '+(game.stage+1)+' 關通過','','重玩本關'],
     lose:game.session==='endless'
       ?['無盡模式結束','存活 '+formatClock(game.clock)+' · 等級 '+pythonTuple(game.survival_status())[0],'再次挑戰']
       :['你被守衛擊倒了','第 '+(game.stage+1)+' 關 · '+stages[game.stage].name,'重試本關']
   }[game.mode];
   [el('overlayTitle').textContent,el('overlayText').textContent,el('resume').textContent]=copy;
+  el('overlayReward').textContent='';
   if(run && game.mode!=='paused'){
     const won=game.mode==='win', done=run.stage===stages.length;
     if(run.lesson&&run.stage===4){
@@ -274,7 +274,7 @@ function setMode(next,pauseText) {
       return;
     }
     if(done) el('overlayTitle').textContent='十關全破';
-    if(won) el('overlayText').textContent+=' · +'+(1+world.reward())+' 點（共 '+run.points+' 點）';
+    if(won) el('overlayReward').textContent='+'+(1+world.reward())+' 點（共 '+run.points+' 點）';
     el('resume').textContent=won&&!done?'下一關 · 選招':run.developer?'重新設定測試':'重新闖關';
   }
 }
@@ -364,9 +364,7 @@ function reset(session='battle',lesson=false) {
   trackEnemy();
   el('enemies').hidden=Boolean(dummy);
   el('stage').hidden=Boolean(dummy);
-  el('stage').textContent=(run?.developer?'開發者 · 免扣血 ｜ ':'')+(session==='endless'?'無盡模式':
-    '第 '+(game.stage+1)+' / '+stages.length+' 關 · '+stages[game.stage].name)+' · '+difficultyNames[game.difficulty];
-  if(run?.lesson)el('stage').textContent='教學 '+(game.stage+1)+' / 4 · 免扣血 · 冷卻減半';
+  el('stage').textContent=session==='endless'?'無盡模式':run?.lesson?'教學':(game.stage===0?'第一關':'第'+(game.stage+1)+'關');
   el('dummyStats').hidden=!dummy;
   el('survivalHud').hidden=session!=='endless';
   survivalHudAt=0;
@@ -1084,25 +1082,11 @@ el('resume').onclick=()=>{
   enterBattle();
 };
 el('relock').onclick=requestMouseLock;
-el('sound').onclick=event=>{
-  const button=event.currentTarget;
-  const muted=button.getAttribute('aria-pressed')!=='true';
-  button.setAttribute('aria-pressed',String(muted));
-  button.querySelector('span').textContent=muted?'開啟音效':'靜音';
-  spellAudio.setMuted(muted);
-  if(!muted) spellAudio.unlock();
-};
 el('home').onclick=()=>{
   frameSuspended=false;
   if (!graphicsLost) el('graphicsStatus').textContent='';
   reset('menu');
   setMode('menu');
-};
-el('practiceButton').onclick=()=>{
-  if(document.pointerLockElement) document.exitPointerLock();
-  reset('menu');
-  setMode('menu');
-  if(!cameraInput.active) cameraInput.start();
 };
 const surface=renderer.domElement;
 surface.addEventListener('webglcontextlost',event=>{

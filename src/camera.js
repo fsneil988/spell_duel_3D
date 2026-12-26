@@ -13,7 +13,7 @@ export function setupCamera({emit,accept,onPose,onStop}) {
   const enable = get('enable');
   const sequence = new GestureSequence();
   const prompt=get('sequence');
-  let worker, stream, frame, timeout, pending, frameRevision, lastTime, lastRun, revision=0;
+  let worker, stream, frame, timeout, pending, frameRevision, lastTime, lastRun, revision=0,starting=false;
   let requestId=0;
   function reset() {
     revision++;
@@ -29,13 +29,14 @@ export function setupCamera({emit,accept,onPose,onStop}) {
     worker?.terminate();
     worker=null;
     pending=false;
-    enable.disabled=false;
+    starting=false;
+    if(enable) enable.disabled=false;
     stream?.getTracks().forEach(track=>track.stop());
     stream = video.srcObject = null;
     onStop?.();
     reset();
     feed.hidden = toggle.hidden = true;
-    enable.textContent = '開啟攝影機練習';
+    if(enable) enable.textContent = '開啟攝影機';
     status.textContent = '攝影機未啟用';
     get('sequence').textContent = '';
   }
@@ -86,9 +87,10 @@ export function setupCamera({emit,accept,onPose,onStop}) {
     }
   }
   async function start() {
-    if (stream || enable.disabled) return;
+    if (stream || starting || enable?.disabled) return;
+    starting=true;
     document.body.classList.add('gestureMode');
-    enable.disabled=true;
+    if(enable) enable.disabled=true;
     status.textContent='等待授權並載入手部模型…';
     const currentRequest=++requestId;
     try {
@@ -121,8 +123,8 @@ export function setupCamera({emit,accept,onPose,onStop}) {
           feed.hidden=toggle.hidden=false;
           lastRun=-Infinity;
           lastTime=-1;
-          enable.disabled=false;
-          enable.textContent='攝影機已啟用';
+          starting=false;
+          if(enable){enable.disabled=false;enable.textContent='攝影機已啟用';}
           frame=requestAnimationFrame(tick);
           return;
         }
@@ -148,6 +150,6 @@ export function setupCamera({emit,accept,onPose,onStop}) {
     }
   }
   toggle.onclick = stop;
-  enable.onclick = start;
+  if(enable) enable.onclick = start;
   return {start,stop,reset,get active(){return Boolean(stream);}};
 }

@@ -490,9 +490,9 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
       return new T.Vector3(0,.94+2.2*u,-1.82*u*u);
     }));
     addMesh(group,new T.TubeGeometry(edge,32,.066,8),new T.MeshBasicMaterial({color:0xffefff}));
-    // The leading edge is nearly white, tapering into a dark violet wake.
+    // Twin crescent waves use a black-red body with a white-hot cutting edge.
     for(const [color,depth,width,opacity] of [
-      [0x7425ff,1.65,.46,.32],[0x230e48,1.06,.29,1],[0xcf8aff,.34,.18,.94],[0xfff7ff,.105,.08,1]
+      [0x8d071d,1.72,.52,.58],[0x13080d,1.12,.34,1],[0xd51b32,.42,.2,.98],[0xffe5dc,.105,.075,1]
     ]){
       const geo=new T.PlaneGeometry(1,1,1,48);
       const vertices=geo.attributes.position;
@@ -506,14 +506,14 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
         opacity,depthWrite:false,blending:opacity===1?T.NormalBlending:T.AdditiveBlending}));
     }
     for(const s of [-1,1]){
-      const flare=glow(group,'slash',0xaa71ff);
+      const flare=glow(group,'slash',0xff243f);
       flare.position.set(s*.12,.87,-.46);
       flare.scale.set(5,1.36,1);
       flare.material.rotation=Math.PI/2;
       flare.material.fog=false;
     }
     shots.push({foe,group,velocity:plan.direction.clone().multiplyScalar(23),life:3,
-      crescentWidth:plan.attack.width,damage:plan.attack.damage,color:0xbf87ff});
+      crescentWidth:plan.attack.width,damage:plan.attack.damage,color:0xc6162f});
   }
 
   function aim(foe,kind,direction,guard){
@@ -717,7 +717,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
     group.name=dive?'dragon-dive':'dragon-breath';
     const yaw=Math.atan2(direction.x,direction.z);
     const plan=foe.plan={dragon:true,dive,kind,attack,phase:foe.phase,origin,target,yaw,
-      elapsed:0,delay:dive?1.35:.85,duration:dive?.56:2.15,hit:false};
+      elapsed:0,delay:dive?1.35:.85,duration:dive?.56:(2.15/(3/5)),hit:false};
     foe.marker={group};
     if(dive){
       // Carry the rush past the initial player position so the dragon lands clear.
@@ -795,6 +795,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
     }
     const pos=foe.body.position;
     if(p.dive){
+      foe.body.rotation.y=Math.atan2(p.target.x-p.origin.x,p.target.z-p.origin.z);
       p.ring.charge.value=p.charge;
       p.lane.material.opacity=.22+.13*Math.sin(p.elapsed*17);
       const lift=10*Math.sin(p.charge*Math.PI/2)*(1-t*t);
@@ -857,7 +858,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
       const line=addMesh(group,new T.BoxGeometry(.24,.06,plan.distance),
         new T.MeshBasicMaterial({color:0xff5533,transparent:true,depthWrite:false}));
       line.position.set(0,-foe.type.height+.15,plan.distance/2);
-      foe.marker={group,charge:t=>{line.material.opacity=.32+.6*t;line.scale.x=3-2*t;}};
+      foe.marker={group,charge:t=>{line.material.opacity=.32+.6*t;line.scale.x=2.5*(3-2*t);}};
     }
   }
 
@@ -1024,6 +1025,7 @@ export function setupEnemies({scene,foes,player,receiveDamage,sceneryHit=()=>{},
         foe.model.release(now);
         hitEffect('slam',p.drop.clone().setY(p.drop.y-1.55),0xff7525,5);
         receiveDamage(Math.round(p.power*.46),foe);
+        foe.attack=now+2.5;
         onGrab(false);
       }
     }
