@@ -1,3 +1,4 @@
+import {firstBoss,facePoint,contact,passProgress,correctedTip,focusCamera} from './prism-focus.js';
 import * as T from 'three';
 import createArrow from './ultimates/rainbow-arrow.js';
 import {arrowId,arrowName} from './campaign.js';
@@ -24,16 +25,16 @@ export function piercingShot(foes,hurt,burst){
       hurt(f,300,spell,'prism');
     }
   }
-  return (from,to,last)=>{
+  return (from,to,last,reserved=null,impact=null)=>{
     const segment=new T.Line3(from,to),hits=[];
     for(const f of foes){
       if(direct.has(f))continue;
-      const center=f.body.position;
-      const t=segment.distanceSq()?segment.closestPointToPointParameter(center,true):0;
-      const p=segment.at(t,new V());
-      const radius=(f.collisionRadius??.65)+.28;
-      if(Math.hypot(p.x-center.x,p.z-center.z)<=radius&&
-         Math.abs(p.y-center.y)<=(f.collisionHeight??2)*.5+.25)hits.push({t,p,f});
+      if(f===reserved){
+        if(impact)hits.push({t:0,p:impact,f});
+        continue;
+      }
+      const hit=contact(segment,f);
+      if(hit)hits.push(hit);
     }
     for(const {p,f} of hits.sort((a,b)=>a.t-b.t)){
       direct.add(f);
@@ -47,7 +48,15 @@ export function piercingShot(foes,hurt,burst){
 export function setupPrism({scene,camera,renderer,player,avatar,foes,world,hurt,consume,done}){
   let phase='',fx,age,origin,dir,travel,end,scan,gesture,hand,held,openAt,back,from;
   const side=new V(),up=new V(),station=new V();
-  let flightTime,replayTime,replayPending=false;
+  let passEnd,focus,replayTime,replayPending=false;
+  const accent=document.createElement('div');
+  accent.id='prismFocus';
+  accent.hidden=true;
+  document.body.append(accent);
+  function clearFocus(){
+    accent.hidden=true;
+    accent.className='';
+  }
   let keyDown=false,latched=false,fistAt=null;
   const viewport=new T.Vector2(),aperture={value:0};
   const impacts=[];
@@ -136,14 +145,15 @@ export function setupPrism({scene,camera,renderer,player,avatar,foes,world,hurt,
     consume();
     end=rangeToEdge(origin,dir,world.edge);
     wake.quaternion.setFromUnitVectors(new V(0,1,0),dir.clone().negate());
-    flightTime=T.MathUtils.clamp(end/26,.34,1.22);
+    focus=firstBoss(foes,origin,dir,end,world);
+    passEnd=focus?.stop??end;
     replayTime=T.MathUtils.clamp(end/40,.3,.78);
     side.set(-dir.z,0,dir.x).normalize();
     up.crossVectors(side,dir);
     // Place a spectator just off the line, looking back towards the archer.
-    station.copy(origin).addScaledVector(dir,end*.48)
-      .addScaledVector(side,T.MathUtils.clamp(end*.052,.72,1.65))
-      .addScaledVector(up,.29);
+    station.copy(origin).addScaledVector(dir,passEnd*.5)
+      .addScaledVector(side,T.MathUtils.clamp(passEnd*.058,.68,1.75))
+      .addScaledVector(up,.23);
     avatar.setVisible(true);
     scan=piercingShot(foes,hurt,burst);
     aperture.value=0;
@@ -201,6 +211,8 @@ export function setupPrism({scene,camera,renderer,player,avatar,foes,world,hurt,
     camera.updateProjectionMatrix();
   }
   function restore(){
+    clearFocus();
+    focus=null;
     wake.visible=false;
     if(fx){remove(fx);fx=null;}
     if(phase){
@@ -213,6 +225,32 @@ export function setupPrism({scene,camera,renderer,player,avatar,foes,world,hurt,
     document.body.classList.remove('prismView');
     motes.visible=false;
   }
+  function drawArrow(tip,dt,length,live){
+    wake.position.copy(tip);
+    wake.scale.y=Math.min(length,live?8:15);
+    wake.visible=length>.05;
+    fx.update(dt);
+    fx.group.position.add(tip.clone().sub(fx.getTipWorldPosition()));
+  }
+  function beginReplay(){
+    clearFocus();
+    lens(back.fov);
+    phase='replay';age=travel=0;replayPending=true;
+  }
+  function advanceRay(distance,dt,last,impact=null){
+    const prev=origin.clone().addScaledVector(dir,travel);
+    travel=distance;
+    const tip=correctedTip(origin,dir,travel,focus);
+    drawArrow(tip,dt,travel,true);
+    scan(prev,origin.clone().addScaledVector(dir,travel),last,focus?.foe,impact);
+    return tip;
+  }
+  function followHead(){
+    if(!foes.includes(focus.foe))return false;
+    focus.face=facePoint(focus.foe);
+    focus.offset.copy(focus.face).sub(origin).addScaledVector(dir,-focus.distance);
+    return true;
+  }
   // The arrow's presentation is independent of the slowed enemies.
   // Compress the large impact flare so it clears the outgoing sightline.
   function update(dt,_worldDt,run,gentle){
@@ -222,7 +260,19 @@ export function setupPrism({scene,camera,renderer,player,avatar,foes,world,hurt,
     }
     const aiming=phase==='aim';
     motes.visible=aiming||(!phase&&run?.unity&&(run.awake>0||run.resonance===6));
-    if(motes.visible){
+    if(phase==='focus'&&focus?.face){
+      motes.visible=true;
+      const u=Math.min(1,age/1.2);
+      motes.position.copy(focus.face).addScaledVector(dir,-focus.gap*(1-.83*u));
+      motes.quaternion.setFromUnitVectors(new V(0,0,1),dir);
+      motes.children.forEach((m,i)=>{
+        const a=i*2.4+age*9,r=(.055+.38*(1-u))*(.5+(i%5)/8);
+        m.position.set(Math.cos(a)*r,Math.sin(a)*r,-r*(i%4)*.35);
+        m.scale.setScalar(.009+.007*u);
+        m.material.color.setHex(palette[i%5]);
+        m.visible=true;
+      });
+    }else if(motes.visible){
       const time=performance.now()*.001;
       motes.position.copy(player);
       if(aiming)motes.quaternion.copy(camera.quaternion);else motes.quaternion.identity();
@@ -248,56 +298,79 @@ export function setupPrism({scene,camera,renderer,player,avatar,foes,world,hurt,
       aim(0,0);
       return;
     }
-    if(phase==='flight'||phase==='replay'){
-      const live=phase==='flight';
-      if(!live&&replayPending){
+    if(phase==='flight'){
+      if(focus&&!followHead())focus=null;
+      const progress=age+1e-9>=2.1?1:passProgress(age);
+      const tip=advanceRay(passEnd*progress,dt,!focus&&progress===1&&passEnd===end);
+      const rush=Math.exp(-(((age-1.075)*6)**2));
+      camera.position.copy(station);
+      if(focus)camera.position.addScaledVector(focus.offset,T.MathUtils.smoothstep(.5,.35,1));
+      if(gentle)camera.position.addScaledVector(side,.65);
+      else camera.position.addScaledVector(up,.032*rush*Math.sin(age*62));
+      camera.lookAt(tip);
+      lens(back.fov-9+(gentle?9:23)*rush);
+      if(age+1e-9>=2.1){
+        if(focus){
+          phase='focus';age=0;
+          for(const item of impacts.splice(0))remove(item);
+          avatar.setVisible(false);
+          accent.hidden=false;accent.className='gather';
+        }else if(passEnd<end){
+          phase='pierce';age=0;
+        }else beginReplay();
+      }
+    }else if(phase==='focus'){
+      if(!followHead()){
+        focus=null;clearFocus();phase='pierce';age=0;
+        return;
+      }
+      const u=Math.min(1,age/1.2);
+      const gap=focus.gap*(1-.83*u);
+      const tip=focus.face.clone().addScaledVector(dir,-gap);
+      drawArrow(tip,dt*.12,travel,true);
+      focusCamera(camera,focus.face,dir,side,up,u);
+      lens(52-6*u);
+      // The last slow frame leaves a small gap. Damage lands only on release.
+      if(u===1){
+        phase='pierce';age=0;
+        accent.className=gentle?'softStrike':'strike';
+      }
+    }else if(phase==='pierce'){
+      const u=Math.min(1,age/.32);
+      const tip=advanceRay(passEnd+(end-passEnd)*u,dt,u===1,focus?.face);
+      if(focus){
+        const follow=T.MathUtils.smoothstep(age,.04,.22);
+        const point=focus.face.clone().lerp(tip,follow);
+        const away=focus.face.clone().addScaledVector(side,1.85).addScaledVector(dir,-1.3).addScaledVector(up,.48);
+        camera.position.lerp(away,follow);
+        if(!gentle)camera.position.y+=.05*Math.sin(age*103)*(1-follow);
+        camera.lookAt(point);
+        lens(58+10*(1-follow));
+      }else camera.lookAt(tip);
+      if(u===1)beginReplay();
+    }else if(phase==='replay'){
+      if(replayPending){
         replayPending=false;
+        avatar.setVisible(true);
         for(const item of impacts.splice(0))remove(item);
         launchVisual(.95);
       }
-      const duration=live?flightTime:replayTime;
-      const progress=age+1e-9>=duration?1:age/duration;
-      const prev=origin.clone().addScaledVector(dir,travel);
+      const progress=age+1e-9>=replayTime?1:age/replayTime;
       travel=end*progress;
-      const tip=origin.clone().addScaledVector(dir,travel);
-      wake.position.copy(tip);
-      wake.scale.y=Math.min(travel,live?8:15);
-      wake.visible=travel>.05;
-      fx.update(dt);
-      fx.group.position.add(tip.clone().sub(fx.getTipWorldPosition()));
-      if(live){
-        scan(prev,tip,progress===1);
-        // Fast pan through the closest pass, with a short pressure kick.
-        const rush=Math.exp(-(((progress-.48)*12)**2));
-        camera.position.copy(station);
-        if(gentle)camera.position.addScaledVector(side,1.7);
-        else camera.position.addScaledVector(up,.045*rush*Math.sin(age*92));
-        camera.lookAt(tip);
-        lens(back.fov-9+(gentle?9:23)*rush);
-      }else{
-        // Translate parallel to the path, leaving the view axis exactly
-        // perpendicular. The arrow still crosses most of the frame.
-        const distance=T.MathUtils.clamp(end*.31,4,12);
-        const width=2*distance*Math.tan(T.MathUtils.degToRad(back.fov*.5))*camera.aspect;
-        const across=Math.min(end,width*.74);
-        const focus=tip.clone().addScaledVector(dir,(.5-progress)*across);
-        camera.position.copy(focus).addScaledVector(side,distance*.96).addScaledVector(up,distance*.28);
-        camera.lookAt(focus);
-      }
+      const tip=correctedTip(origin,dir,travel,focus);
+      drawArrow(tip,dt,travel,false);
+      // Translate parallel to the shot. The replay never scans for hits.
+      const distance=T.MathUtils.clamp(end*.31,4,12);
+      const width=2*distance*Math.tan(T.MathUtils.degToRad(back.fov*.5))*camera.aspect;
+      const across=Math.min(end,width*.74);
+      const center=tip.clone().addScaledVector(dir,(.5-progress)*across);
+      camera.position.copy(center).addScaledVector(side,distance*.96).addScaledVector(up,distance*.28);
+      camera.lookAt(center);
       if(progress===1){
-        age=0;
-        lens(back.fov);
-        if(live){
-          phase='replay';replayPending=true;
-          travel=0;
-          // Leave the last hit visible for this frame. The next cut
-          // retraces the same line without a second collision scan.
-        }else{
-          wake.visible=false;
-          remove(fx);fx=null;
-          phase='return';
-          from={p:camera.position.clone(),q:camera.quaternion.clone()};
-        }
+        wake.visible=false;
+        remove(fx);fx=null;
+        phase='return';age=0;
+        from={p:camera.position.clone(),q:camera.quaternion.clone()};
       }
     }else{
       const k=T.MathUtils.smoothstep(age,0,.52);

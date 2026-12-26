@@ -1263,7 +1263,9 @@ function animate(now) {
   const motionDt=prism.active?dt*.05:(active?feedback.step(dt,gentle):dt)*tutorial.timeScale;
   const steps=Math.ceil(motionDt/.035);
   for(let step=0;step<steps && game.mode==='play';step++) update(motionDt/steps);
-  if(game.mode==='play'||game.mode==='win')prism.update(prism.active&&prism.phase!=='aim'?elapsed:dt,motionDt,run,gentle);
+  // Keep cinematic timing on slow GPUs, but limit jumps after long stalls.
+  const shotDt=prism.active&&prism.phase!=='aim'?Math.min(elapsed,.3):dt;
+  if(game.mode==='play'||game.mode==='win')prism.update(shotDt,motionDt,run,gentle);
   if (game.mode==='win') {ultimates.update(dt,game.clock);visuals.update(dt);terrainMarks.update(dt);enemies.updateEffects(dt);}
   if (noticeUntil && now>=noticeUntil) {el('notice').textContent='';noticeUntil=0;}
   if (!graphicsLost && (game.mode!=='paused' || lastDrawnMode!==game.mode)) {
